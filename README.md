@@ -17,6 +17,7 @@ A lightweight, modular, and performant state management ecosystem for building m
 | [`@nano_kit/testing`](packages/testing#readme) | Testing tools for stories, tests and demos. | [![NPM version][testing-npm]][testing-npm-url] |
 | [`@nano_kit/react`](packages/react#readme) | React integration for @nano_kit/store. | [![NPM version][react-npm]][react-npm-url] |
 | [`@nano_kit/react-router`](packages/react-router#readme) | React integration for @nano_kit/router. | [![NPM version][react-router-npm]][react-router-npm-url] |
+| [`@nano_kit/react-form`](packages/react-form#readme) | React integration for @nano_kit/form. | [![NPM version][react-form-npm]][react-form-npm-url] |
 | [`@nano_kit/react-ssr`](packages/react-ssr#readme) | React adapter for server-side rendering capabilities. | [![NPM version][react-ssr-npm]][react-ssr-npm-url] |
 | [`@nano_kit/preact`](packages/preact#readme) | Preact integration for @nano_kit/store. | [![NPM version][preact-npm]][preact-npm-url] |
 | [`@nano_kit/preact-router`](packages/preact-router#readme) | Preact integration for @nano_kit/router. | [![NPM version][preact-router-npm]][preact-router-npm-url] |
@@ -104,6 +105,11 @@ See the [Agent Skills](https://nano-kit.js.org/getting-started/agent-skills/) pa
 
 [react-router-npm]: https://img.shields.io/npm/v/%40nano_kit%2Freact-router.svg
 [react-router-npm-url]: https://npmjs.com/package/@nano_kit/react-router
+
+<!-- react-form -->
+
+[react-form-npm]: https://img.shields.io/npm/v/%40nano_kit%2Freact-form.svg
+[react-form-npm-url]: https://npmjs.com/package/@nano_kit/react-form
 
 <!-- react-ssr -->
 

@@ -191,7 +191,7 @@ So a person is not told about a mistake while still typing, and an error goes aw
 Two things run a check:
 
 - **A submit.** `submit` of a form checks all of its fields before the handler.
-- **A view.** The package has no DOM and does not know that a field was left. The binding of an input calls `validate($field)` on blur.
+- **A view.** The package has no DOM and does not know that a field was left. The binding of an input calls `validate($field)` on blur. With React the hooks of [@nano_kit/react-form](/form-integrations/react) do it.
 
 There are no mode options on a field or on a form. The mode is the place where a view calls `validate`: nowhere for "on submit", on blur for "as a field is left".
 

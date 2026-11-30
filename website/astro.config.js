@@ -172,6 +172,17 @@ export default defineConfig({
                       autogenerate: {
                         directory: 'form'
                       }
+                    },
+                    {
+                      label: 'Integrations',
+                      collapsed: true,
+                      items: [
+                        {
+                          autogenerate: {
+                            directory: 'form-integrations'
+                          }
+                        }
+                      ]
                     }
                   ]
                 },
