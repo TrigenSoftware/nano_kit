@@ -1,0 +1,503 @@
+---
+title: Core Concepts
+description: "Learn how @nano_kit/form models fields, validators, errors, structures of fields and the form."
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components'
+
+`@nano_kit/form` has three main pieces:
+
+- **Fields** - writable signals with validators and errors.
+- **Structures** - fields put together into objects and arrays. Every function of the package takes one.
+- **Form** - a submit that checks a structure and hands its values to a handler.
+
+## Fields
+
+`field(initial, ...validators)` creates a field. It is a regular writable signal, so it is read, written and listened to like any other [signal](/store/core-concepts/#signals-and-effects).
+
+```ts
+import { field, required } from '@nano_kit/form'
+
+const $name = field('', required())
+
+$name()
+// ''
+
+$name('Ada')
+$name()
+// 'Ada'
+```
+
+The type of the value is inferred from the initial value. When the initial value says too little, the type is given explicitly:
+
+```ts
+const $age = field<number | undefined>(undefined)
+```
+
+### Reactive Initial Value
+
+The initial value can be a signal or an accessor. The field follows it until it is written, so data that loads after the form is shown fills the field, and what was typed in is never overwritten.
+
+```ts
+import { signal } from '@nano_kit/store'
+import { field } from '@nano_kit/form'
+
+const $user = signal<User | null>(null)
+const $name = field(() => $user()?.name ?? '')
+
+$name()
+// ''
+
+/* The user has loaded: the field follows its initial value */
+$user({
+  name: 'Ada'
+})
+$name()
+// 'Ada'
+
+/* What was typed in stays */
+$name('Ada L.')
+$user({
+  name: 'Grace'
+})
+$name()
+// 'Ada L.'
+```
+
+With [@nano_kit/query](/query) the initial value is the data of a query: an edit form follows the entity in the cache and needs no code to fill it.
+
+## Validators
+
+A validator is a pure function that takes the value and returns what is wrong with it, or anything falsy when the value is fine. What it returns is the error: a code, a translation key, a text or an object.
+
+```ts
+const $name = field('', value => !value.trim() && 'nameRequired')
+```
+
+The package has validators for the common rules:
+
+| Validator | What passes | Default error |
+|-----------|-------------|---------------|
+| `required(error?)` | Anything but `undefined`, `null`, `false`, `NaN`, an empty array and a string of spaces | `'required'` |
+| `email(error?)` | An address by the rule of the HTML Standard, the one `<input type="email">` checks with | `'email'` |
+| `pattern(regexp, error?)` | A string that matches the expression | `'pattern'` |
+| `min(limit, error?)`, `max(limit, error?)` | A number within the limit | `'min'`, `'max'` |
+| `minLength(limit, error?)`, `maxLength(limit, error?)` | A string or an array of the length | `'minLength'`, `'maxLength'` |
+
+An empty value passes every validator except `required`, as HTML constraints do. So the same rule serves an optional field and a required one:
+
+```ts
+/* An optional email */
+const $contact = field('', email())
+
+/* A required one */
+const $email = field('', required(), email())
+```
+
+The error codes get into the type of the field, so a view cannot ask for a text of an error the field never tells:
+
+```ts
+const $email = field('', required('emailRequired'), email('emailInvalid'))
+// Field<string, 'emailRequired' | 'emailInvalid'>
+```
+
+### Several Errors
+
+Every validator of a field runs, not only the first one that fails, and a validator can return a list of errors. A field tells all of them at once:
+
+```ts
+const $password = field(
+  '',
+  value => value.length < 8 && 'short',
+  value => !/\d/.test(value) && 'digit',
+  value => !/[A-Z]/.test(value) && 'upper'
+)
+
+$password('secret')
+validate($password)
+
+$password.$errors()
+// ['short', 'digit', 'upper']
+```
+
+A view that shows one message takes the first: `$password.$errors()[0]`.
+
+### Dependent Fields
+
+A validator can read other signals. The error is computed from everything the validator has read, so it never goes stale:
+
+```ts
+const $password = field('secret12')
+const $again = field('secret', value => value !== $password() && 'mismatch')
+
+validate($again)
+$again.$errors()
+// ['mismatch']
+
+/* The other field is fixed: the error goes without a new check */
+$password('secret')
+$again.$errors()
+// []
+```
+
+## Errors
+
+There is one rule: **a check marks the fields that have failed it, and a marked field tells the errors of its validators.** `$field.$errors` is a signal with a list. It is empty when there is nothing to show.
+
+| What has happened | What the field tells |
+|-------------------|----------------------|
+| The field was created | Nothing, the validators do not run |
+| A check, the field has failed | The errors of every failed validator |
+| A check, the field has passed | Nothing |
+| What the validators of a failed field read has changed | The errors follow it: they go or change |
+| The field was changed | Nothing, until the next check |
+| A list was written to `$errors` | The list, until the field is changed or checked |
+| `reset` | Nothing |
+
+```ts
+import {
+  email,
+  field,
+  required,
+  validate
+} from '@nano_kit/form'
+
+const $email = field('', required(), email())
+
+$email.$errors()
+// []: nothing is shown until the field is checked
+
+validate($email)
+// false
+$email.$errors()
+// ['required']
+
+/* A change drops the errors until the next check */
+$email('ada')
+$email.$errors()
+// []
+
+validate($email)
+$email.$errors()
+// ['email']
+```
+
+So a person is not told about a mistake while still typing, and an error goes away the moment its field is being fixed.
+
+### When Fields Are Checked
+
+Two things run a check:
+
+- **A submit.** `submit` of a form checks all of its fields before the handler.
+- **A view.** The package has no DOM and does not know that a field was left. The binding of an input calls `validate($field)` on blur.
+
+There are no mode options on a field or on a form. The mode is the place where a view calls `validate`: nowhere for "on submit", on blur for "as a field is left".
+
+### Errors of a Server
+
+`$errors` is writable, so an error that only a server knows is written from outside. It behaves as any other: it goes as the field is changed, and the next check replaces it with what the validators say. So it never blocks the next attempt.
+
+```ts
+const $email = field<string, 'required' | 'taken'>('', required())
+
+$email.$errors(['taken'])
+
+$email.$errors()
+// ['taken']
+```
+
+When a server answers with errors for many fields, `fail` writes them by the paths of the fields:
+
+```ts
+import { fail } from '@nano_kit/form'
+
+fail(fields, {
+  email: 'taken',
+  'address.city': ['unknown']
+})
+```
+
+### What Validators Say Right Now
+
+`$errors` is what a field asks to show, and it is empty until a check. What the validators say of the value right now reads `failures($field)`. A checklist of rules that ticks as a password is typed is built on it:
+
+```ts
+import { computed } from '@nano_kit/store'
+import { failures } from '@nano_kit/form'
+
+/* What is not met yet, as it is typed */
+const $unmetRules = failures($password)
+/* A rule is ticked once its code is not in the list */
+const $digitMet = computed(() => !$unmetRules().includes('digit'))
+```
+
+A field that has passed a check and was not changed since tells `passed($field)`. It is the tick beside a field a person has already been in, and the mark of a finished step.
+
+## Structures
+
+Every function of the package takes fields in any structure:
+
+- **A field** gives its value. Nothing goes inside a value: a `File`, a date or an object stays as it is.
+- **An object and an array** give their own shape. A leading `$` of a key is dropped, so `{ $email }` gives `{ email }`.
+- **An accessor** (a signal, a `computed`, a function) gives the structure it returns. It is called as the structure is walked, so branches can change.
+- **A [set of fields](/form/advanced/#sets-of-fields)** gives the values of the structure it holds.
+
+```ts
+import { computed } from '@nano_kit/store'
+import {
+  field,
+  min,
+  required,
+  values
+} from '@nano_kit/form'
+
+const $type = field<'water' | 'fruit'>('water')
+const byType = {
+  water: {},
+  fruit: {
+    $amount: field<number | undefined>(undefined, required(), min(1))
+  }
+}
+const fields = {
+  $name: field('Courtyard'),
+  links: {
+    $website: field('https://example.com')
+  },
+  $type,
+  /* Only the fields of the chosen type */
+  details: computed(() => byType[$type()])
+}
+const $values = values(fields)
+
+$values()
+// {
+//   name: 'Courtyard',
+//   links: { website: 'https://example.com' },
+//   type: 'water',
+//   details: {}
+// }
+```
+
+The path of a field is its keys joined with dots: `links.website`, `details.amount`, `rows.0.name`. A view finds the input of a field by its path, usually through the `name` attribute.
+
+A field knows nothing of the structures it is in. The same field can be a part of several of them: a step of a wizard and the whole form, a filter and a summary.
+
+## Readings
+
+A reading takes a structure and creates a signal, the way `computed` does. Create it once, next to the fields.
+
+| Reading | The signal tells |
+|---------|------------------|
+| `values(fields)` | The values in the shape of the structure |
+| `changes(fields)` | The values of the fields that differ from their initial values |
+| `dirty(fields)` | Whether any field differs from its initial value |
+| `valid(fields)` | Whether every field passes its validators right now, checked or not |
+| `passed(fields)` | Whether every field was checked, has passed and was not changed since |
+| `invalid(fields)` | The path of the first field that has errors, or `undefined` |
+| `errors(fields)` | The errors of every field that has them, by the paths |
+| `failures($field)` | What the validators of one field say right now |
+
+```ts
+import {
+  changes,
+  dirty,
+  email,
+  errors,
+  field,
+  invalid,
+  required,
+  valid,
+  validate,
+  values
+} from '@nano_kit/form'
+
+const fields = {
+  $name: field('Ada', required()),
+  $email: field('', required(), email())
+}
+const $values = values(fields)
+const $changes = changes(fields)
+const $dirty = dirty(fields)
+const $valid = valid(fields)
+const $invalid = invalid(fields)
+const $errors = errors(fields)
+
+$values()
+// { name: 'Ada', email: '' }
+$valid()
+// false: the email is required
+$invalid()
+// undefined: nothing was checked yet
+
+validate(fields)
+$invalid()
+// 'email'
+$errors()
+// { email: ['required'] }
+
+fields.$email('ada@example.com')
+$dirty()
+// true
+$valid()
+// true
+$changes()
+// { email: 'ada@example.com' }
+```
+
+`valid` serves a button that waits for the form to be filled in, `invalid` moves focus to the first field to fix, `errors` feeds a summary above the form, `changes` is the body of a partial update.
+
+## Actions
+
+| Action | What it does |
+|--------|--------------|
+| `validate(fields)` | Checks the fields and marks them. Returns whether every one has passed |
+| `reset(fields)` | Puts the fields back to their initial values and drops their errors |
+| `fill(fields, values)` | Writes values by the structure, as an input does. A field with no value given is left as it is |
+| `commit(fields, values?)` | Makes the values the initial ones: the fields are not dirty, and a reset brings them back here |
+| `fail(fields, errors)` | Writes errors to the fields by their paths |
+
+Each of them takes any structure, so a part of a form or one field is checked, reset or filled the same way:
+
+```ts
+import {
+  commit,
+  dirty,
+  field,
+  fill,
+  reset,
+  values
+} from '@nano_kit/form'
+
+const fields = {
+  $name: field('Ada'),
+  $email: field('ada@example.com')
+}
+const $values = values(fields)
+const $dirty = dirty(fields)
+
+fill(fields, {
+  name: 'Grace'
+})
+$values()
+// { name: 'Grace', email: 'ada@example.com' }
+$dirty()
+// true
+
+/* Saved: the current values are the initial ones now */
+commit(fields)
+$dirty()
+// false
+
+fields.$name('Linus')
+reset(fields)
+$values()
+// { name: 'Grace', email: 'ada@example.com' }
+```
+
+## Form
+
+`form(fields, onSubmit)` creates a submit of fields that checks them first. It returns a tuple:
+
+```ts
+const [{ submit, reset }, $error, $submitting, $attempt] = form(fields, async (values) => {
+  await api.signIn(values)
+})
+```
+
+- `submit(...args)` - runs an attempt and resolves with whether it has passed. It never rejects, so a view calls it with no `try`.
+- `reset()` - puts the fields back to their initial values, drops their errors and the error of the last attempt.
+- `$error` - the message of what the handler threw in the last attempt, or `null`.
+- `$submitting` - whether the handler is running.
+- `$attempt` - the count of finished attempts, a key for a view to announce the outcome again.
+
+What `submit` does:
+
+1.  While a submit is going, a call does nothing and resolves with `false`. A second click sends nothing twice.
+2.  The fields are checked. When any has failed, the attempt is over and the result is `false`. It happens at once, so a view can move focus right in the handler of the click.
+3.  The handler gets the values of the fields and the arguments of the call.
+4.  While the promise of the handler is pending, `$submitting` is `true`. A handler that answers at once shows no waiting.
+5.  When the handler throws, or its promise rejects, the message of what was thrown becomes `$error`. Otherwise `$error` is `null`.
+6.  The result is `true` when the handler has thrown nothing and no field has errors.
+
+The contract of the handler is one line: **a failure is told by throwing.** What the handler returns is not kept: a store that needs the answer of the server puts it into its own signal.
+
+### Arguments
+
+The arguments of `submit` come to the handler after the values, and their types are inferred from it. So one form saves a draft and publishes:
+
+```ts
+const [{ submit }] = form(fields, (values, published: boolean) => api.savePost({
+  ...values,
+  published
+}))
+const saveDraft = () => submit(false)
+const publish = () => submit(true)
+```
+
+### What the Handler Gets
+
+By default the handler gets the values of all the fields. A function between the fields and the handler tells what to hand over instead: it takes the fields once and gives a signal that is read at a submit.
+
+```ts
+import { changes, form } from '@nano_kit/form'
+
+/* A partial update: only what was changed */
+const [{ submit }] = form(fields, changes, patch => api.updateUser(patch))
+```
+
+Any function of the fields fits here, so it is also the place where values are prepared for the server:
+
+```ts
+const [{ submit }] = form(
+  fields,
+  ({ $name, $email }) => () => ({
+    fullName: $name().trim(),
+    contact: $email()
+  }),
+  user => api.createUser(user)
+)
+```
+
+### Mutations
+
+A [mutation](/query/core-concepts/#mutation) of `@nano_kit/query` never rejects: its call resolves with a `[data, error]` pair. `unwrap` turns the call into a promise that rejects with the error, which is what a handler of a form is asked for:
+
+```ts
+import { unwrap } from '@nano_kit/query'
+import { form } from '@nano_kit/form'
+
+const [signIn] = mutation<[credentials: Credentials], Session>(
+  credentials => api.signIn(credentials)
+)
+const [{ submit }, $error, $submitting] = form(fields, values => unwrap(signIn(values)))
+```
+
+<Aside type='caution'>
+  A call of a mutation with no `unwrap` always resolves, so the form would take a failed attempt for a passed one.
+</Aside>
+
+### Errors of a Server in a Handler
+
+An error that belongs to a field is written to the field, and the handler throws on, so the attempt still counts as failed:
+
+```ts
+const $email = field<string, 'required' | 'email' | 'taken'>('', required(), email())
+const fields = {
+  $email,
+  $password: field('', required())
+}
+const [{ submit }] = form(fields, async (values) => {
+  try {
+    await api.signUp(values)
+  } catch (error) {
+    /* Only the server knows that the address is taken */
+    if ((error as Error).message === 'EMAIL_TAKEN') {
+      $email.$errors(['taken'])
+    }
+
+    throw error
+  }
+})
+```

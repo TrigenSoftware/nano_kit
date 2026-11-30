@@ -650,6 +650,12 @@ try {
 }
 ```
 
+Use it where the code around the call expects a failure to be thrown, like the handler of a form of @nano_kit/form:
+
+```ts
+const [{ submit }] = form(fields, values => unwrap(updatePost(values)))
+```
+
 - `unwrap` rejects with the error as the mutator threw it. `$error` of the mutation tells the same failure as a string made by `mapError`.
 - A call that sent no request resolves with `undefined`, as it does with no `unwrap`.
 - The call of an operation is unwrapped the same way.

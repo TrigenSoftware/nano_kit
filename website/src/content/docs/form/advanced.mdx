@@ -1,0 +1,294 @@
+---
+title: Advanced
+description: "Lists of rows, rules on a group of fields, schemas, conditional fields and steps in @nano_kit/form."
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components'
+
+## Sets of Fields
+
+`fieldset(structure, ...validators)` creates a set of fields: a field whose value is itself a structure of fields. It has what any field has, a value, an initial value, validators and `$errors`, and the functions of the package go into it: they take the set and then the fields it holds.
+
+A set is needed in three cases: a list of rows, a rule on a group of fields and a [schema](#schemas) of a whole form.
+
+### Lists of Rows
+
+A set with an array is a writable signal of rows, so rows are added, removed and moved with the [array functions](/store/advanced/#array-operations) of the store:
+
+```ts
+import {
+  action,
+  deleteIndex,
+  push,
+  updateArray
+} from '@nano_kit/store'
+import {
+  field,
+  fieldset,
+  min,
+  required
+} from '@nano_kit/form'
+
+function row(name = '', amount = 1) {
+  return {
+    $name: field(name, required()),
+    $amount: field(amount, min(1))
+  }
+}
+
+/* An empty list fails `required`, as an empty string does */
+const $rows = fieldset([row()], required('rowsRequired'))
+const add = action(() => push($rows, row()))
+const remove = action((index: number) => deleteIndex($rows, index))
+const moveUp = action((index: number) => updateArray($rows, (rows) => {
+  rows.splice(index - 1, 0, ...rows.splice(index, 1))
+}))
+```
+
+A view reads `$rows()` to render the rows and binds the fields of every row as usual. The list has an initial value like any field, so `reset` brings the first rows back and `dirty` sees a row that was added:
+
+```ts
+import {
+  dirty,
+  errors,
+  reset,
+  validate,
+  values
+} from '@nano_kit/form'
+
+const $values = values($rows)
+
+add()
+$rows()[1].$name('Basil')
+
+$values()
+// [{ name: '', amount: 1 }, { name: 'Basil', amount: 1 }]
+
+validate($rows)
+// false
+errors($rows)()
+// { '0.name': ['required'] }
+
+dirty($rows)()
+// true
+
+reset($rows)
+$values()
+// [{ name: '', amount: 1 }]
+```
+
+The errors of the list itself, like `'rowsRequired'`, are in `$rows.$errors`. When the set is a part of a bigger structure, the set comes before its rows: `invalid` points at the list (`rows`) first, and then at a row (`rows.0.name`).
+
+`changes` takes a list whole when anything in it has changed: a part of a list tells nothing without the rest. A list with a row added, removed or moved goes whole too, so a removed row gets to the patch.
+
+### Rows from Loaded Data
+
+The structure can be built by a function. It is called again only when what it reads has changed, so the rows follow the data until the list is changed by hand, and a `reset` makes them follow it again:
+
+```ts
+const $rows = fieldset(() => $items().map(item => row(item.name, item.amount)))
+```
+
+### A Rule on a Group
+
+The validators of a set get the values of its structure, and what they tell are the errors of the set itself:
+
+```ts
+import {
+  email,
+  field,
+  fieldset,
+  validate
+} from '@nano_kit/form'
+
+const $phone = field('')
+const $email = field('', email())
+const $contacts = fieldset({
+  $phone,
+  $email
+}, values => !values.phone && !values.email && 'contactRequired')
+
+validate($contacts)
+// false
+$contacts.$errors()
+// ['contactRequired']
+
+/* The error follows the fields of the group */
+$phone('555 0100')
+$contacts.$errors()
+// []
+```
+
+## Schemas
+
+`schema(standard)` creates a validator from a schema of any library that follows [Standard Schema](https://standardschema.dev): Zod, Valibot, ArkType and others. The package has no dependency on any of them. An error is the message of a problem, so write the schema with codes or translation keys for messages.
+
+### On a Field
+
+On a field the validator tells every problem the schema has found. It stands among the other validators:
+
+```ts
+import * as z from 'zod'
+import { field, schema } from '@nano_kit/form'
+
+const $age = field(18, schema(z.number().int('ageInteger').min(18, 'ageAdult')))
+```
+
+### On a Form
+
+On a set of fields a schema describes the whole form, and its problems are handed to the fields by their paths:
+
+```ts
+import * as z from 'zod'
+import {
+  field,
+  fieldset,
+  form,
+  schema,
+  validate
+} from '@nano_kit/form'
+
+const Registration = z.object({
+  email: z.email('emailInvalid'),
+  password: z.string().min(8, 'passwordShort'),
+  again: z.string()
+}).refine(values => values.password === values.again, {
+  path: ['again'],
+  message: 'mismatch'
+})
+
+const fields = {
+  $email: field(''),
+  $password: field('secret12'),
+  $again: field('')
+}
+/* The schema is the only place the rules are written in */
+const $fields = fieldset(fields, schema(Registration))
+const [{ submit }] = form($fields, values => api.signUp(values))
+
+/* A field that is checked alone, as it is left, knows the schema */
+validate(fields.$email)
+// false
+fields.$email.$errors()
+// ['emailInvalid']
+
+validate($fields)
+// false
+fields.$again.$errors()
+// ['mismatch']
+```
+
+How the problems are handed out:
+
+- A field gets the problems of its path, after the errors of its own validators.
+- A field whose value is an object gets the problems of the paths under its own as well.
+- A set inside gets the problems of its own path, and its fields get the ones under it.
+- What no field has taken the set tells itself, in its `$errors`. A `refine` with no `path` ends up there.
+
+The errors of a schema live by the [same rule](/form/core-concepts/#errors) as any others: only a checked field shows them, and they follow the values. In the example above `'mismatch'` goes as the first password is fixed, with no new check. The readings count them too: `valid`, `passed`, `invalid`, `errors` and `failures`.
+
+The types work both ways: the input of the schema has to take the values of the set, so a form with no field the schema asks for does not compile.
+
+<Aside type='caution'>
+  A schema has to answer at once. One with an asynchronous rule answers with a promise for the whole check, so it lets every value pass, the ones its other rules turn down too. Keep such a rule out of the schema of a form and let the server tell it at a submit.
+</Aside>
+
+Things to know:
+
+- Hand the set on, to `form`, `validate` or `invalid`, and not the plain object of fields: the problems no field has taken are told only by the set.
+- The handler gets the values of the fields, which is the input of the schema. When the schema transforms values, with `z.coerce` or `transform`, call `Schema.parse(values)` in the handler.
+- A schema does not know the rule "an empty value passes". An empty field with its own `required()` and an email schema tells both errors, so describe what is required in the schema too.
+- A row added to a list learns of the schema with the next check of the set.
+- The schema is asked once as the set is created, and once for every change of the values after that, however many fields read it.
+
+## Conditional Fields
+
+An accessor in a structure gives the fields of the chosen branch. The fields of a branch that is not given are not checked and do not get to the values, but they keep what was entered: come back to the branch, and it is all there.
+
+```ts
+import {
+  field,
+  required,
+  validate,
+  values
+} from '@nano_kit/form'
+
+const $type = field<'person' | 'company'>('person')
+const company = {
+  $title: field('', required()),
+  $taxId: field('', required())
+}
+const fields = {
+  $name: field('Ada', required()),
+  $type,
+  /* The fields of a company are a part of the form only for a company */
+  company: () => ($type() === 'company' ? company : {})
+}
+const $values = values(fields)
+
+$values()
+// { name: 'Ada', type: 'person', company: {} }
+validate(fields)
+// true: the fields of a company are not checked
+
+$type('company')
+validate(fields)
+// false
+$values()
+// { name: 'Ada', type: 'company', company: { title: '', taxId: '' } }
+```
+
+## Steps
+
+A step of a wizard is a part of the structure, and every function of the package takes a part. "Next" checks its own step alone, the last button submits the whole form, and the path of the first field that fails tells which step to bring back.
+
+```ts
+import { action, signal } from '@nano_kit/store'
+import {
+  email,
+  field,
+  form,
+  invalid,
+  minLength,
+  required,
+  validate
+} from '@nano_kit/form'
+
+const steps = {
+  account: {
+    $email: field('', required(), email()),
+    $password: field('', required(), minLength(8))
+  },
+  profile: {
+    $name: field('', required()),
+    $company: field('')
+  }
+}
+const order = ['account', 'profile'] as const
+const $step = signal(0)
+const $invalid = invalid(steps)
+/* Next checks its own step alone: the errors of the next ones are not shown ahead of time */
+const next = action(() => {
+  if (validate(steps[order[$step()]])) {
+    $step($step() + 1)
+  }
+})
+/* What was entered stays where it was */
+const back = action(() => $step($step() - 1))
+const [{ submit: send }, $error, $submitting] = form(steps, values => api.createAccount(values))
+/* The last button checks everything, and a field that fails brings its step back */
+const submit = action(async () => {
+  const sent = await send()
+  const path = $invalid()
+
+  if (path) {
+    $step(order.indexOf(path.split('.')[0] as typeof order[number]))
+  }
+
+  return sent
+})
+```
+
+The fields live in the store and not in a step, so nothing is lost on the way back. `passed(steps.account)` gives a mark of a finished step: it is `true` once the step was checked, has passed and was not changed since.

@@ -1,0 +1,307 @@
+---
+title: API
+description: "Reference for @nano_kit/form: fields, sets of fields, the form, readings, actions, validators and types."
+sidebar:
+  order: 5
+next:
+  label: Router
+---
+
+This page lists every export of `@nano_kit/form`. Below, `fields` is any [structure](/form/core-concepts/#structures) of fields, one field included.
+
+## Fields
+
+### `field(initial, ...validators)`
+
+Creates a field: a writable signal with validators.
+
+```ts
+function field<T, E>(initial: T | Accessor<T>, ...validators: Validator<T, E>[]): Field<T, E>
+```
+
+- `initial` - the initial value, or a signal or an accessor that gives it. The field follows a reactive initial value until it is written. A function here is always read as an accessor, so a field that holds a function takes an accessor that returns it.
+- `validators` - every one that fails gives the field an error.
+
+Writing the same value does nothing and keeps the errors.
+
+```ts
+const $email = field('', required(), email())
+
+$email('ada@example.com')
+$email()
+// 'ada@example.com'
+$email.$errors()
+// []
+```
+
+`$field.$errors` is a writable signal with what the field asks to show: the errors of its failed validators once a check has found any, or the errors written here. It is an empty list when there is nothing to show, and it takes a list or a function of the current list:
+
+```ts
+const $name = field<string, 'taken' | 'blocked'>('')
+
+$name.$errors(['taken'])
+$name.$errors(list => [...list, 'blocked'])
+$name.$errors()
+// ['taken', 'blocked']
+```
+
+### `fieldset(structure, ...validators)`
+
+Creates a [set of fields](/form/advanced/#sets-of-fields): a field whose value is a structure of fields.
+
+```ts
+function fieldset<S, E>(structure: S | Accessor<S>, ...validators: Validator<Values<S>, E>[]): Fieldset<S, E>
+```
+
+- `structure` - the structure, or a function that builds it. The function is called again only when what it reads has changed.
+- `validators` - they get the values of the structure. What they tell are the errors of the set itself.
+
+The structure the set was created with is its initial value: a `reset` brings it back, and another structure makes the set dirty.
+
+```ts
+const $rows = fieldset([
+  {
+    $name: field('', required())
+  }
+], maxLength(10, 'rowsMany'))
+```
+
+## Form
+
+### `form(fields, onSubmit)`
+
+Creates a submit of fields that checks them first.
+
+```ts
+function form<S, A extends unknown[]>(
+  fields: S,
+  onSubmit: (values: Values<S>, ...args: A) => unknown
+): [
+  actions: {
+    submit(...args: A): Promise<boolean>
+    reset(): void
+  },
+  $error: WritableSignal<string | null>,
+  $submitting: ReadableSignal<boolean>,
+  $attempt: ReadableSignal<number>
+]
+```
+
+- `onSubmit` - gets the values of the fields and the arguments of the submit. It tells a failure by throwing. The values are the same object until a field changes, so the handler does not change it.
+- `submit(...args)` - checks the fields and calls the handler when they pass. Resolves with `true` when the handler has thrown nothing and no field has errors. A call during a submit does nothing and resolves with `false`.
+- `reset()` - puts the fields back to their initial values, drops their errors and the error of the last attempt.
+- `$error` - the message of what the handler threw in the last attempt, or `null`.
+- `$submitting` - whether a submit is going: the promise of the handler is pending.
+- `$attempt` - the count of finished attempts: stopped by the fields, failed and passed. It never goes back to zero.
+
+The steps of a submit are on the [Core Concepts](/form/core-concepts/#form) page.
+
+### `form(fields, read, onSubmit)`
+
+The same, with a function that tells what to hand over to the handler.
+
+```ts
+function form<S, V, A extends unknown[]>(
+  fields: S,
+  read: (fields: S) => Accessor<V>,
+  onSubmit: (values: V, ...args: A) => unknown
+): [actions, $error, $submitting, $attempt]
+```
+
+- `read` - gets the fields once and gives a signal or an accessor that is read at a submit. `values` hands over all the values, `changes` the changed ones, a function of one's own what it makes of the fields.
+
+```ts
+const [{ submit }] = form(fields, changes, patch => api.updateUser(patch))
+```
+
+## Readings
+
+Each reading creates a signal. Create it once and read it where it is needed.
+
+### `values(fields)`
+
+A signal with the values of the fields in the shape of the structure. A leading `$` of a key is dropped. The value is the same object until a field changes.
+
+```ts
+const $values = values({
+  $name: field('Ada'),
+  links: {
+    $website: field('')
+  }
+})
+
+$values()
+// { name: 'Ada', links: { website: '' } }
+```
+
+### `changes(fields)`
+
+A signal with the values of the fields that differ from their initial values, in the shape of the structure. A group with nothing changed in it is left out, a list that has a change goes whole, and a [set](/form/advanced/#sets-of-fields) with a row added, removed or moved goes whole too. With nothing changed it is `{}`.
+
+```ts
+const fields = {
+  $name: field('Ada'),
+  $email: field('ada@example.com')
+}
+const $changes = changes(fields)
+
+fields.$name('Grace')
+$changes()
+// { name: 'Grace' }
+```
+
+### `dirty(fields)`
+
+A signal that tells whether any field differs from its initial value. Values are compared as they are, the way `Object.is` does: a field that was typed in and cleared back is not dirty, and a value that is an object is written as a new object.
+
+### `valid(fields)`
+
+A signal that tells whether every field passes its validators right now, checked or not. It marks nothing and shows no errors. A field with errors written from outside does not pass.
+
+```ts
+const $canSubmit = valid(fields)
+```
+
+### `passed(fields)`
+
+A signal that tells whether every field was checked, has passed and was not changed since. A change of a field takes the answer back until the next check, and so does a `reset`. A field its validators would fail by now does not count. Errors written from outside are not a check.
+
+```ts
+const $email = field('', required(), email())
+const $ok = passed($email)
+
+validate($email)
+$ok()
+// false: the field is empty
+
+$email('ada@example.com')
+$ok()
+// false: changed, not checked yet
+
+validate($email)
+$ok()
+// true
+```
+
+### `invalid(fields)`
+
+A signal with the path of the first field that has errors, or `undefined`. A path is the keys that lead to the field, joined with dots: `rows.0.name`. Compare it with `undefined`: a set of fields given whole has an empty path.
+
+### `errors(fields)`
+
+A signal with the errors the fields ask to show, by the paths of the fields. A field with no errors is left out.
+
+```ts
+errors(fields)()
+// { email: ['required'], 'rows.0.name': ['required'] }
+```
+
+### `failures($field)`
+
+A signal with what the validators of one field say of its value right now, whether the field was checked or not. Errors written from outside are not there. A field has one such signal: a second call gives the same one.
+
+```ts
+const $unmetRules = failures($password)
+```
+
+## Actions
+
+### `validate(fields)`
+
+Checks the fields and marks them: a field that fails tells its errors until it is changed. Returns whether every field has passed.
+
+```ts
+validate(fields)
+validate(fields.$email)
+validate(steps.account)
+```
+
+### `reset(fields)`
+
+Puts the fields back to their initial values and drops their errors. A list goes back to its first rows.
+
+### `fill(fields, values)`
+
+Writes values to the fields in the shape of the structure, as an input does: a field becomes dirty and its errors go. A field with no value given is left as it is. In a list the rows that are there are filled by their indexes, the rows themselves are created by the app.
+
+```ts
+fill(fields, {
+  name: 'Grace'
+})
+```
+
+### `commit(fields, values?)`
+
+Makes the values of the fields their initial values: the fields are not dirty anymore, and a `reset` brings them back here. With `values` it writes them first, as `fill` does. A field that followed a reactive initial value stops following it.
+
+```ts
+/* Saved: what the server has answered with is the new starting point */
+commit(fields, await api.saveUser(values))
+```
+
+### `fail(fields, errors)`
+
+Writes errors to the fields by their paths, as a server tells them. A value by a path is a list of errors or one error. Paths with no field are skipped. What `errors(fields)` gives fits as it is.
+
+```ts
+fail(fields, {
+  email: 'taken',
+  'rows.0.name': ['required']
+})
+```
+
+## Validators
+
+A validator of the package takes the error to tell as its last argument. With none given the error is the name of the validator. An empty value, the one `required` fails, passes every other validator.
+
+### `required(error?)`
+
+Asks for a value: `undefined`, `null`, `false`, `NaN`, an empty array and a string of spaces fail it. On a list it asks for at least one row.
+
+### `email(error?)`
+
+Asks for an email address, by the rule `<input type="email">` checks with.
+
+### `pattern(regexp, error?)`
+
+Asks a string to match an expression.
+
+```ts
+const $slug = field('', pattern(/^[a-z0-9-]+$/, 'slugInvalid'))
+```
+
+### `min(limit, error?)`, `max(limit, error?)`
+
+Ask a number not to be less or greater than a limit.
+
+### `minLength(limit, error?)`, `maxLength(limit, error?)`
+
+Ask a string or an array not to be shorter or longer than a limit.
+
+### `schema(standard)`
+
+Creates a validator from a [Standard Schema](https://standardschema.dev) schema. Its errors are the messages of the problems the schema has found. On a field it tells all of them, on a set of fields it hands them to the fields by the paths of the problems. See [Schemas](/form/advanced/#schemas).
+
+```ts
+function schema<I>(standard: StandardSchemaV1<I>): Validator<I, string>
+```
+
+### A Validator of One's Own
+
+A function that takes the value and returns an error, a list of errors or anything falsy:
+
+```ts
+const $link = field('', value => !URL.canParse(value) && 'linkInvalid')
+```
+
+## Types
+
+| Type | What it is |
+|------|------------|
+| `Field<T, E>` | A field with a value `T` and errors `E` |
+| `Fieldset<S, E>` | A set of fields with a structure `S` and errors `E` |
+| `Validator<T, E>` | A function that tells what is wrong with a value `T` by an error `E` |
+| `Form<A>` | What `form` returns: a form whose submit takes the arguments `A` |
+| `Values<S>` | The values of a structure `S`: what a handler gets |
+| `Patch<S>` | A part of the values of a structure `S`: what `changes` gives and what `fill` and `commit` take |
+| `Errors` | The errors of fields by their paths: what `errors` gives |
