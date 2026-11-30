@@ -36,6 +36,7 @@ Universal agent skills for AI coding agents, one per package, live in the [skill
 
 - [`nano-kit-store`](skills/nano-kit-store)
 - [`nano-kit-query`](skills/nano-kit-query)
+- [`nano-kit-form`](skills/nano-kit-form)
 - [`nano-kit-intl`](skills/nano-kit-intl)
 - [`nano-kit-platform-web`](skills/nano-kit-platform-web)
 - [`nano-kit-react`](skills/nano-kit-react)
