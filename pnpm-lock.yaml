@@ -2176,6 +2176,50 @@ importers:
     linkDirectory: false
     publishDirectory: package
 
+  packages/svelte-form:
+    devDependencies:
+      '@nano_kit/form':
+        specifier: workspace:^
+        version: link:../form
+      '@nano_kit/store':
+        specifier: workspace:^
+        version: link:../store
+      '@nano_kit/svelte':
+        specifier: workspace:^
+        version: link:../svelte
+      '@size-limit/preset-small-lib':
+        specifier: 'catalog:'
+        version: 14.0.1(size-limit@14.0.1)
+      '@sveltejs/vite-plugin-svelte':
+        specifier: 'catalog:'
+        version: 7.2.0(svelte@5.57.2(@typescript-eslint/types@8.46.4))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+      '@testing-library/svelte':
+        specifier: 'catalog:'
+        version: 5.3.1(svelte@5.57.2(@typescript-eslint/types@8.46.4))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))(vitest@5.0.0)
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.0.0(@vitest/browser@5.0.0)(vitest@5.0.0)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.1
+      size-limit:
+        specifier: 'catalog:'
+        version: 14.0.1
+      svelte:
+        specifier: 'catalog:'
+        version: 5.57.2(@typescript-eslint/types@8.46.4)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.0(@types/node@24.13.2)(@vitest/browser-playwright@5.0.0)(@vitest/coverage-v8@5.0.0)(@vitest/ui@5.0.0)(happy-dom@21.0.1)(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+    linkDirectory: false
+    publishDirectory: package
+
   packages/svelte-kit:
     dependencies:
       '@nano_kit/svelte':

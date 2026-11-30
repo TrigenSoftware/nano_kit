@@ -1,0 +1,309 @@
+import {
+  afterEach,
+  vi,
+  describe,
+  it,
+  expect,
+  expectTypeOf
+} from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render
+} from '@testing-library/svelte'
+import type {
+  ReadableSignal,
+  WritableSignal
+} from '@nano_kit/store'
+import {
+  type Form,
+  email,
+  field,
+  form,
+  required
+} from '@nano_kit/form'
+import {
+  type FormHandlers,
+  getForm,
+  getTextField
+} from './index.js'
+import FormFixture from '../test/FormFixture.svelte'
+import PostFixture from '../test/PostFixture.svelte'
+
+interface Credentials {
+  email: string
+  password: string
+}
+
+afterEach(cleanup)
+
+function login(onSubmit: (credentials: Credentials) => unknown = vi.fn()) {
+  const fields = {
+    $email: field('', required(), email()),
+    $password: field('', required())
+  }
+  const loginForm = form(fields, onSubmit)
+
+  return {
+    fields,
+    onSubmit,
+    loginForm
+  }
+}
+
+// The props of the fixture: the form and the bindings of its two fields
+function bound(
+  fields: ReturnType<typeof login>['fields'],
+  loginForm: Form,
+  given?: FormHandlers
+) {
+  return {
+    props: {
+      loginForm,
+      email: getTextField(fields.$email),
+      password: getTextField(fields.$password),
+      given
+    }
+  }
+}
+
+// Let an attempt get over, and Svelte bring the page up to date after it
+function settled() {
+  return new Promise(resolve => setTimeout(resolve, 0))
+}
+
+async function submit(element: HTMLFormElement) {
+  const passed = await fireEvent.submit(element)
+
+  await settled()
+
+  return passed
+}
+
+describe('svelte-form', () => {
+  describe('form', () => {
+    describe('getForm', () => {
+      it('should give the form element what it needs', () => {
+        const { fields, loginForm } = login()
+        const { container } = render(FormFixture, bound(fields, loginForm))
+        const element = container.querySelector('form')!
+
+        expect(element.noValidate).toBe(true)
+        expect(element.getAttribute('aria-busy')).toBe('false')
+        expect(container.querySelector('output')!.textContent).toBe('0:')
+      })
+
+      it('should run an attempt of the form as the element is submitted', async () => {
+        const {
+          fields,
+          loginForm,
+          onSubmit
+        } = login()
+        const { container } = render(FormFixture, bound(fields, loginForm))
+
+        fields.$email('ada@example.com')
+        fields.$password('secret')
+
+        // The browser is not let to submit the form
+        expect(await submit(container.querySelector('form')!)).toBe(false)
+        expect(onSubmit).toHaveBeenCalledWith({
+          email: 'ada@example.com',
+          password: 'secret'
+        })
+        expect(container.querySelector('output')!.textContent).toBe('1:')
+      })
+
+      it('should tell while a submit is going', async () => {
+        let answer = () => {}
+        const { fields, loginForm } = login(() => new Promise<void>((resolve) => {
+          answer = resolve
+        }))
+        const { container } = render(FormFixture, bound(fields, loginForm))
+        const element = container.querySelector('form')!
+        const button = container.querySelector('button')!
+
+        fields.$email('ada@example.com')
+        fields.$password('secret')
+        await submit(element)
+
+        expect(element.getAttribute('aria-busy')).toBe('true')
+        expect(button.disabled).toBe(true)
+
+        answer()
+        await settled()
+        expect(element.getAttribute('aria-busy')).toBe('false')
+        expect(button.disabled).toBe(false)
+      })
+
+      it('should give the error of the last attempt', async () => {
+        const { fields, loginForm } = login(() => Promise.reject(new Error('WRONG_CREDENTIALS')))
+        const { container } = render(FormFixture, bound(fields, loginForm))
+
+        fields.$email('ada@example.com')
+        fields.$password('secret')
+        await submit(container.querySelector('form')!)
+
+        expect(container.querySelector('output')!.textContent).toBe('1:WRONG_CREDENTIALS')
+      })
+
+      it('should submit with the given arguments', async () => {
+        const onSubmit = vi.fn((_: { title: string }, _published: boolean) => {})
+        const postForm = form({
+          $title: field('Hello')
+        }, onSubmit)
+        const { container } = render(PostFixture, {
+          props: {
+            postForm
+          }
+        })
+
+        await submit(container.querySelector('form')!)
+        expect(onSubmit).toHaveBeenLastCalledWith({
+          title: 'Hello'
+        }, false)
+
+        await fireEvent.click(container.querySelectorAll('button')[1])
+        await settled()
+        expect(onSubmit).toHaveBeenLastCalledWith({
+          title: 'Hello'
+        }, true)
+      })
+
+      it('should reset the form as the element is reset', async () => {
+        const { fields, loginForm } = login(() => Promise.reject(new Error('WRONG_CREDENTIALS')))
+        const { container } = render(FormFixture, bound(fields, loginForm))
+        const element = container.querySelector('form')!
+        const input = container.querySelector<HTMLInputElement>('input[name=email]')!
+
+        await fireEvent.input(input, {
+          target: {
+            value: 'ada@example.com'
+          }
+        })
+        fields.$password('secret')
+        await submit(element)
+        expect(container.querySelector('output')!.textContent).toBe('1:WRONG_CREDENTIALS')
+
+        // The controls show the fields: the browser is not let to reset them on its own
+        expect(await fireEvent.reset(element)).toBe(false)
+        expect(fields.$email()).toBe('')
+        expect(input.value).toBe('')
+        expect(container.querySelector('output')!.textContent).toBe('1:')
+      })
+
+      it('should move focus to the first control that asks for a fix once an attempt is over', async () => {
+        const {
+          fields,
+          loginForm,
+          onSubmit
+        } = login()
+        const { container } = render(FormFixture, bound(fields, loginForm))
+        const element = container.querySelector('form')!
+
+        fields.$email('ada@example.com')
+        await submit(element)
+
+        expect(onSubmit).not.toHaveBeenCalled()
+        expect(document.activeElement).toBe(container.querySelector('input[name=password]'))
+
+        fields.$email('ada')
+        await submit(element)
+        expect(document.activeElement).toBe(container.querySelector('input[name=email]'))
+      })
+
+      it('should move focus to a field its handler has given an error', async () => {
+        const { fields } = login()
+        const taken = form(fields, () => {
+          fields.$password.$errors(['required'])
+
+          throw new Error('WRONG_CREDENTIALS')
+        })
+        const { container } = render(FormFixture, bound(fields, taken))
+
+        fields.$email('ada@example.com')
+        fields.$password('secret')
+        await submit(container.querySelector('form')!)
+
+        expect(document.activeElement).toBe(container.querySelector('input[name=password]'))
+      })
+
+      it('should leave focus where it is after an attempt that has passed', async () => {
+        const { fields, loginForm } = login()
+        const { container } = render(FormFixture, bound(fields, loginForm))
+        const button = container.querySelector('button')!
+
+        fields.$email('ada@example.com')
+        fields.$password('secret')
+        button.focus()
+        await submit(container.querySelector('form')!)
+
+        expect(document.activeElement).toBe(button)
+      })
+
+      it('should not move focus for an attempt that was over before the form was shown', async () => {
+        const { fields, loginForm } = login()
+
+        await loginForm[0].submit()
+        expect(loginForm[3]()).toBe(1)
+
+        const { container } = render(FormFixture, bound(fields, loginForm))
+        const input = container.querySelector('input[name=email]')!
+
+        await settled()
+        expect(input.getAttribute('aria-invalid')).toBe('true')
+        expect(document.activeElement).not.toBe(input)
+      })
+
+      it('should stop moving focus once the form element is gone', async () => {
+        const { fields, loginForm } = login()
+        const { container, unmount } = render(FormFixture, bound(fields, loginForm))
+        const input = container.querySelector<HTMLInputElement>('input[name=email]')!
+        const focus = vi.spyOn(input, 'focus')
+
+        unmount()
+        await loginForm[0].submit()
+        await settled()
+
+        expect(focus).not.toHaveBeenCalled()
+      })
+
+      it('should pass the props on and call the given handlers after its own', async () => {
+        const { fields, loginForm } = login()
+        const onsubmit = vi.fn((event: { defaultPrevented: boolean }) => event.defaultPrevented)
+        const onreset = vi.fn(() => fields.$email())
+        const { container } = render(FormFixture, bound(fields, loginForm, {
+          onsubmit,
+          onreset
+        }))
+        const element = container.querySelector('form')!
+
+        fields.$email('ada')
+        await submit(element)
+        // The browser was stopped by then
+        expect(onsubmit).toHaveReturnedWith(true)
+
+        await fireEvent.reset(element)
+        // The form was reset by then
+        expect(onreset).toHaveReturnedWith('')
+      })
+
+      it('should infer the types of what it gives', () => {
+        const { fields, loginForm } = login()
+        const withArguments = form(fields, (_: Credentials, _remember: boolean) => {})
+        const [$props, $error, $submitting, $attempt] = getForm(loginForm, {
+          id: 'login'
+        })
+
+        expectTypeOf($props().id).toEqualTypeOf<string>()
+        expectTypeOf($props().novalidate).toEqualTypeOf<true>()
+        expectTypeOf($error).toEqualTypeOf<WritableSignal<string | null>>()
+        expectTypeOf($submitting).toEqualTypeOf<ReadableSignal<boolean>>()
+        expectTypeOf($attempt).toEqualTypeOf<ReadableSignal<number>>()
+
+        getForm(withArguments, undefined, true)
+        // @ts-expect-error the arguments of the submit are missing
+        getForm(withArguments)
+      })
+    })
+  })
+})

@@ -25,6 +25,7 @@ A lightweight, modular, and performant state management ecosystem for building m
 | [`@nano_kit/preact-ssr`](packages/preact-ssr#readme) | Preact adapter for server-side rendering capabilities. | [![NPM version][preact-ssr-npm]][preact-ssr-npm-url] |
 | [`@nano_kit/svelte`](packages/svelte#readme) | Svelte integration for @nano_kit/store. | [![NPM version][svelte-npm]][svelte-npm-url] |
 | [`@nano_kit/svelte-router`](packages/svelte-router#readme) | Svelte integration for @nano_kit/router. | [![NPM version][svelte-router-npm]][svelte-router-npm-url] |
+| [`@nano_kit/svelte-form`](packages/svelte-form#readme) | Svelte integration for @nano_kit/form. | [![NPM version][svelte-form-npm]][svelte-form-npm-url] |
 | [`@nano_kit/svelte-ssr`](packages/svelte-ssr#readme) | Svelte adapter for server-side rendering capabilities. | [![NPM version][svelte-ssr-npm]][svelte-ssr-npm-url] |
 | [`@nano_kit/svelte-kit`](packages/svelte-kit#readme) | SvelteKit integration for stores, router, and SSR. | [![NPM version][svelte-kit-npm]][svelte-kit-npm-url] |
 | [`@nano_kit/next-router`](packages/next-router#readme) | Next.js integration for @nano_kit/router. | [![NPM version][next-router-npm]][next-router-npm-url] |
@@ -146,6 +147,11 @@ See the [Agent Skills](https://nano-kit.js.org/getting-started/agent-skills/) pa
 
 [svelte-router-npm]: https://img.shields.io/npm/v/%40nano_kit%2Fsvelte-router.svg
 [svelte-router-npm-url]: https://npmjs.com/package/@nano_kit/svelte-router
+
+<!-- svelte-form -->
+
+[svelte-form-npm]: https://img.shields.io/npm/v/%40nano_kit%2Fsvelte-form.svg
+[svelte-form-npm-url]: https://npmjs.com/package/@nano_kit/svelte-form
 
 <!-- svelte-ssr -->
 
