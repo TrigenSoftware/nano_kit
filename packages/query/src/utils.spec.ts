@@ -2,10 +2,12 @@ import {
   vi,
   describe,
   expect,
+  expectTypeOf,
   it
 } from 'vitest'
 import {
   addFn,
+  unwrap,
   append,
   prepend,
   drop,
@@ -19,7 +21,11 @@ import {
   sortPages,
   restorePages
 } from './utils.js'
-import type { InfinitePages } from './client.js'
+import {
+  type InfinitePages,
+  client,
+  mutations
+} from './client.js'
 
 interface Page {
   items: number[]
@@ -43,6 +49,51 @@ describe('query', () => {
 
         expect(prevFn).toHaveBeenCalledWith('value')
         expect(fn).toHaveBeenCalledWith('value')
+      })
+    })
+
+    describe('unwrap', () => {
+      it('should give the data of a request that has passed', async () => {
+        const { mutation } = client(mutations())
+        const [save] = mutation((title: string) => Promise.resolve({
+          title
+        }))
+
+        await expect(unwrap(save('Mint'))).resolves.toEqual({
+          title: 'Mint'
+        })
+      })
+
+      it('should throw the error a request has failed with', async () => {
+        const refusal = new Error('TITLE_TAKEN')
+        const { mutation } = client(mutations())
+        const [save, , $error] = mutation((_title: string) => Promise.reject(refusal))
+
+        await expect(unwrap(save('Mint'))).rejects.toBe(refusal)
+        expect($error()).toBe('TITLE_TAKEN')
+      })
+
+      it('should give nothing for a call that has sent no request', async () => {
+        const { mutation } = client(mutations())
+        const [save] = mutation((title: string) => Promise.resolve(title))
+        const first = unwrap(save('Mint'))
+
+        // Deduped: the first request is still going
+        await expect(unwrap(save('Basil'))).resolves.toBeUndefined()
+        await expect(first).resolves.toBe('Mint')
+      })
+
+      it('should give data that is falsy', async () => {
+        await expect(unwrap(Promise.resolve([0, undefined] as const))).resolves.toBe(0)
+      })
+
+      it('should infer the type of the data', () => {
+        const { mutation } = client(mutations())
+        const [save] = mutation((title: string) => Promise.resolve({
+          title
+        }))
+
+        expectTypeOf(unwrap(save('Mint'))).toEqualTypeOf<Promise<{ title: string } | undefined>>()
       })
     })
 

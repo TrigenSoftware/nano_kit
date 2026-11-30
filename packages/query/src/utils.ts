@@ -29,6 +29,28 @@ export function settle<T, R>(
   )
 }
 
+/**
+ * Give the call of a mutation or a query the usual promise back: it resolves with the data
+ * and rejects with the error the request failed with. A call that sent no request, deduped
+ * or disabled, resolves with nothing.
+ * @param request - What the call has returned.
+ * @returns A promise of the data.
+ */
+export async function unwrap<T>(
+  request: Promise<readonly [T, unknown] | undefined>
+): Promise<T | undefined> {
+  const result = await request
+
+  if (result) {
+    if (result[1] !== undefined) {
+      // oxlint-disable-next-line typescript/only-throw-error
+      throw result[1]
+    }
+
+    return result[0]
+  }
+}
+
 type ArrayItem<T> = T extends (infer I)[] ? I : never
 
 /**
