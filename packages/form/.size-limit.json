@@ -1,0 +1,54 @@
+[
+  {
+    "name": "All publics (Gzip)",
+    "gzip": true,
+    "path": "dist/index.js",
+    "import": "*",
+    "limit": "1.85 kB"
+  },
+  {
+    "name": "All publics (Brotli)",
+    "path": "dist/index.js",
+    "import": "*",
+    "limit": "1.75 kB"
+  },
+  {
+    "name": "Field (Gzip)",
+    "gzip": true,
+    "path": "dist/index.js",
+    "import": "{ field }",
+    "limit": "350 B"
+  },
+  {
+    "name": "Field (Brotli)",
+    "path": "dist/index.js",
+    "import": "{ field }",
+    "limit": "350 B"
+  },
+  {
+    "name": "Form (Gzip)",
+    "gzip": true,
+    "path": "dist/index.js",
+    "import": "{ field, form }",
+    "limit": "850 B"
+  },
+  {
+    "name": "Form (Brotli)",
+    "path": "dist/index.js",
+    "import": "{ field, form }",
+    "limit": "800 B"
+  },
+  {
+    "name": "Basic set (Gzip)",
+    "gzip": true,
+    "path": "dist/index.js",
+    "import": "{ field, form, invalid, required, email }",
+    "limit": "1.05 kB"
+  },
+  {
+    "name": "Basic set (Brotli)",
+    "path": "dist/index.js",
+    "import": "{ field, form, invalid, required, email }",
+    "limit": "1 kB"
+  }
+]

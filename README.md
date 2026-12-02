@@ -10,6 +10,7 @@ A lightweight, modular, and performant state management ecosystem for building m
 | [`@nano_kit/platform-web`](packages/platform-web#readme) | Web platform adapters and reactive helpers. | [![NPM version][platform-web-npm]][platform-web-npm-url] |
 | [`@nano_kit/router`](packages/router#readme) | Routing library, built on @nano_kit/store. | [![NPM version][router-npm]][router-npm-url] |
 | [`@nano_kit/query`](packages/query#readme) | Data fetching and caching library, built on @nano_kit/store. | [![NPM version][query-npm]][query-npm-url] |
+| [`@nano_kit/form`](packages/form#readme) | Forms library with fields, validation and submit, built on @nano_kit/store. | [![NPM version][form-npm]][form-npm-url] |
 | [`@nano_kit/intl`](packages/intl#readme) | Internationalization library, built on @nano_kit/store. | [![NPM version][intl-npm]][intl-npm-url] |
 | [`@nano_kit/ssr`](packages/ssr#readme) | Base package for server-side rendering capabilities. | [![NPM version][ssr-npm]][ssr-npm-url] |
 | [`@nano_kit/devtools`](packages/devtools#readme) | In-page DevTools panel for @nano_kit/store. | [![NPM version][devtools-npm]][devtools-npm-url] |
@@ -68,6 +69,11 @@ See the [Agent Skills](https://nano-kit.js.org/getting-started/agent-skills/) pa
 
 [query-npm]: https://img.shields.io/npm/v/%40nano_kit%2Fquery.svg
 [query-npm-url]: https://npmjs.com/package/@nano_kit/query
+
+<!-- form -->
+
+[form-npm]: https://img.shields.io/npm/v/%40nano_kit%2Fform.svg
+[form-npm-url]: https://npmjs.com/package/@nano_kit/form
 
 <!-- intl -->
 

@@ -166,6 +166,16 @@ export default defineConfig({
                   ]
                 },
                 {
+                  label: 'Forms',
+                  items: [
+                    {
+                      autogenerate: {
+                        directory: 'form'
+                      }
+                    }
+                  ]
+                },
+                {
                   label: 'Router',
                   items: [
                     {
