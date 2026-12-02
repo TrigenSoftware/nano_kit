@@ -1,0 +1,271 @@
+---
+title: Svelte
+description: "Bind forms of @nano_kit/form to Svelte components with the functions of @nano_kit/svelte-form."
+sidebar:
+  label: Svelte
+  order: 3
+next:
+  label: Router
+---
+
+import { Tabs, TabItem, Code } from '@astrojs/starlight/components'
+
+The `@nano_kit/svelte-form` package binds forms of [@nano_kit/form](/form) to Svelte components. Its functions give signals with the props for a form element and for its controls, and the component of the form spreads them onto its own markup.
+
+## Installation
+
+Install the package using your favorite package manager:
+
+<Tabs syncKey='pkg'>
+  <TabItem label='pnpm' icon='pnpm'>
+    <Code frame='none' lang='bash' code='pnpm add @nano_kit/store @nano_kit/form @nano_kit/svelte @nano_kit/svelte-form' />
+  </TabItem>
+  <TabItem label='Yarn' icon='seti:yarn'>
+    <Code frame='none' lang='bash' code='yarn add @nano_kit/store @nano_kit/form @nano_kit/svelte @nano_kit/svelte-form' />
+  </TabItem>
+  <TabItem label='npm' icon='seti:npm'>
+    <Code frame='none' lang='bash' code='npm install @nano_kit/store @nano_kit/form @nano_kit/svelte @nano_kit/svelte-form' />
+  </TabItem>
+</Tabs>
+
+The package needs Svelte 5.29 or newer.
+
+## Usage
+
+The store of a form creates the fields and the form and returns them:
+
+```ts
+import {
+  email,
+  field,
+  form,
+  required
+} from '@nano_kit/form'
+
+export function LoginForm$() {
+  const $email = field('', required(), email())
+  const $password = field('', required())
+  const loginForm = form({
+    $email,
+    $password
+  }, values => api.signIn(values))
+
+  return {
+    $email,
+    $password,
+    loginForm
+  }
+}
+```
+
+The component of the form calls a function for the form and a function for every field. Each gives signals, and Svelte reads a signal as a store, with `$`:
+
+```svelte
+<script lang="ts">
+  import { getInject } from '@nano_kit/svelte'
+  import { getForm, getTextField } from '@nano_kit/svelte-form'
+  import { LoginForm$ } from './LoginForm.store'
+
+  const messages = {
+    required: 'Fill in this field',
+    email: 'This does not look like an email'
+  }
+  const {
+    loginForm,
+    $email: email,
+    $password: password
+  } = getInject(LoginForm$)
+  const [formProps, error, submitting, attempt] = getForm(loginForm)
+  const [emailProps, emailErrors] = getTextField(email)
+  const [passwordProps, passwordErrors] = getTextField(password)
+</script>
+
+<form {...$formProps}>
+  <label>
+    Email
+    <input
+      {...$emailProps}
+      type="email"
+      autocomplete="email"
+    />
+  </label>
+  {#if $emailErrors.length > 0}
+    <p>{messages[$emailErrors[0]]}</p>
+  {/if}
+  <label>
+    Password
+    <input
+      {...$passwordProps}
+      type="password"
+      autocomplete="current-password"
+    />
+  </label>
+  {#if $passwordErrors.length > 0}
+    <p>{messages[$passwordErrors[0]]}</p>
+  {/if}
+  <button disabled={$submitting}>Sign in</button>
+  <!-- A new block with every attempt: the same words are announced again -->
+  {#if $error !== null}
+    {#key $attempt}
+      <p role="alert">{$error}</p>
+    {/key}
+  {/if}
+</form>
+```
+
+`getInject` takes the store from the [injection context](/store-integrations/svelte/#dependency-injection) of the app. A name with a leading `$` is not allowed for a variable in a Svelte component, so the fields are renamed as they are taken from the store. Error codes are a part of the type of a field, so `messages` is checked to have a text for every code a field can tell.
+
+## Fields
+
+A function of a field takes the field and returns a signal with the props for its control and the signal with the errors of the field. Every function puts into the props:
+
+- the value of the field and `oninput` that writes the field;
+- `onblur` that checks the field as the control is left;
+- `aria-invalid` that tells whether the field has errors.
+
+The second argument is the props of your own. They get to the control as they are, and a handler among them is called after the one of the binding, so by then the field already holds the new value:
+
+```ts
+const [emailProps, emailErrors] = getTextField(email, {
+  oninput: () => console.log(email())
+})
+```
+
+Give your handlers this way and not after the spread: `oninput` put after `{...$emailProps}` replaces the one of the binding.
+
+### `getTextField`
+
+Binds a field of a string to an `input`, a `textarea` or a `select`.
+
+```svelte
+<script lang="ts">
+  const [planProps, planErrors] = getTextField(plan)
+</script>
+
+<select {...$planProps}>
+  <option value="free">Free</option>
+  <option value="pro">Pro</option>
+</select>
+```
+
+### `getNumberField`
+
+Binds a field of a number to an `input` of a number. An input with no number in it is no value, so the field holds `number | undefined`, and `required` takes an empty input for an empty value.
+
+```svelte
+<script lang="ts">
+  const amount = field<number | undefined>(undefined, required(), min(1))
+  const [amountProps, amountErrors] = getNumberField(amount)
+</script>
+
+<input {...$amountProps} />
+```
+
+The props have `type="number"`. Another type of an input of a number goes with the props of your own: `getNumberField(volume, { type: 'range' })`.
+
+### `getCheckboxField`
+
+Binds a field of a flag to a checkbox.
+
+```svelte
+<script lang="ts">
+  const agree = field(false, required())
+  const [agreeProps, agreeErrors] = getCheckboxField(agree)
+</script>
+
+<input {...$agreeProps} />
+```
+
+### `getRadioField`
+
+Binds a field to one of the radio buttons that choose its value. The second argument is the value the button stands for.
+
+```svelte
+<script lang="ts">
+  const plan = field<'free' | 'pro'>('free')
+  const [freeProps] = getRadioField(plan, 'free')
+  const [proProps] = getRadioField(plan, 'pro')
+</script>
+
+<input
+  {...$freeProps}
+  name="plan"
+/>
+<input
+  {...$proProps}
+  name="plan"
+/>
+```
+
+### `getFileField`
+
+Binds a field of a file to an `input` of a file. The first of the chosen files is taken.
+
+```svelte
+<script lang="ts">
+  const photo = field<File | undefined>(undefined, required())
+  const [photoProps, photoErrors] = getFileField(photo)
+</script>
+
+<input
+  {...$photoProps}
+  accept="image/*"
+/>
+```
+
+### `getFormField`
+
+The base of the functions above: it gives `aria-invalid`, `onblur` with the check and the errors, and leaves the value and what changes it to the control. It binds a control that has another shape of props:
+
+```svelte
+<script lang="ts">
+  import { getFormField } from '@nano_kit/svelte-form'
+
+  const [countryProps, countryErrors] = getFormField(country)
+</script>
+
+<Select
+  {...$countryProps}
+  value={$country}
+  onValueChange={country}
+/>
+```
+
+## Form
+
+`getForm` takes what `form()` has returned and gives a signal with the props for a form element together with the signals of the form:
+
+```ts
+const [formProps, error, submitting, attempt] = getForm(loginForm)
+```
+
+- `formProps` - for the form element: `novalidate`, `aria-busy` while a submit is going, `onsubmit` that runs an attempt of the form instead of a submit of the browser, `onreset` that resets the form.
+- `error` - the message of what the handler threw in the last attempt, or `null`.
+- `submitting` - whether a submit is going.
+- `attempt` - the count of finished attempts.
+
+Once an attempt is over, focus goes to the first control that asks for a fix: the first one with `aria-invalid` in the order of the markup. It works for the fields the check has stopped and for the ones the handler has given an error of a server.
+
+### Props and Arguments
+
+The second argument is the props of your own for the form element. A handler among them is called after the one of the binding.
+
+The arguments after it are what a submit of the element goes with, for a form whose handler takes [arguments](/form/core-concepts/#arguments). A button that submits with other ones calls the action of the form:
+
+```svelte
+<script lang="ts">
+  const [{ submit }] = postForm
+  /* Enter saves a draft */
+  const [formProps] = getForm(postForm, undefined, false)
+</script>
+
+<form {...$formProps}>
+  <button>Save a draft</button>
+  <button
+    type="button"
+    onclick={() => submit(true)}
+  >
+    Publish
+  </button>
+</form>
+```
