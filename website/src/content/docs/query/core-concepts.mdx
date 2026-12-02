@@ -571,6 +571,28 @@ if (error) {
 }
 ```
 
+### Unwrapping a Call
+
+A call of a mutation never rejects. It resolves with a `[data, error]` pair, and with `undefined` when no request was sent: the mutation was still loading or is disabled. `unwrap` gives the call the usual promise back, one that resolves with the data and rejects with the error:
+
+```ts
+import { unwrap } from '@nano_kit/query'
+
+try {
+  const post = await unwrap(updatePost({
+    title: 'New Title'
+  }))
+
+  console.log('Updated:', post)
+} catch (error) {
+  console.error('Update failed:', error)
+}
+```
+
+- `unwrap` rejects with the error as the mutator threw it. `$error` of the mutation tells the same failure as a string made by [`mapError`](/query/advanced/#maperror).
+- A call that sent no request resolves with `undefined`, as it does with no `unwrap`.
+- The call of an [operation](/query/advanced/#operations) is unwrapped the same way.
+
 ### Cache Invalidation
 
 After a successful mutation, you typically want to refresh related queries. Use `revalidate()` in the success callback:
