@@ -21,6 +21,7 @@ A lightweight, modular, and performant state management ecosystem for building m
 | [`@nano_kit/react-ssr`](packages/react-ssr#readme) | React adapter for server-side rendering capabilities. | [![NPM version][react-ssr-npm]][react-ssr-npm-url] |
 | [`@nano_kit/preact`](packages/preact#readme) | Preact integration for @nano_kit/store. | [![NPM version][preact-npm]][preact-npm-url] |
 | [`@nano_kit/preact-router`](packages/preact-router#readme) | Preact integration for @nano_kit/router. | [![NPM version][preact-router-npm]][preact-router-npm-url] |
+| [`@nano_kit/preact-form`](packages/preact-form#readme) | Preact integration for @nano_kit/form. | [![NPM version][preact-form-npm]][preact-form-npm-url] |
 | [`@nano_kit/preact-ssr`](packages/preact-ssr#readme) | Preact adapter for server-side rendering capabilities. | [![NPM version][preact-ssr-npm]][preact-ssr-npm-url] |
 | [`@nano_kit/svelte`](packages/svelte#readme) | Svelte integration for @nano_kit/store. | [![NPM version][svelte-npm]][svelte-npm-url] |
 | [`@nano_kit/svelte-router`](packages/svelte-router#readme) | Svelte integration for @nano_kit/router. | [![NPM version][svelte-router-npm]][svelte-router-npm-url] |
@@ -125,6 +126,11 @@ See the [Agent Skills](https://nano-kit.js.org/getting-started/agent-skills/) pa
 
 [preact-router-npm]: https://img.shields.io/npm/v/%40nano_kit%2Fpreact-router.svg
 [preact-router-npm-url]: https://npmjs.com/package/@nano_kit/preact-router
+
+<!-- preact-form -->
+
+[preact-form-npm]: https://img.shields.io/npm/v/%40nano_kit%2Fpreact-form.svg
+[preact-form-npm-url]: https://npmjs.com/package/@nano_kit/preact-form
 
 <!-- preact-ssr -->
 

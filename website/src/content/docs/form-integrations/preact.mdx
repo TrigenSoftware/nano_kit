@@ -1,0 +1,271 @@
+---
+title: Preact
+description: "Bind forms of @nano_kit/form to Preact components with the hooks of @nano_kit/preact-form."
+sidebar:
+  label: Preact
+  order: 2
+next:
+  label: Router
+---
+
+import { Tabs, TabItem, Code } from '@astrojs/starlight/components'
+
+The `@nano_kit/preact-form` package binds forms of [@nano_kit/form](/form) to Preact components. Its hooks give the props for a form element and for its controls, and the component of the form spreads them onto its own markup.
+
+## Installation
+
+Install the package using your favorite package manager:
+
+<Tabs syncKey='pkg'>
+  <TabItem label='pnpm' icon='pnpm'>
+    <Code frame='none' lang='bash' code='pnpm add @nano_kit/store @nano_kit/form @nano_kit/preact @nano_kit/preact-form' />
+  </TabItem>
+  <TabItem label='Yarn' icon='seti:yarn'>
+    <Code frame='none' lang='bash' code='yarn add @nano_kit/store @nano_kit/form @nano_kit/preact @nano_kit/preact-form' />
+  </TabItem>
+  <TabItem label='npm' icon='seti:npm'>
+    <Code frame='none' lang='bash' code='npm install @nano_kit/store @nano_kit/form @nano_kit/preact @nano_kit/preact-form' />
+  </TabItem>
+</Tabs>
+
+## Usage
+
+The store of a form creates the fields and the form and returns them:
+
+```ts
+import {
+  email,
+  field,
+  form,
+  required
+} from '@nano_kit/form'
+
+export function LoginForm$() {
+  const $email = field('', required(), email())
+  const $password = field('', required())
+  const loginForm = form({
+    $email,
+    $password
+  }, values => api.signIn(values))
+
+  return {
+    $email,
+    $password,
+    loginForm
+  }
+}
+```
+
+The component of the form calls a hook for the form and a hook for every field, and spreads what they give:
+
+```tsx
+import { useInject } from '@nano_kit/preact'
+import { useForm, useTextField } from '@nano_kit/preact-form'
+import { LoginForm$ } from './LoginForm.store'
+
+const messages = {
+  required: 'Fill in this field',
+  email: 'This does not look like an email'
+}
+
+export function LoginForm() {
+  const { loginForm, $email, $password } = useInject(LoginForm$)
+  const [formProps, error, submitting, attempt] = useForm(loginForm)
+  const [emailProps, emailErrors] = useTextField($email)
+  const [passwordProps, passwordErrors] = useTextField($password)
+
+  return (
+    <form {...formProps}>
+      <label>
+        Email
+        <input
+          {...emailProps}
+          type='email'
+          autocomplete='email'
+        />
+      </label>
+      {emailErrors.length > 0 && (
+        <p>
+          {messages[emailErrors[0]]}
+        </p>
+      )}
+      <label>
+        Password
+        <input
+          {...passwordProps}
+          type='password'
+          autocomplete='current-password'
+        />
+      </label>
+      {passwordErrors.length > 0 && (
+        <p>
+          {messages[passwordErrors[0]]}
+        </p>
+      )}
+      <button disabled={submitting}>
+        Sign in
+      </button>
+      {/* A new key with every attempt: the same words are announced again */}
+      {error !== null && (
+        <p
+          key={attempt}
+          role='alert'
+        >
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+```
+
+`useInject` takes the store from the [injection context](/store-integrations/preact/#dependency-injection) of the app. Error codes are a part of the type of a field, so `messages` is checked to have a text for every code a field can tell.
+
+## Fields
+
+A hook of a field takes the field and returns the props for its control and the errors of the field. Every hook puts into the props:
+
+- the value of the field and `onInput` that writes the field;
+- `onBlur` that checks the field as the control is left;
+- `aria-invalid` that tells whether the field has errors.
+
+The second argument is the props of your own. They get to the control as they are, and a handler among them is called after the one of the hook, so by then the field already holds the new value:
+
+```tsx
+const [emailProps, emailErrors] = useTextField($email, {
+  onInput: () => console.log($email())
+})
+```
+
+Give your handlers this way and not after the spread: `onInput` put after `{...emailProps}` replaces the one of the hook.
+
+### `useTextField`
+
+Binds a field of a string to an `input`, a `textarea` or a `select`.
+
+```tsx
+const [planProps, planErrors] = useTextField($plan)
+
+<select {...planProps}>
+  <option value='free'>Free</option>
+  <option value='pro'>Pro</option>
+</select>
+```
+
+### `useNumberField`
+
+Binds a field of a number to an `input` of a number. An input with no number in it is no value, so the field holds `number | undefined`, and `required` takes an empty input for an empty value.
+
+```tsx
+const $amount = field<number | undefined>(undefined, required(), min(1))
+
+const [amountProps, amountErrors] = useNumberField($amount)
+
+<input {...amountProps}/>
+```
+
+The props have `type='number'`. Another type of an input of a number goes with the props of your own: `useNumberField($volume, { type: 'range' })`.
+
+### `useCheckboxField`
+
+Binds a field of a flag to a checkbox.
+
+```tsx
+const $agree = field(false, required())
+
+const [agreeProps, agreeErrors] = useCheckboxField($agree)
+
+<input {...agreeProps}/>
+```
+
+### `useRadioField`
+
+Binds a field to one of the radio buttons that choose its value. The second argument is the value the button stands for.
+
+```tsx
+const $plan = field<'free' | 'pro'>('free')
+
+const [freeProps] = useRadioField($plan, 'free')
+const [proProps] = useRadioField($plan, 'pro')
+
+<input
+  {...freeProps}
+  name='plan'
+/>
+<input
+  {...proProps}
+  name='plan'
+/>
+```
+
+### `useFileField`
+
+Binds a field of a file to an `input` of a file. The first of the chosen files is taken.
+
+```tsx
+const $photo = field<File | undefined>(undefined, required())
+
+const [photoProps, photoErrors] = useFileField($photo)
+
+<input
+  {...photoProps}
+  accept='image/*'
+/>
+```
+
+### `useFormField`
+
+The base of the hooks above: it gives `aria-invalid`, `onBlur` with the check and the errors, and leaves the value and what changes it to the control. It binds a control that has another shape of props:
+
+```tsx
+import { useSignal } from '@nano_kit/preact'
+import { useFormField } from '@nano_kit/preact-form'
+
+const [countryProps, countryErrors] = useFormField($country)
+const country = useSignal($country)
+
+<Select
+  {...countryProps}
+  value={country}
+  onValueChange={$country}
+/>
+```
+
+## Form
+
+`useForm` takes what `form()` has returned and gives the props for a form element together with the state of the form:
+
+```tsx
+const [formProps, error, submitting, attempt] = useForm(loginForm)
+```
+
+- `formProps` - for the form element: `noValidate`, `aria-busy` while a submit is going, `onSubmit` that runs an attempt of the form instead of a submit of the browser, `onReset` that resets the form.
+- `error` - the message of what the handler threw in the last attempt, or `null`.
+- `submitting` - whether a submit is going.
+- `attempt` - the count of finished attempts.
+
+Once an attempt is over, focus goes to the first control that asks for a fix: the first one with `aria-invalid` in the order of the markup. It works for the fields the check has stopped and for the ones the handler has given an error of a server.
+
+### Props and Arguments
+
+The second argument is the props of your own for the form element. A handler among them is called after the one of the hook, and a `ref` gets the element as usual.
+
+The arguments after it are what a submit of the element goes with, for a form whose handler takes [arguments](/form/core-concepts/#arguments). A button that submits with other ones calls the action of the form:
+
+```tsx
+const [{ submit }] = postForm
+/* Enter saves a draft */
+const [formProps] = useForm(postForm, undefined, false)
+
+<form {...formProps}>
+  <button>
+    Save a draft
+  </button>
+  <button
+    type='button'
+    onClick={() => submit(true)}
+  >
+    Publish
+  </button>
+</form>
+```
