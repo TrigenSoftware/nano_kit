@@ -49,9 +49,9 @@ function renderFixture(path: string) {
   }
 }
 
-afterEach(cleanup)
-
 describe('svelte-router', () => {
+  afterEach(cleanup)
+
   describe('hooks', () => {
     describe('getLocation', () => {
       it('should return the location signal from the injection context', async () => {

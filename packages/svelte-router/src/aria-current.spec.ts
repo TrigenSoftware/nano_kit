@@ -28,9 +28,9 @@ const routes = {
   about: '/about'
 } as const
 
-afterEach(cleanup)
-
 describe('svelte-router', () => {
+  afterEach(cleanup)
+
   describe('aria-current', () => {
     it('should set aria-current when href matches current location', () => {
       const [$location, navigation] = virtualNavigation('/about', routes)

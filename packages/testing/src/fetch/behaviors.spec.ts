@@ -49,6 +49,7 @@ describe('testing', () => {
     describe('behaviors', () => {
       it('should be typed as behaviors', () => {
         expectTypeOf([
+          // oxlint-disable-next-line vitest/prefer-importing-vitest-globals -- the imported behavior, not a test global
           pending(),
           fail(),
           offline(),

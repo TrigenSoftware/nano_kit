@@ -26,8 +26,8 @@
       "source": "TrigenSoftware/scripts",
       "sourceType": "github",
       "skillPath": "skills/flat-layers-design/SKILL.md",
-      "computedHash": "df5f7431d82db1178d51843ddd813f0b1c8b90537b82837f1709888b3a055ac7",
-      "commit": "559d33c555e44129d2ecac2059f7f19e27981fef"
+      "computedHash": "7472882db49ef22f3579e4f9af4f9cf0efc2558dc6a56c38e93c51990af2b268",
+      "commit": "61e25d4029400b940a4067ae3fe032e9f2e4e38a"
     },
     "item-by-item": {
       "source": "TrigenSoftware/scripts",
@@ -96,8 +96,8 @@
       "source": "TrigenSoftware/scripts",
       "sourceType": "github",
       "skillPath": "skills/ui-component/SKILL.md",
-      "computedHash": "d9eafab1af4620a937925d7c3560384917b7abbc795e99473c4f726918f00dc2",
-      "commit": "559d33c555e44129d2ecac2059f7f19e27981fef"
+      "computedHash": "33425d32a4778c17e26aa94e01af7538f8b6bb7b41632f076195596fdbe1f13e",
+      "commit": "61e25d4029400b940a4067ae3fe032e9f2e4e38a"
     },
     "unit-tests": {
       "source": "TrigenSoftware/scripts",

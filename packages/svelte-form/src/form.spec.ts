@@ -35,8 +35,6 @@ interface Credentials {
   password: string
 }
 
-afterEach(cleanup)
-
 function login(onSubmit: (credentials: Credentials) => unknown = vi.fn()) {
   const fields = {
     $email: field('', required(), email()),
@@ -81,6 +79,8 @@ async function submit(element: HTMLFormElement) {
 }
 
 describe('svelte-form', () => {
+  afterEach(cleanup)
+
   describe('form', () => {
     describe('getForm', () => {
       it('should give the form element what it needs', () => {

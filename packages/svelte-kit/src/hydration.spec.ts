@@ -16,9 +16,9 @@ function getHtml(container: HTMLElement) {
   return container.innerHTML.replaceAll('<!---->', '')
 }
 
-afterEach(cleanup)
-
 describe('svelte-kit', () => {
+  afterEach(cleanup)
+
   describe('hydration', () => {
     it('should hydrate on mount', () => {
       const { container } = render(HydrationFixture)

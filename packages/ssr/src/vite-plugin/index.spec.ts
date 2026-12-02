@@ -265,7 +265,7 @@ describe('ssr', () => {
       }>
       const renderer = await readFile(path.join(outDir, 'renderer', 'index.js'), 'utf-8')
 
-      await expect(access(path.join(outDir, 'client', '.vite', 'manifest.json'))).rejects.toThrow()
+      await expect(access(path.join(outDir, 'client', '.vite', 'manifest.json'))).rejects.toThrow('ENOENT')
       expect(Object.values(manifest).some(chunk => chunk.isEntry)).toBe(true)
       expect(renderer).toContain(JSON.stringify(path.join('dist', '.vite', 'manifest.json')))
     })

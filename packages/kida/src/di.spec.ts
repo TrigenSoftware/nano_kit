@@ -82,8 +82,8 @@ describe('kida', () => {
         const context = new InjectionContext()
 
         expect(() => run(context, () => {
-          throw new Error()
-        })).toThrow()
+          throw new Error('fail')
+        })).toThrow('fail')
 
         expect(getContext()).toBeUndefined()
       })
@@ -397,7 +397,7 @@ describe('kida', () => {
         const root = new InjectionContext()
         const child = new InjectionContext([], root)
 
-        expect(() => inject(Store$, child)).toThrow()
+        expect(() => inject(Store$, child)).toThrow('fail')
         expect(getContext()).toBeUndefined()
 
         fail = false

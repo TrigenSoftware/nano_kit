@@ -18,6 +18,8 @@ export default defineConfig({
   },
   rules: {
     'typescript/no-empty-object-type': 'off',
+    'react/rules-of-hooks': 'off',
+    'react/exhaustive-deps': 'off',
     'eslint/no-use-before-define': 'off',
     'eslint/no-multi-assign': 'off',
     'eslint/no-sequences': 'off',

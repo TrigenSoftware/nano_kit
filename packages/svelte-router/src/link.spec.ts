@@ -23,9 +23,9 @@ import HomePage from '../test/pages/HomePage.svelte'
 import AboutPage from '../test/pages/AboutPage.svelte'
 import NotFoundPage from '../test/pages/NotFoundPage.svelte'
 
-afterEach(cleanup)
-
 describe('svelte-router', () => {
+  afterEach(cleanup)
+
   describe('link', () => {
     it('should create link elements that navigate without full page reload', async () => {
       const routes = {

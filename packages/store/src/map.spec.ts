@@ -269,7 +269,7 @@ describe('store', () => {
         it('should not take initial entries', () => {
           // The Map constructor would call `set` before the map is ready for it
           // @ts-expect-error no arguments
-          expect(() => new SignalsMap<string, number>([['foo', 42]])).toThrow()
+          expect(() => new SignalsMap<string, number>([['foo', 42]])).toThrow(TypeError)
         })
       })
 

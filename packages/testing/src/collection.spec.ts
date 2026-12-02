@@ -269,7 +269,7 @@ describe('testing', () => {
           id: '1',
           gardenId: '2',
           name: 'Boston fern'
-        })).toThrow()
+        })).toThrow('A record with the id "1" already exists')
         expect(db.plants.create({
           gardenId: '2',
           name: 'Lavender'

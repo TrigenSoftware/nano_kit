@@ -20,9 +20,9 @@ import IsolateFixture from '../test/IsolateFixture.svelte'
 import ProviderFixture from '../test/ProviderFixture.svelte'
 import StoreFixture from '../test/StoreFixture.svelte'
 
-afterEach(cleanup)
-
 describe('svelte', () => {
+  afterEach(cleanup)
+
   describe('core', () => {
     describe('stores', () => {
       it('should use signal store', async () => {

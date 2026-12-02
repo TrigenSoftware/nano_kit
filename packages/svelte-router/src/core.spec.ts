@@ -46,9 +46,9 @@ function getHtml(container: HTMLElement) {
   return container.innerHTML.replaceAll('<!---->', '')
 }
 
-afterEach(cleanup)
-
 describe('svelte-router', () => {
+  afterEach(cleanup)
+
   describe('core', () => {
     it('should match correct page component based on route', async () => {
       const [$location, navigation] = virtualNavigation('/', {

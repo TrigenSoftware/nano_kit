@@ -31,8 +31,6 @@ import {
 import FieldFixture from '../test/FieldFixture.svelte'
 import RadioFixture from '../test/RadioFixture.svelte'
 
-afterEach(cleanup)
-
 function type(control: Element, value: string) {
   return fireEvent.input(control, {
     target: {
@@ -42,6 +40,8 @@ function type(control: Element, value: string) {
 }
 
 describe('svelte-form', () => {
+  afterEach(cleanup)
+
   describe('field', () => {
     describe('getFormField', () => {
       it('should tell the control whether the field has errors', async () => {

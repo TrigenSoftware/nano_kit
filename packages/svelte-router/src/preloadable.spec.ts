@@ -34,9 +34,9 @@ const about = Promise.resolve({
   default: AboutPage
 })
 
-afterEach(cleanup)
-
 describe('svelte-router', () => {
+  afterEach(cleanup)
+
   describe('preloadable', () => {
     it('should preload page on focus or mouse enter when preload is enabled', async () => {
       const aboutLoader = vi.fn(() => about)

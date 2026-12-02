@@ -30,9 +30,9 @@ function getHtml(container: HTMLElement) {
   return container.innerHTML.replaceAll('<!---->', '')
 }
 
-afterEach(cleanup)
-
 describe('svelte-router', () => {
+  afterEach(cleanup)
+
   describe('type-overrides', () => {
     describe('layout', () => {
       it('should render not found page in a layout of its own', async () => {

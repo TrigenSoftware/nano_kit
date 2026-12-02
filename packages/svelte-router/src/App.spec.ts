@@ -31,9 +31,9 @@ function getHtml(container: HTMLElement) {
   return container.innerHTML.replaceAll('<!---->', '')
 }
 
-afterEach(cleanup)
-
 describe('svelte-router', () => {
+  afterEach(cleanup)
+
   describe('App', () => {
     it('should render the page matched from the injection context', () => {
       const locationNavigation = virtualNavigation<Routes>('/home', routes)

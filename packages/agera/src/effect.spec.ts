@@ -463,12 +463,7 @@ describe('agera', () => {
 
       effect3Executed = false
 
-      try {
-        a(2)
-      } catch (e) {
-        expect((e as Error).message).toBe('Error in effect 2')
-      }
-
+      expect(() => a(2)).toThrow('Error in effect 2')
       expect(effect3Executed).toBe(false)
       b(1)
       expect(effect3Executed).toBe(false)
