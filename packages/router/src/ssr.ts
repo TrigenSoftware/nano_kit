@@ -9,7 +9,7 @@ import type {
   UnknownComposer,
   CacheFactory,
   StatusCodeFactory,
-  MatchRef
+  RootMatchRef
 } from './router.types.js'
 import { mergeHead } from './head.js'
 
@@ -22,6 +22,7 @@ export function precompose<R extends Routes, K extends keyof R & string, P, N, L
   pages: (
     | PageMatchRef<NoInfer<K>, P>
     | PageMatchRef<null, P>
+    | PageMatchRef<undefined, P>
     | LayoutMatchRef<NoInfer<K>, N, L>
   )[],
   compose: ($outlet: Accessor<N | null>, layout: L) => C
@@ -31,6 +32,7 @@ export function precompose<R extends Routes, K extends keyof R & string, P, N, L
   pages: (
     | PageMatchRef<NoInfer<K>, P>
     | PageMatchRef<null, P>
+    | PageMatchRef<undefined, P>
     | LayoutMatchRef<NoInfer<K>, N, L>
   )[],
   compose: ($outlet: Accessor<N | null>, layout: L) => C,
@@ -38,6 +40,7 @@ export function precompose<R extends Routes, K extends keyof R & string, P, N, L
 ): (
   | PageMatchRef<NoInfer<K>, P>
   | PageMatchRef<null, P>
+  | PageMatchRef<undefined, P>
 )[]
 
 export function precompose(
@@ -203,7 +206,7 @@ export async function loadPages(
  * @returns Promise that resolves when the page is loaded
  */
 export async function loadPage<R extends Routes, K extends keyof R & string, P, L>(
-  pages: MatchRef<K, P, L>[],
+  pages: RootMatchRef<K, P, L>[],
   route: K | null,
   tasks?: Set<Promise<unknown> | null>
 ): Promise<void> {

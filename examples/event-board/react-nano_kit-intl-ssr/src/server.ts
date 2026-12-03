@@ -27,6 +27,11 @@ app.get('*', async (c) => {
     acceptLanguage: c.req.header('Accept-Language')
   })
 
+  // The page threw, and the failed page is rendered in its place
+  if (result.error) {
+    console.error(`Failed to render ${c.req.url}:`, result.error)
+  }
+
   if (result.setCookieHeaders) {
     for (const cookie of result.setCookieHeaders) {
       c.header('Set-Cookie', cookie, {

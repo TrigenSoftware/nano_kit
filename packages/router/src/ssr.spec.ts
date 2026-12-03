@@ -335,6 +335,18 @@ describe('router', () => {
         expect(dashboardPageLoader).toHaveBeenCalledOnce()
         expect(adminPageLoader).toHaveBeenCalledOnce()
       })
+
+      it('should reject with the error of a page that fails to load', async () => {
+        const error = new Error('Failed to load')
+        const pages = [
+          page('home', loadable(() => Promise.resolve({
+            default: 'Home'
+          }))),
+          page('about', loadable(() => Promise.reject(error)))
+        ]
+
+        await expect(loadPages(pages)).rejects.toBe(error)
+      })
     })
 
     describe('loadPage', () => {

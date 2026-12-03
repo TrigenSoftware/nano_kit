@@ -7,12 +7,15 @@ import type { Accessor } from '@nano_kit/store'
 import { virtualNavigation } from './navigation.js'
 import {
   type ComposedPageRef,
+  type PageModule,
   page,
   layout,
   notFound,
+  failed,
   router,
   loadable
 } from './router.js'
+import { loadPage } from './ssr.js'
 
 describe('router', () => {
   describe('router', () => {
@@ -228,6 +231,86 @@ describe('router', () => {
 
       expect($page()).toBeNull()
       expect(stores()).toEqual([])
+    })
+
+    it('should render the failed page in place of a page that fails to load', async () => {
+      const [$location, navigation] = virtualNavigation('/', {
+        home: '/home',
+        about: '/about'
+      })
+      const error = new Error('Failed to fetch dynamically imported module')
+      const {
+        promise: aboutPagePromise,
+        reject: rejectAboutPage
+      } = Promise.withResolvers<PageModule<string>>()
+      const pages = [
+        page('home', 'Home Page'),
+        page('about', loadable(() => aboutPagePromise, 'About Fallback')),
+        failed('Failed Page')
+      ]
+      const $page = router($location, pages)
+      // The load starts as it does on the client start, which awaits it
+      const aboutPageLoading = loadPage(pages, 'about')
+
+      navigation.push('/about')
+
+      expect($page()?.default).toBe('About Fallback')
+
+      rejectAboutPage(error)
+
+      await expect(aboutPageLoading).rejects.toBe(error)
+
+      expect($page()).toEqual({
+        default: 'Failed Page',
+        statusCode: 500
+      })
+
+      navigation.push('/home')
+
+      expect($page()?.default).toBe('Home Page')
+    })
+
+    it('should render no page for a page that fails to load without the failed page', async () => {
+      const [$location, navigation] = virtualNavigation('/', {
+        about: '/about'
+      })
+      const error = new Error('Failed to fetch dynamically imported module')
+      const {
+        promise: aboutPagePromise,
+        reject: rejectAboutPage
+      } = Promise.withResolvers<PageModule<string>>()
+      const pages = [
+        page('about', loadable(() => aboutPagePromise, 'About Fallback'))
+      ]
+      const $page = router($location, pages)
+      const aboutPageLoading = loadPage(pages, 'about')
+
+      navigation.push('/about')
+      rejectAboutPage(error)
+
+      await expect(aboutPageLoading).rejects.toBe(error)
+
+      expect($page()).toEqual({
+        error
+      })
+    })
+
+    it('should never match the failed page by a route', () => {
+      const [$location, navigation] = virtualNavigation('/', {
+        home: '/home'
+      })
+      const $page = router($location, [
+        page('home', 'Home Page'),
+        failed('Failed Page')
+      ])
+
+      navigation.push('/home')
+
+      expect($page()?.default).toBe('Home Page')
+
+      navigation.push('/unknown')
+
+      expect($page()).toBeNull()
     })
 
     describe('layout', () => {
@@ -578,6 +661,73 @@ describe('router', () => {
 
         expect($page()?.default?.()).toBe('Layout:About')
         expect($page()?.loading).toBe(false)
+      })
+
+      it('should render the failed page outside of the layout of a page that fails to load', async () => {
+        const [$location, navigation] = virtualNavigation('/', {
+          about: '/about'
+        })
+        const error = new Error('Failed to fetch dynamically imported module')
+        const {
+          promise: aboutPagePromise,
+          reject: rejectAboutPage
+        } = Promise.withResolvers<PageModule<() => string>>()
+        const compose = ($outlet: Accessor<(() => string) | null>, layout: string) => () => `${layout} > ${$outlet()?.()}`
+        const pages = [
+          layout('SiteLayout', [
+            page('about', loadable(() => aboutPagePromise, (): string => 'About Fallback'))
+          ]),
+          failed((): string => 'Failed Page')
+        ]
+        const $page = router($location, pages, compose)
+        const aboutPageLoading = loadPage(pages, 'about')
+
+        navigation.push('/about')
+
+        expect($page()?.default?.()).toBe('SiteLayout > About Fallback')
+
+        rejectAboutPage(error)
+
+        await expect(aboutPageLoading).rejects.toBe(error)
+
+        expect($page()?.default?.()).toBe('Failed Page')
+      })
+
+      it('should render the failed page in place of a layout that fails to load', async () => {
+        const [$location, navigation] = virtualNavigation('/', {
+          about: '/about'
+        })
+        const error = new Error('Failed to fetch dynamically imported module')
+        const {
+          promise: siteLayoutPromise,
+          reject: rejectSiteLayout
+        } = Promise.withResolvers<PageModule<string>>()
+        const compose = ($outlet: Accessor<(() => string) | null>, layout: string) => () => `${layout} > ${$outlet()?.()}`
+        const pages = [
+          layout(loadable(() => siteLayoutPromise), [
+            page('about', (): string => 'About Page')
+          ]),
+          failed((): string => 'Failed Page')
+        ]
+        const $page = router($location, pages, compose)
+        const siteLayoutLoading = loadPage(pages, 'about')
+
+        navigation.push('/about')
+        rejectSiteLayout(error)
+
+        await expect(siteLayoutLoading).rejects.toBe(error)
+
+        expect($page()?.default?.()).toBe('Failed Page')
+      })
+
+      it('should not take the failed page in a layout', () => {
+        const siteLayout = layout('SiteLayout', [
+          page('home', 'Home Page'),
+          // @ts-expect-error the failed page goes at the top level only
+          failed('Failed Page')
+        ])
+
+        expect(siteLayout.pages).toHaveLength(2)
       })
     })
   })

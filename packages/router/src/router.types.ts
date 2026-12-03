@@ -69,6 +69,11 @@ export interface PageRef<V> extends PageModule<V> {
    * Indicates if the view is loading.
    */
   loading?: boolean
+  /**
+   * The error that the view failed with: the error of its import for a lazy view,
+   * or, while SSR, the error that the failed page is rendered for.
+   */
+  error?: unknown
 }
 
 export interface ComposedPageRef<V> extends PageRef<V> {
@@ -85,7 +90,7 @@ export interface LayoutRef<V> extends PageRef<V> {
 
 export type PageRefGetter<V> = (tasks?: Set<Promise<unknown> | null>) => PageRef<V>
 
-export interface PageMatchRef<R extends string | null, P> {
+export interface PageMatchRef<R extends string | null | undefined, P> {
   /**
    * The expected route name to match.
    */
@@ -112,6 +117,13 @@ export type MatchRef<R extends string | null, P, L> =
   | PageMatchRef<null, P>
   | LayoutMatchRef<R, P, L>
 
+/**
+ * A match reference at the top level of the pages: a page, a layout, or the failed page, which goes at the top level only.
+ */
+export type RootMatchRef<R extends string | null, P, L> =
+  | MatchRef<R, P, L>
+  | PageMatchRef<undefined, P>
+
 export type PageModuleLoader<P> = () => Promise<PageModule<P>>
 
 export interface PageModuleRef<P> {
@@ -121,10 +133,13 @@ export interface PageModuleRef<P> {
   load: PageRefGetter<P>
 }
 
-export type UnknownPageMatchRef = PageMatchRef<string, unknown> | PageMatchRef<null, unknown>
+export type UnknownPageMatchRef =
+  | PageMatchRef<string, unknown>
+  | PageMatchRef<null, unknown>
+  | PageMatchRef<undefined, unknown>
 
 export type UnknownLayoutMatchRef = LayoutMatchRef<string, unknown, unknown>
 
-export type UnknownMatchRef = MatchRef<string, unknown, unknown>
+export type UnknownMatchRef = RootMatchRef<string, unknown, unknown>
 
 export type UnknownComposer<T = unknown> = ($outlet: Accessor<T>, layout: T) => T

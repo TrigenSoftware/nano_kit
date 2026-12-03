@@ -206,6 +206,13 @@ export default function SsrPlugin(options, adapter) {
                 }
                 : null
 
+              if (result.error) {
+                server.ssrFixStacktrace(result.error)
+                logger.error(`failed to render ${url}, the failed page is rendered in its place:\n${result.error.stack ?? result.error}`, {
+                  timestamp: true
+                })
+              }
+
               if (result.redirect) {
                 logger.info(`redirecting ${url} to ${result.redirect} with status ${result.statusCode} in ${Date.now() - started}ms`, {
                   timestamp: true
