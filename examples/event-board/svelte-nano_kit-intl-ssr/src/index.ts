@@ -1,4 +1,5 @@
 import {
+  failed,
   layout,
   loadable,
   notFound,
@@ -6,6 +7,7 @@ import {
 } from '@nano_kit/svelte-router'
 import { routes } from './stores/router'
 import * as Layout from './ui/pages/Layout.svelte'
+import * as Failed from './ui/pages/Failed.svelte'
 import './app.css'
 
 declare module '@nano_kit/router' {
@@ -23,5 +25,7 @@ export const pages = [
     page('newEvent', loadable(() => import('./ui/pages/NewEvent.svelte'))),
     page('event', loadable(() => import('./ui/pages/Event.svelte'))),
     notFound(loadable(() => import('./ui/pages/NotFound.svelte')))
-  ])
+  ]),
+  // Eager, so that showing it never depends on loading more code
+  failed(Failed)
 ]

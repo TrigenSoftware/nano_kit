@@ -277,7 +277,7 @@ The `router` maps routes to components or values, creating a reactive system tha
 
 ```ts
 import { effect } from '@nano_kit/store'
-import { browserNavigation, router, page, layout, notFound } from '@nano_kit/router'
+import { browserNavigation, router, page, layout, notFound, failed } from '@nano_kit/router'
 
 /* Setup navigation with browser history */
 const [$location, navigation] = browserNavigation({
@@ -294,6 +294,7 @@ const UserPostsPage = () => `Posts for User: ${$location().params.id}`
 const AdminLayout = ($outlet) => `Admin Layout: ${$outlet()?.()}`
 const AdminPage = () => `Admin Page: ${$location().params.splat || 'dashboard'}`
 const NotFoundPage = () => 'Page Not Found'
+const FailedPage = () => 'Something went wrong'
 
 /* Create router with pages and layouts */
 const $page = router($location, [
@@ -303,7 +304,8 @@ const $page = router($location, [
   layout(AdminLayout, [
     page('admin', AdminPage)
   ]),
-  notFound(NotFoundPage)
+  notFound(NotFoundPage),
+  failed(FailedPage)
 ], composeLayoutFunction)
 
 /* React to route changes (mounting $page triggers router) */
@@ -329,6 +331,7 @@ navigation.back()
 - **`page`** defines a route match that returns a component when the route matches.
 - **`layout`** wraps multiple pages with a common layout component, creating a nested structure. Layouts can be nested within other layouts for complex hierarchies.
 - **`notFound`** defines a fallback component for routes that don't match any defined page. It works like `page` but matches when no other route matches.
+- **`failed`** defines the page shown in place of a page that fails: when its code fails to load, or when it throws during server rendering. It matches no route of its own and goes at the top level only, see [Failed Page](/router/advanced#failed-page).
 
 ### Compose Function
 

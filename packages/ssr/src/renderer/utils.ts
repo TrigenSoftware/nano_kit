@@ -1,6 +1,8 @@
 import {
   type HeadDescriptor,
   type Location,
+  type UnknownMatchRef,
+  type UnknownPageMatchRef,
   PermanentReplaceHistoryAction,
   toHtmlAttribute
 } from '@nano_kit/router'
@@ -123,4 +125,22 @@ export function responseStatus(
   status = SUCCESS_STATUS
 ): [ResponseStatusCode, string | null] {
   return responseRedirect(location) || [status as ResponseStatusCode, null]
+}
+
+/**
+ * Finds the failed page among the precomposed pages, which are flat: it is the page without a route.
+ * @param pages - The precomposed pages.
+ * @returns The failed page, if the pages have it.
+ */
+export function findFailedPage(pages: UnknownMatchRef[]) {
+  return (pages as UnknownPageMatchRef[]).find(ref => ref.expected === undefined)?.page()
+}
+
+/**
+ * Tells whether the head descriptor is a stylesheet link.
+ * @param descriptor - The head descriptor.
+ * @returns Whether the descriptor is a stylesheet link.
+ */
+export function isStylesheet(descriptor: HeadDescriptor) {
+  return descriptor.tag === 'link' && descriptor.props.rel === 'stylesheet'
 }

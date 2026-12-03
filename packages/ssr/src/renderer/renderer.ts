@@ -32,7 +32,9 @@ import { NOT_FOUND_STATUS } from './constants.js'
 import { Manifest } from './manifest.js'
 import {
   escapeHtml,
+  findFailedPage,
   headDescriptorToHtml,
+  isStylesheet,
   responseRedirect,
   responseStatus
 } from './utils.js'
@@ -51,6 +53,7 @@ async function platformWeb() {
  */
 export abstract class Renderer extends Manifest {
   #router!: ($location: RouteLocationRecord<Routes>) => Accessor<PageRef<unknown> | null>
+  #failedPageRef: PageRef<unknown> | undefined
   #preloading: Promise<void> | false
 
   constructor(public readonly options: RendererOptions) {
@@ -59,6 +62,7 @@ export abstract class Renderer extends Manifest {
     this.#preloading = loadPages(options.pages).then(() => {
       precompose(options.pages, options.compose)
       this.#router = sharedRouter(options.pages, options.compose)
+      this.#failedPageRef = findFailedPage(options.pages)
       this.#preloading = false
     })
   }
@@ -107,15 +111,33 @@ export abstract class Renderer extends Manifest {
     return `<html${lang ? ` lang="${escapeHtml(lang)}"` : ''}${dir ? ` dir="${escapeHtml(dir)}"` : ''}><head>${title ? `<title>${escapeHtml(title)}</title>` : ''}${tags}${head}</head><body><div id="${ROOT_ID}">${app}</div><script>${this.dehydratedScript(data.dehydrated)}</script></body></html>`
   }
 
+  // The failed page in place of the page of the URL, with the error that the page threw.
+  // Without the failed page, the error goes on
+  #failedPage(error: unknown): Accessor<PageRef<unknown>> {
+    if (!this.#failedPageRef) {
+      throw error
+    }
+
+    const page = {
+      ...this.#failedPageRef,
+      error
+    }
+
+    return () => page
+  }
+
   /**
    * Prepares the data needed for rendering the view.
    * @param url - The URL for which the view should be rendered.
    * @param headers - The headers from the incoming request.
+   * @param error - The error that the page of the URL threw: the data is then prepared for the failed page in its place.
+   * A subclass that extends the data passes it on to `super.data` with the other arguments.
    * @returns Render data.
    */
   async data(
     url: string,
-    headers?: KnownHeaders
+    headers?: KnownHeaders,
+    error?: unknown
   ): Promise<RenderData> {
     await this.#preloading
 
@@ -126,7 +148,7 @@ export abstract class Renderer extends Manifest {
     } = this.options
     const locationNavigation = virtualNavigation(url, routes)
     const [$location] = locationNavigation
-    const $page = this.#router($location)
+    const $page = error ? this.#failedPage(error) : this.#router($location)
     const dependecies = [
       provide(LocationNavigation$, locationNavigation),
       provide(Page$, $page),
@@ -168,10 +190,14 @@ export abstract class Renderer extends Manifest {
 
     if (page) {
       if (this.options.dehydrate !== false) {
-        dehydrated = await dehydrate(page.Stores$!, context)
+        const state = await dehydrate(page.Stores$!, context)
+        const assets = this.getAssetsTags(page.__chunks)
+
+        // The failed page goes without the client: with its styles, but without scripts and state
+        dehydrated = error ? [] : state
         head = [
           ...run(context, page.Head$!),
-          ...this.getAssetsTags(page.__chunks)
+          ...error ? assets.filter(isStylesheet) : assets
         ]
         status = (page.StatusCode$ && run(context, page.StatusCode$)) ?? page.statusCode
       } else {
@@ -198,7 +224,8 @@ export abstract class Renderer extends Manifest {
       context,
       head,
       dehydrated,
-      setCookieHeaders
+      setCookieHeaders,
+      error
     }
   }
 
@@ -212,6 +239,8 @@ export abstract class Renderer extends Manifest {
 
   /**
    * Renders the view for the given URL and returns the result.
+   * When the page throws, the failed page is rendered in its place, if the pages have it, and the error comes in `error` of the result.
+   * Otherwise the render rejects with the error.
    * @param url - The URL for which the view should be rendered.
    * @param headers - The headers from the incoming request.
    * @returns An object containing the rendered HTML and other render artifacts.
@@ -220,29 +249,41 @@ export abstract class Renderer extends Manifest {
     url: string,
     headers?: KnownHeaders
   ): Promise<RenderResult> {
-    const data = await this.data(url, headers)
+    try {
+      return await this.#render(url, headers)
+    } catch (error) {
+      if (!this.#failedPageRef) {
+        throw error
+      }
+
+      // Anew, in a fresh context where the failed page is the page of the URL
+      return await this.#render(url, headers, error)
+    }
+  }
+
+  // Renders the page of the URL, or, given the error that it threw, the failed page in its place
+  async #render(
+    url: string,
+    headers?: KnownHeaders,
+    error?: unknown
+  ): Promise<RenderResult> {
+    // Through `data`, which a subclass may extend. The data becomes the result: filled in, not copied
+    const result = await this.data(url, headers, error) as RenderResult
     let html: string | null = null
 
-    if (!data.redirect && data.page) {
-      html = `<!doctype html>${await this.renderToString(data)}`
+    if (!result.redirect && result.page) {
+      html = `<!doctype html>${await this.renderToString(result)}`
 
-      const maybeRedirect = responseRedirect(data.context.get(Location$)())
+      const maybeRedirect = responseRedirect(result.context.get(Location$)())
 
       if (maybeRedirect) {
-        const [statusCode, redirect] = maybeRedirect
-
-        return {
-          ...data,
-          statusCode,
-          redirect,
-          html: null
-        }
+        [result.statusCode, result.redirect] = maybeRedirect
+        html = null
       }
     }
 
-    return {
-      ...data,
-      html
-    }
+    result.html = html
+
+    return result
   }
 }

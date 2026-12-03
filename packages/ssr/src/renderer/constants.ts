@@ -5,3 +5,5 @@ export const MOVED_PERMANENTLY_STATUS = 301
 export const FOUND_STATUS = 302
 
 export const NOT_FOUND_STATUS = 404
+
+export const INTERNAL_SERVER_ERROR_STATUS = 500

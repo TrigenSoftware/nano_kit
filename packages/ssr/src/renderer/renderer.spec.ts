@@ -2,18 +2,28 @@ import { runInNewContext } from 'node:vm'
 import {
   describe,
   it,
-  expect
+  expect,
+  vi
 } from 'vitest'
 import {
+  type Accessor,
   InjectionContext,
-  inject
+  hydratable,
+  inject,
+  mountable,
+  onMount,
+  run,
+  signal
 } from '@nano_kit/store'
 import {
   type HeadDescriptor,
   Location$,
   Navigation$,
+  Page$,
   dir,
+  failed,
   lang,
+  layout,
   meta,
   notFound,
   page,
@@ -104,6 +114,92 @@ renderer.manifest = {
 
 plainRenderer.manifest = renderer.manifest
 
+// Renders the view of the page, which is a function, within the injection context
+class ViewRenderer extends Renderer {
+  renderToString(data: RenderData) {
+    const $page = data.context.get(Page$) as Accessor<{
+      default?: () => string
+    } | null>
+
+    return this.document(data, run(data.context, () => $page()?.default?.() ?? ''))
+  }
+}
+
+function compose($outlet: Accessor<(() => string) | null>, layout: string) {
+  return () => `${layout} > ${$outlet()?.()}`
+}
+
+class MaintenanceError extends Error {}
+
+// The data of the failed page, which loads on the server but does not go to the browser
+function Message$() {
+  const $message = hydratable('message', mountable(signal('')))
+
+  onMount($message, () => {
+    $message('Failed')
+  })
+
+  return $message
+}
+
+const failingRenderer = new ViewRenderer({
+  routes: {
+    home: '/',
+    stores: '/stores',
+    view: '/view',
+    maintenance: '/maintenance'
+  },
+  pages: [
+    layout('Layout', [
+      page('home', (): string => 'Home'),
+      page('stores', {
+        default: (): string => 'Stores',
+        Stores$() {
+          throw new Error('Stores failed')
+        }
+      }),
+      page('view', (): string => {
+        throw new Error('View failed')
+      }),
+      page('maintenance', {
+        default: (): string => 'Maintenance',
+        Stores$() {
+          throw new MaintenanceError('Down for maintenance')
+        }
+      })
+    ]),
+    failed({
+      default(): string {
+        const $page = inject(Page$)
+        const $message = inject(Message$)
+
+        return `${$message()}: ${($page()!.error as Error).message}`
+      },
+      Stores$: () => [inject(Message$)],
+      Head$: () => [title('Failed')],
+      StatusCode$() {
+        const $page = inject(Page$)
+
+        return $page()!.error instanceof MaintenanceError ? 503 : undefined
+      }
+    })
+  ],
+  compose
+})
+
+// The entry has styles, which the failed page keeps
+failingRenderer.manifest = {
+  'app/client.js': {
+    file: 'assets/client-Dfg_FsOr.js',
+    name: 'client',
+    src: 'app/client.js',
+    isEntry: true,
+    css: [
+      'assets/client-BfBX1Cz4.css'
+    ]
+  }
+}
+
 describe('ssr', () => {
   describe('renderer', () => {
     it('should render html', async () => {
@@ -190,6 +286,122 @@ describe('ssr', () => {
 
       expect(Object.hasOwn(fields, '__proto__')).toBe(true)
       expect(fields.isAdmin).toBeUndefined()
+    })
+
+    describe('failed page', () => {
+      it('should render the failed page with the 500 status code when the stores of the page throw', async () => {
+        const result = await failingRenderer.render('/stores')
+
+        expect(result.statusCode).toBe(500)
+        expect(result.redirect).toBeNull()
+        expect(result.html).toContain('<title>Failed</title>')
+        expect(result.html).toContain('<div id="app">Failed: Stores failed</div>')
+      })
+
+      it('should render the failed page when the view of the page throws', async () => {
+        expect(await failingRenderer.render('/view')).toMatchObject({
+          statusCode: 500,
+          html: expect.stringContaining('<div id="app">Failed: View failed</div>') as string
+        })
+      })
+
+      it('should respond with the status that the failed page gives by the error', async () => {
+        expect((await failingRenderer.render('/maintenance')).statusCode).toBe(503)
+      })
+
+      it('should give the error that the page threw in the result', async () => {
+        const { error } = await failingRenderer.render('/view')
+
+        expect(error).toBeInstanceOf(Error)
+        expect((error as Error).message).toBe('View failed')
+      })
+
+      it('should send the failed page without the client: with its styles, but without scripts and state', async () => {
+        const { html } = await failingRenderer.render('/stores')
+
+        expect(html).toContain('<link rel="stylesheet" href="/assets/client-BfBX1Cz4.css" />')
+        expect(html).not.toContain('<script type="module"')
+        expect(html).toContain('window.__DEHYDRATED__=JSON.parse("[]")')
+      })
+
+      it('should render a page that does not fail as usual', async () => {
+        const {
+          statusCode,
+          html,
+          error
+        } = await failingRenderer.render('/')
+
+        expect(statusCode).toBe(200)
+        expect(html).toContain('<div id="app">Layout > Home</div>')
+        expect(html).toContain('<script type="module" src="/assets/client-Dfg_FsOr.js"></script>')
+        expect(error).toBeUndefined()
+      })
+
+      it('should prepare the data of the failed page through data, which a subclass may extend', async () => {
+        const data = vi.spyOn(failingRenderer, 'data')
+
+        try {
+          const { error } = await failingRenderer.render('/stores')
+
+          expect(data).toHaveBeenCalledTimes(2)
+          expect(data).toHaveBeenLastCalledWith('/stores', undefined, error)
+        } finally {
+          data.mockRestore()
+        }
+      })
+
+      it('should reject the data for the failed page with the error when the pages have no failed page', async () => {
+        const error = new Error('Page failed')
+
+        await expect(plainRenderer.data('/', undefined, error)).rejects.toBe(error)
+      })
+
+      it('should reject the render with the error of the page when the pages have no failed page', async () => {
+        const error = new Error('Stores failed')
+        const rendererWithoutFailedPage = new ViewRenderer({
+          routes: {
+            home: '/'
+          },
+          pages: [
+            page('home', {
+              default: (): string => 'Home',
+              Stores$() {
+                throw error
+              }
+            })
+          ],
+          compose
+        })
+
+        rendererWithoutFailedPage.manifest = renderer.manifest
+
+        await expect(rendererWithoutFailedPage.render('/')).rejects.toBe(error)
+      })
+
+      it('should reject the render with the error of the failed page when it fails itself', async () => {
+        const failedPageError = new Error('Failed page failed')
+        const rendererWithFailingFailedPage = new ViewRenderer({
+          routes: {
+            home: '/'
+          },
+          pages: [
+            page('home', {
+              default: (): string => 'Home',
+              Stores$() {
+                throw new Error('Stores failed')
+              }
+            }),
+            failed((): string => {
+              throw failedPageError
+            })
+          ],
+          compose
+        })
+
+        rendererWithFailingFailedPage.manifest = renderer.manifest
+
+        await expect(rendererWithFailingFailedPage.render('/')).rejects.toBe(failedPageError)
+      })
     })
 
     describe('document', () => {

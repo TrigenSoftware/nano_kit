@@ -60,6 +60,7 @@ metadata:
 ## Pages and head
 
 - Split by route with `loadable(() => import(...), Fallback)`; preload on hover with the link preload hooks.
+- Add `failed(FailedPage)` at the top level, outside of layouts (the types reject it inside one), and import it eagerly: the router shows it in place of a page whose code fails to load, instead of a fallback that never ends, and SSR renders it with status 500 in place of a page that throws. It goes without layouts, so it sets its own head tags, and its `Stores$` load as little as possible and nothing from the server, so that it has nothing to fail with.
 - Declare the head defaults of a group of pages (a default `title`, the description, Open Graph `meta`) in the `Head$` of their layout: a page's `title`, `lang`, `dir` and `meta` with the same `name` or `property` replace the layout's, other tags are kept from both; declare `title`, `lang` and `dir` at most once in a `Head$`.
 - Give every view a distinct title in `Head$` and keep values that change often, like timers, out of it: the title announcer announces every new title, and moving between two pages with the same title announces nothing. Read the title in components with `useTitle()` and in stores with `inject(Title$)`, not `document.title`.
 - Scroll utilities touch `window`, and stores returned from `Stores$` are mounted on the server during dehydration: start scroll effects only in the browser.

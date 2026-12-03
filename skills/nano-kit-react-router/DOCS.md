@@ -359,7 +359,7 @@ The `router` maps routes to components or values, creating a reactive system tha
 
 ```ts
 import { effect } from '@nano_kit/store'
-import { browserNavigation, router, page, layout, notFound } from '@nano_kit/router'
+import { browserNavigation, router, page, layout, notFound, failed } from '@nano_kit/router'
 
 /* Setup navigation with browser history */
 const [$location, navigation] = browserNavigation({
@@ -376,6 +376,7 @@ const UserPostsPage = () => `Posts for User: ${$location().params.id}`
 const AdminLayout = ($outlet) => `Admin Layout: ${$outlet()?.()}`
 const AdminPage = () => `Admin Page: ${$location().params.splat || 'dashboard'}`
 const NotFoundPage = () => 'Page Not Found'
+const FailedPage = () => 'Something went wrong'
 
 /* Create router with pages and layouts */
 const $page = router($location, [
@@ -385,7 +386,8 @@ const $page = router($location, [
   layout(AdminLayout, [
     page('admin', AdminPage)
   ]),
-  notFound(NotFoundPage)
+  notFound(NotFoundPage),
+  failed(FailedPage)
 ], composeLayoutFunction)
 
 /* React to route changes (mounting $page triggers router) */
@@ -411,6 +413,7 @@ navigation.back()
 - **`page`** defines a route match that returns a component when the route matches.
 - **`layout`** wraps multiple pages with a common layout component, creating a nested structure. Layouts can be nested within other layouts for complex hierarchies.
 - **`notFound`** defines a fallback component for routes that don't match any defined page. It works like `page` but matches when no other route matches.
+- **`failed`** defines the page shown in place of a page that fails: when its code fails to load, or when it throws during server rendering. It matches no route of its own and goes at the top level only, see Failed Page.
 
 ### Compose Function
 
@@ -540,7 +543,7 @@ export const $page = router($location, [
 ])
 ```
 
-While the module loads, the page ref has `loading: true`, inside a layout as well, so code reading `$page()` can tell the fallback from the page.
+While the module loads, the page ref has `loading: true`, inside a layout as well, so code reading `$page()` can tell the fallback from the page. When the module fails to load, the router shows the [failed page](#failed-page) in its place.
 
 ### `loadPage`
 
@@ -567,6 +570,28 @@ import { pages } from './pages.js'
 /* Preload all pages */
 await loadPages(pages)
 ```
+
+## Failed Page
+
+`failed` defines the page shown in place of a page that fails. In the browser, that is a page or a layout whose code fails to load, like a chunk that a new deploy has removed: the router shows the failed page instead of keeping the fallback on screen. During server rendering, it is a page whose stores, head or view throw, and the failed page is rendered with the `500` status code, see Failed Page in SSR. It matches no route of its own.
+
+```ts
+import { page, layout, notFound, failed, loadable } from '@nano_kit/router'
+
+export const pages = [
+  layout(SiteLayout, [
+    page('post', loadable(() => import('./pages/Post.js'))),
+    notFound(NotFoundPage)
+  ]),
+  failed(FailedPage)
+]
+```
+
+A load that failed is not retried: a chunk that a deploy has removed comes back only with a reload of the document, so offer one on the failed page. The rejection of the load stays unhandled, so the browser logs it, and error monitoring that listens to `unhandledrejection` reports it. Without the failed page, the router gives a page ref with the `error` and no view.
+
+The failed page goes at the top level only, and the types reject it inside a layout. It is shown when something is already broken, so it depends on as little as possible: a layout that fails would take down the failed page within it. As it goes without layouts, it sets its own head tags, like `charset`, `viewport` and `lang`. Import it eagerly too, so that showing it never depends on loading more code.
+
+For the same reason, keep its `Stores$` to the minimum and to data that does not come from the server, like translations bundled with the app, so that the failed page has nothing to fail with. When it throws itself during server rendering, there is no page left to show, and the render rejects with the error.
 
 ## Head Management
 
@@ -1041,7 +1066,7 @@ Layout modules can export `Head$` too: the `title`, `lang`, `dir` and `meta` of 
 
 ## Response Status
 
-The SSR renderer responds with `200` for a page and with `404` for the `notFound` page. Export `statusCode` from a page module to respond with another status:
+The SSR renderer responds with `200` for a page, with `404` for the `notFound` page and with `500` for the [`failed`](#failed-page) page. Export `statusCode` from a page module to respond with another status:
 
 ```tsx
 export const statusCode = 410
@@ -1075,6 +1100,18 @@ Return `undefined` when the page has nothing to say: the renderer then takes `st
 `StatusCode$` should read only the stores returned from `Stores$`, as the renderer waits for no others.
 
 Layout modules can export `StatusCode$` and `statusCode` too. The page answers first, with its `StatusCode$` and then with its `statusCode`, and its layouts follow, from the nearest one. So a layout that loads a blog responds with `404` when there is no such blog, for every page inside it that gives no status of its own.
+
+## Failed Page
+
+When the `Stores$`, `Head$` or `StatusCode$` of a page throw, or its view throws while rendering, the renderer renders the failed page in its place with the `500` status code, so the visitor gets a page of the site instead of a bare server error.
+
+The failed page is rendered anew, as the page of the URL in a fresh context: what the page that threw has loaded, the cookies it has set and a redirect it has asked for are dropped. It goes out without the client: only its styles are linked and no state is dehydrated, so the browser never hydrates the page that failed over it, and the next link click loads a fresh document.
+
+The page ref of the failed page in `Page$` has the `error` it is shown for. The `statusCode` and `StatusCode$` of the failed page module set a status other than `500`.
+
+The renderer reports the error nowhere: it comes in `error` of the render result, for the server to log it or send it to an error tracker, as in the SSR server example. In `vite dev`, the plugin prints the error to the terminal with its stack mapped to the sources, and the failed page shows without the styles that come with the client code.
+
+When the pages have no failed page, `render` rejects with the error, and when the failed page throws too, with the error of the failed page.
 
 ## Server-Only Exports
 

@@ -79,6 +79,11 @@ pnpm add @nano_kit/store @nano_kit/router @nano_kit/react @nano_kit/react-router
         userAgent: req.headers['user-agent']
       })
 
+      // The page threw, and the failed page is rendered in its place: report the error
+      if (result.error) {
+        console.error(`Failed to render ${req.url}:`, result.error)
+      }
+
       if (result.setCookieHeaders) {
         res.setHeader('Set-Cookie', result.setCookieHeaders)
       }

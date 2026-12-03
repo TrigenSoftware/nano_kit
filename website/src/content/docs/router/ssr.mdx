@@ -91,7 +91,7 @@ Layout modules can export `Head$` too: the `title`, `lang`, `dir` and `meta` of 
 
 ## Response Status
 
-The SSR renderer responds with `200` for a page and with `404` for the `notFound` page. Export `statusCode` from a page module to respond with another status:
+The SSR renderer responds with `200` for a page, with `404` for the `notFound` page and with `500` for the [`failed`](#failed-page) page. Export `statusCode` from a page module to respond with another status:
 
 ```tsx
 export const statusCode = 410
@@ -125,6 +125,18 @@ Return `undefined` when the page has nothing to say: the renderer then takes `st
 `StatusCode$` should read only the stores returned from `Stores$`, as the renderer waits for no others.
 
 Layout modules can export `StatusCode$` and `statusCode` too. The page answers first, with its `StatusCode$` and then with its `statusCode`, and its layouts follow, from the nearest one. So a layout that loads a blog responds with `404` when there is no such blog, for every page inside it that gives no status of its own.
+
+## Failed Page
+
+When the `Stores$`, `Head$` or `StatusCode$` of a page throw, or its view throws while rendering, the renderer renders the [failed page](/router/advanced#failed-page) in its place with the `500` status code, so the visitor gets a page of the site instead of a bare server error.
+
+The failed page is rendered anew, as the page of the URL in a fresh context: what the page that threw has loaded, the cookies it has set and a redirect it has asked for are dropped. It goes out without the client: only its styles are linked and no state is dehydrated, so the browser never hydrates the page that failed over it, and the next link click loads a fresh document.
+
+The page ref of the failed page in [`Page$`](/router/advanced#tokens) has the `error` it is shown for. The `statusCode` and `StatusCode$` of the failed page module set a status other than `500`.
+
+The renderer reports the error nowhere: it comes in `error` of the render result, for the server to log it or send it to an error tracker, as in the [SSR server example](/ssr#build-and-serve). In `vite dev`, the plugin prints the error to the terminal with its stack mapped to the sources, and the failed page shows without the styles that come with the client code.
+
+When the pages have no failed page, `render` rejects with the error, and when the failed page throws too, with the error of the failed page.
 
 ## Server-Only Exports
 

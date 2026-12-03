@@ -4,13 +4,18 @@ import {
   expect
 } from 'vitest'
 import {
+  failed,
   link,
   meta,
+  notFound,
+  page,
   script
 } from '@nano_kit/router'
 import {
   escapeHtml,
-  headDescriptorToHtml
+  findFailedPage,
+  headDescriptorToHtml,
+  isStylesheet
 } from './utils.js'
 
 describe('ssr', () => {
@@ -82,6 +87,40 @@ describe('ssr', () => {
             async: false,
             defer: true
           }))).toBe('<script src="/app.js" defer="true"></script>')
+        })
+      })
+
+      describe('findFailedPage', () => {
+        it('should find the failed page', () => {
+          expect(findFailedPage([
+            page('home', 'Home'),
+            notFound('Not Found'),
+            failed('Failed')
+          ])?.default).toBe('Failed')
+        })
+
+        it('should find nothing without the failed page', () => {
+          expect(findFailedPage([
+            page('home', 'Home'),
+            notFound('Not Found')
+          ])).toBeUndefined()
+        })
+      })
+
+      describe('isStylesheet', () => {
+        it('should tell a stylesheet link from the other head tags', () => {
+          expect(isStylesheet(link({
+            rel: 'stylesheet',
+            href: '/app.css'
+          }))).toBe(true)
+          expect(isStylesheet(link({
+            rel: 'modulepreload',
+            href: '/app.js'
+          }))).toBe(false)
+          expect(isStylesheet(script({
+            type: 'module',
+            src: '/app.js'
+          }))).toBe(false)
         })
       })
     })

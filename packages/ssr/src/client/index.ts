@@ -6,8 +6,8 @@ import {
   provide
 } from '@nano_kit/store'
 import {
-  type MatchRef,
   type PageRef,
+  type RootMatchRef,
   type RouteLocationRecord,
   type Routes,
   LocationNavigation$,
@@ -21,10 +21,10 @@ export * from '../constants.js'
 
 export interface ReadyOptions {
   routes: Routes
-  pages: MatchRef<string, any, any>[]
+  pages: RootMatchRef<string, any, any>[]
   router(
     $location: RouteLocationRecord<Routes>,
-    pages: MatchRef<string, any, any>[]
+    pages: RootMatchRef<string, any, any>[]
   ): Accessor<PageRef<any> | null>
 }
 

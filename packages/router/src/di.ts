@@ -11,8 +11,8 @@ import type {
   AppNavigation
 } from './di.types.js'
 import type {
-  MatchRef,
-  PageRef
+  PageRef,
+  RootMatchRef
 } from './router.js'
 import type { RouteLocationRecord } from './navigation.js'
 import {
@@ -56,7 +56,7 @@ export function Page$(): Accessor<PageRef<AppComponent> | null> {
 /**
  * Global injection token for the router page refs.
  */
-export function Pages$(): MatchRef<string, AppComponent, AppComponent>[] {
+export function Pages$(): RootMatchRef<string, AppComponent, AppComponent>[] {
   throw new DependencyNotFound('Pages$')
 }
 

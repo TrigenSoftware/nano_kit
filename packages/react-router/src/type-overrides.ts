@@ -80,6 +80,39 @@ export declare function notFound(
 ): PageMatchRef<null, PageComponent>
 
 /**
+ * Define a page match reference for failure handling.
+ * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * It goes at the top level of the pages only, outside of layouts.
+ * @param page - The page module ref to show on a failure
+ * @returns Page view reference object
+ */
+export declare function failed(
+  page: PageModuleRef<PageComponent>
+): PageMatchRef<undefined, PageComponent>
+
+/**
+ * Define a page match reference for failure handling.
+ * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * It goes at the top level of the pages only, outside of layouts.
+ * @param page - The page module to show on a failure
+ * @returns Page view reference object
+ */
+export declare function failed(
+  page: PageModule<PageComponent>
+): PageMatchRef<undefined, PageComponent>
+
+/**
+ * Define a page match reference for failure handling.
+ * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * It goes at the top level of the pages only, outside of layouts.
+ * @param page - The page component or value to show on a failure
+ * @returns Page view reference object
+ */
+export declare function failed(
+  page: PageComponent
+): PageMatchRef<undefined, PageComponent>
+
+/**
  * Define a layout match reference for nested route matching.
  * @param layout - The layout module ref
  * @param pages - Array of page or nested layout match references
@@ -113,4 +146,4 @@ export declare function layout<R extends string | null>(
 ): LayoutMatchRef<Exclude<R, null>, PageComponent, PageComponent>
 
 // @ts-expect-error - Override types for better inference
-export { loadable, layout, page, notFound } from '@nano_kit/router' // oxlint-disable-line trigen/named-export-order
+export { loadable, layout, page, notFound, failed } from '@nano_kit/router' // oxlint-disable-line trigen/named-export-order

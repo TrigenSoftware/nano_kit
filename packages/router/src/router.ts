@@ -28,7 +28,8 @@ export type * from './router.types.js'
 
 type Composed = (layout: LayoutRef<unknown>, page: ComposedPageRef<unknown>) => PageRef<unknown>
 
-type UnknownMatcher = (route: string | null) => PageRef<unknown> | null
+// A route is `null` while no route matches, and `undefined` matches the failed page alone
+type UnknownMatcher = (route?: string | null) => PageRef<unknown> | null
 
 /**
  * Define a loadable view.
@@ -46,10 +47,20 @@ export function loadable<const V>(
     loading: true
   })
   const init = (tasks?: Set<Promise<unknown> | null>) => {
-    const promise = load().then(module => $viewRef({
-      ...module,
-      loading: false
-    }))
+    const promise = load().then(
+      module => $viewRef({
+        ...module,
+        loading: false
+      }),
+      (error: unknown) => {
+        $viewRef({
+          error
+        } as PageRef<V>)
+        // Rethrown for the load to keep failing: the SSR renderer does not start with a page that fails,
+        // and in the browser the unhandled rejection reaches error monitoring
+        throw error
+      }
+    )
 
     tasks?.add(promise)
   }
@@ -188,6 +199,51 @@ export function notFound<const P>(
   }
 }
 
+/**
+ * Define a page match reference for failure handling.
+ * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * It goes at the top level of the pages only, outside of layouts.
+ * @param page - The page module ref to show on a failure
+ * @returns Page view reference object
+ */
+export function failed<const P>(
+  page: PageModuleRef<P>
+): PageMatchRef<undefined, P>
+
+/**
+ * Define a page match reference for failure handling.
+ * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * It goes at the top level of the pages only, outside of layouts.
+ * @param page - The page module to show on a failure
+ * @returns Page view reference object
+ */
+export function failed<const P>(
+  page: PageModule<P>
+): PageMatchRef<undefined, P>
+
+/**
+ * Define a page match reference for failure handling.
+ * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * It goes at the top level of the pages only, outside of layouts.
+ * @param page - The page component or value to show on a failure
+ * @returns Page view reference object
+ */
+export function failed<const P>(
+  page: P
+): PageMatchRef<undefined, P>
+
+/* @__NO_SIDE_EFFECTS__ */
+export function failed<const P>(
+  page: P | PageModuleRef<P>
+): PageMatchRef<undefined, P> {
+  return {
+    expected: undefined,
+    page: getViewRefGetter(page, {
+      statusCode: 500
+    })
+  }
+}
+
 // `R` takes the `null` of a not found page, or it would not be inferred and would widen to `string`;
 // the returned layer drops it, as a not found page adds no route names.
 
@@ -247,7 +303,7 @@ function createMatcher(
 }
 
 function createPageMatcher({ expected, page }: UnknownPageMatchRef): UnknownMatcher {
-  return (route: string | null) => (route === expected ? page() : null)
+  return (route?: string | null) => (route === expected ? page() : null)
 }
 
 function createLayoutMatcher(
@@ -256,10 +312,11 @@ function createLayoutMatcher(
 ): UnknownMatcher {
   const match = createMatcher(pages, composed)
 
-  return (route: string | null) => {
+  return (route?: string | null) => {
     const ref = match(route)
 
-    if (ref) {
+    // A page that failed to load goes up as it is, for the router to show the failed page in its place
+    if (ref && !ref.error) {
       const layoutRef = layout()
 
       if (layoutRef.loading || !layoutRef.default) {
@@ -269,7 +326,7 @@ function createLayoutMatcher(
       return composed(layoutRef, ref)
     }
 
-    return null
+    return ref
   }
 }
 
@@ -307,6 +364,7 @@ export function sharedRouter<R extends Routes, K extends keyof R & string, P>(
   pages: (
     | PageMatchRef<NoInfer<K>, P>
     | PageMatchRef<null, P>
+    | PageMatchRef<undefined, P>
   )[]
 ): ($location: RouteLocationRecord<R>) => Accessor<PageRef<P> | null>
 
@@ -320,6 +378,7 @@ export function sharedRouter<R extends Routes, K extends keyof R & string, P, N,
   pages: (
     | PageMatchRef<NoInfer<K>, P>
     | PageMatchRef<null, P>
+    | PageMatchRef<undefined, P>
     | LayoutMatchRef<NoInfer<K>, N, L>
   )[],
   compose: ($outlet: Accessor<N | null>, layout: L) => C
@@ -335,7 +394,12 @@ export function sharedRouter(
 
   return ($location) => {
     const { $route } = $location
-    const $page = computed(() => match($route()))
+    const $page = computed(() => {
+      const ref = match($route())
+
+      // The failed page is shown in place of a page that failed to load, if the pages have it
+      return ref?.error ? match() || ref : ref
+    })
 
     return $page
   }
@@ -352,6 +416,7 @@ export function router<R extends Routes, K extends keyof R & string, P>(
   pages: (
     | PageMatchRef<NoInfer<K>, P>
     | PageMatchRef<null, P>
+    | PageMatchRef<undefined, P>
   )[]
 ): Accessor<PageRef<P> | null>
 
@@ -368,6 +433,7 @@ export function router<R extends Routes, K extends keyof R & string, P, N, L, C>
   pages: (
     | PageMatchRef<NoInfer<K>, P>
     | PageMatchRef<null, P>
+    | PageMatchRef<undefined, P>
     | LayoutMatchRef<NoInfer<K>, N, L>
   )[],
   compose: ($outlet: Accessor<N | null>, layout: L) => C

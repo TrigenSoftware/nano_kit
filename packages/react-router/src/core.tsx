@@ -65,6 +65,7 @@ export function router<R extends Routes, K extends keyof R & string>(
   pages: (
     | PageMatchRef<NoInfer<K>, PageComponent>
     | PageMatchRef<null, PageComponent>
+    | PageMatchRef<undefined, PageComponent>
     | LayoutMatchRef<NoInfer<K>, PageComponent, PageComponent>
   )[]
 ): Accessor<PageRef<PageComponent> | null> {

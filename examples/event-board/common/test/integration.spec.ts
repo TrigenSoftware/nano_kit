@@ -50,15 +50,15 @@ function isIntl(name: string) {
 
 let browser: Browser
 
-beforeAll(async () => {
-  browser = await chromium.launch()
-})
-
-afterAll(async () => {
-  await browser?.close()
-})
-
 describe('Event Board App', async () => {
+  beforeAll(async () => {
+    browser = await chromium.launch()
+  })
+
+  afterAll(async () => {
+    await browser?.close()
+  })
+
   const list = await implementations({
     self: import.meta.dirname,
     root: join(import.meta.dirname, '..', '..')
@@ -1180,6 +1180,63 @@ describe('Event Board App', async () => {
       await expect.poll(() => new URL(page.url()).pathname, {
         timeout: UI_TIMEOUT
       }).toBe('/')
+    })
+
+    it('should render failed page when the code of a page fails to load', async () => {
+      const documentRequests: string[] = []
+      const onRequest = (request: Request) => {
+        if (request.resourceType() === 'document') {
+          documentRequests.push(request.url())
+        }
+      }
+
+      // A deploy has removed the chunk of the event page that the open app refers to
+      await page.route('**/assets/Event-*.js', route => route.abort())
+
+      try {
+        await openPage(page, url)
+        await page.getByRole('heading', {
+          name: 'React SSR Workshop'
+        }).waitFor({
+          state: 'visible',
+          timeout: UI_TIMEOUT
+        })
+        await page.getByRole('link', {
+          name: 'React SSR Workshop'
+        }).click()
+
+        await page.getByRole('heading', {
+          name: 'Something went wrong'
+        }).waitFor({
+          state: 'visible',
+          timeout: UI_TIMEOUT
+        })
+        await expect.poll(() => page.title(), {
+          timeout: UI_TIMEOUT
+        }).toBe('Something went wrong | Event Board')
+        expect(new URL(page.url()).pathname).toBe('/events/react-ssr-workshop')
+      } finally {
+        await page.unroute('**/assets/Event-*.js')
+      }
+
+      page.on('request', onRequest)
+
+      try {
+        // Trying again loads the document anew, with the chunks that the server has now
+        await page.getByRole('link', {
+          name: 'Try again'
+        }).click()
+        await page.getByRole('heading', {
+          name: 'React SSR Workshop'
+        }).waitFor({
+          state: 'visible',
+          timeout: UI_TIMEOUT
+        })
+
+        expect(documentRequests.map(request => new URL(request).pathname)).toEqual(['/events/react-ssr-workshop'])
+      } finally {
+        page.off('request', onRequest)
+      }
     })
 
     if (isIntl(name)) {

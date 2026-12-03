@@ -11,7 +11,8 @@ import type {
   SUCCESS_STATUS,
   MOVED_PERMANENTLY_STATUS,
   FOUND_STATUS,
-  NOT_FOUND_STATUS
+  NOT_FOUND_STATUS,
+  INTERNAL_SERVER_ERROR_STATUS
 } from './constants.js'
 
 /**
@@ -22,6 +23,7 @@ export type ResponseStatusCode =
   | typeof MOVED_PERMANENTLY_STATUS
   | typeof FOUND_STATUS
   | typeof NOT_FOUND_STATUS
+  | typeof INTERNAL_SERVER_ERROR_STATUS
 
 export interface KnownHeaders {
   cookie?: string
@@ -67,6 +69,11 @@ export interface RenderData {
   redirect: string | null
   page: PageRef<unknown> | null
   setCookieHeaders: string[] | null
+  /**
+   * The error that the page of the URL threw, when the data is for the failed page in its place.
+   * The renderer reports it nowhere: pass it to the logs or to error monitoring.
+   */
+  error?: unknown
 }
 
 export interface RenderResult extends RenderData {

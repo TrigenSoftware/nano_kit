@@ -10,5 +10,6 @@ export {
   loadable,
   layout,
   page,
-  notFound
+  notFound,
+  failed
 } from './type-overrides.js'

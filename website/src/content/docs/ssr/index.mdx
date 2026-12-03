@@ -238,6 +238,11 @@ app.get('/{*splat}', async (req, res) => {
     userAgent: req.headers['user-agent']
   })
 
+  // The page threw, and the failed page is rendered in its place: report the error
+  if (result.error) {
+    console.error(`Failed to render ${req.url}:`, result.error)
+  }
+
   if (result.setCookieHeaders) {
     res.setHeader('Set-Cookie', result.setCookieHeaders)
   }
@@ -281,6 +286,11 @@ app.get('*', async (c) => {
   const result = await renderer.render(c.req.url, {
     cookie: c.req.header('Cookie')
   })
+
+  // The page threw, and the failed page is rendered in its place: report the error
+  if (result.error) {
+    console.error(`Failed to render ${c.req.url}:`, result.error)
+  }
 
   if (result.redirect) {
     return c.redirect(result.redirect, result.statusCode)

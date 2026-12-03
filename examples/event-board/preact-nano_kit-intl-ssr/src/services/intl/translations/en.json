@@ -105,5 +105,12 @@
     "title": "Page not found",
     "description": "This page does not exist or was moved.",
     "backToEvents": "Back to events"
+  },
+  "failed": {
+    "pageTitle": "Something went wrong | Event Board",
+    "eyebrow": "Error",
+    "title": "Something went wrong",
+    "description": "The page failed to load. Try again in a moment.",
+    "tryAgain": "Try again"
   }
 }
