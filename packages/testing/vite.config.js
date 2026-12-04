@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
 
@@ -13,7 +14,7 @@ export default defineConfig({
       }
     },
     rolldownOptions: {
-      external: id => /^hono(\/|$)/.test(id),
+      external: id => !id.startsWith('.') && !isAbsolute(id),
       output: {
         topLevelVar: false
       }
