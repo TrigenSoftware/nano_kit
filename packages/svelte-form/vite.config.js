@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
@@ -17,7 +18,7 @@ export default defineConfig({
       }
     },
     rolldownOptions: {
-      external: id => /^(svelte|@nano_kit)\/?/.test(id),
+      external: id => !id.startsWith('.') && !isAbsolute(id),
       output: {
         topLevelVar: false
       }
