@@ -1,0 +1,10 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-04)
+
+### Features
+
+* introduce functions that bind forms to Svelte components ([#440](https://github.com/TrigenSoftware/nano_kit/issues/440)) ([830f360](https://github.com/TrigenSoftware/nano_kit/commit/830f3606c57df586e1b7c55a9cd9a38389cd14c7))
