@@ -2,7 +2,6 @@
 
 [![ESM-only package][package]][package-url]
 [![NPM version][npm]][npm-url]
-[![Dependencies status][deps]][deps-url]
 [![Install size][size]][size-url]
 [![Build status][build]][build-url]
 [![Coverage status][coverage]][coverage-url]
@@ -13,10 +12,7 @@
 [npm]: https://img.shields.io/npm/v/@nano_kit/platform-web.svg
 [npm-url]: https://npmjs.com/package/@nano_kit/platform-web
 
-[deps]: https://img.shields.io/librariesio/release/npm/@nano_kit/platform-web
-[deps-url]: https://libraries.io/npm/@nano_kit%2Fplatform-web
-
-[size]: https://deno.bundlejs.com/badge?q=@nano_kit/platform-web
+[size]: https://img.shields.io/bundlejs/size/@nano_kit/platform-web
 [size-url]: https://bundlejs.com/?q=@nano_kit/platform-web
 
 [build]: https://img.shields.io/github/actions/workflow/status/TrigenSoftware/nano_kit/tests.yml?branch=main

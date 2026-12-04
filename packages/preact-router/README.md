@@ -2,7 +2,6 @@
 
 [![ESM-only package][package]][package-url]
 [![NPM version][npm]][npm-url]
-[![Dependencies status][deps]][deps-url]
 [![Install size][size]][size-url]
 [![Build status][build]][build-url]
 [![Coverage status][coverage]][coverage-url]
@@ -13,10 +12,7 @@
 [npm]: https://img.shields.io/npm/v/@nano_kit/preact-router.svg
 [npm-url]: https://npmjs.com/package/@nano_kit/preact-router
 
-[deps]: https://img.shields.io/librariesio/release/npm/@nano_kit/preact-router
-[deps-url]: https://libraries.io/npm/@nano_kit/preact-router
-
-[size]: https://deno.bundlejs.com/badge?q=@nano_kit/preact-router
+[size]: https://img.shields.io/bundlejs/size/@nano_kit/preact-router
 [size-url]: https://bundlejs.com/?q=@nano_kit/preact-router
 
 [build]: https://img.shields.io/github/actions/workflow/status/TrigenSoftware/nano_kit/tests.yml?branch=main

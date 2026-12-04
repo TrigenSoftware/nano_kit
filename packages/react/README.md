@@ -2,7 +2,6 @@
 
 [![ESM-only package][package]][package-url]
 [![NPM version][npm]][npm-url]
-[![Dependencies status][deps]][deps-url]
 [![Install size][size]][size-url]
 [![Build status][build]][build-url]
 [![Coverage status][coverage]][coverage-url]
@@ -13,10 +12,7 @@
 [npm]: https://img.shields.io/npm/v/%40nano_kit%2Freact.svg
 [npm-url]: https://npmjs.com/package/@nano_kit/react
 
-[deps]: https://img.shields.io/librariesio/release/npm/%40nano_kit%2Freact
-[deps-url]: https://libraries.io/npm/%40nano_kit%2Freact
-
-[size]: https://deno.bundlejs.com/badge?q=%40nano_kit%2Freact
+[size]: https://img.shields.io/bundlejs/size/%40nano_kit%2Freact
 [size-url]: https://bundlejs.com/?q=%40nano_kit%2Freact
 
 [build]: https://img.shields.io/github/actions/workflow/status/TrigenSoftware/nano_kit/tests.yml?branch=main
