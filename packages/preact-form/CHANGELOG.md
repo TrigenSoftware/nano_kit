@@ -1,0 +1,10 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-04)
+
+### Features
+
+* introduce hooks that bind forms to Preact components ([#439](https://github.com/TrigenSoftware/nano_kit/issues/439)) ([d5ef7f1](https://github.com/TrigenSoftware/nano_kit/commit/d5ef7f1d79ba4c16a909ee152e0539019504fcce))
