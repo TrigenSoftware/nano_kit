@@ -2,7 +2,6 @@
 
 [![ESM-only package][package]][package-url]
 [![NPM version][npm]][npm-url]
-[![Dependencies status][deps]][deps-url]
 [![Install size][size]][size-url]
 [![Build status][build]][build-url]
 [![Coverage status][coverage]][coverage-url]
@@ -13,10 +12,7 @@
 [npm]: https://img.shields.io/npm/v/agera.svg
 [npm-url]: https://npmjs.com/package/agera
 
-[deps]: https://img.shields.io/librariesio/release/npm/agera
-[deps-url]: https://libraries.io/npm/agera
-
-[size]: https://deno.bundlejs.com/badge?q=agera
+[size]: https://img.shields.io/bundlejs/size/agera
 [size-url]: https://bundlejs.com/?q=agera
 
 [build]: https://img.shields.io/github/actions/workflow/status/TrigenSoftware/nano_kit/tests.yml?branch=main

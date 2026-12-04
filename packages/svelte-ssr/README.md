@@ -2,7 +2,6 @@
 
 [![ESM-only package][package]][package-url]
 [![NPM version][npm]][npm-url]
-[![Dependencies status][deps]][deps-url]
 [![Build status][build]][build-url]
 [![Coverage status][coverage]][coverage-url]
 
@@ -11,9 +10,6 @@
 
 [npm]: https://img.shields.io/npm/v/@nano_kit/svelte-ssr.svg
 [npm-url]: https://npmjs.com/package/@nano_kit/svelte-ssr
-
-[deps]: https://img.shields.io/librariesio/release/npm/@nano_kit/svelte-ssr
-[deps-url]: https://libraries.io/npm/@nano_kit/svelte-ssr
 
 [build]: https://img.shields.io/github/actions/workflow/status/TrigenSoftware/nano_kit/tests.yml?branch=main
 [build-url]: https://github.com/TrigenSoftware/nano_kit/actions
