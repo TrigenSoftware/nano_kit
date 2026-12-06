@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-06)
+
+### Features
+
+* add `failed` to show a page in place of a page that fails to load or to render on the server ([#446](https://github.com/TrigenSoftware/nano_kit/issues/446)) ([b950183](https://github.com/TrigenSoftware/nano_kit/commit/b95018387dc4d54d6df15a98348d0dad884f8cc3))
+* add `ForwardedHeaders$` to send the address of the reader on with the requests of server rendering ([#454](https://github.com/TrigenSoftware/nano_kit/issues/454)) ([f574230](https://github.com/TrigenSoftware/nano_kit/commit/f5742307882476f4eb3805c922ef4eeedfaf8dab)), closes [#450](https://github.com/TrigenSoftware/nano_kit/issues/450)
+
+### Bug Fixes
+
+* remove the server exports of Svelte pages from the client build ([#451](https://github.com/TrigenSoftware/nano_kit/issues/451)) ([f5cd1d9](https://github.com/TrigenSoftware/nano_kit/commit/f5cd1d9bf413252009edb3e09bbc5b2f9d5ea63b))
+
 ## [5.0.0](https://github.com/TrigenSoftware/nano_kit/compare/v4.2.2...v5.0.0) (2026-11-25)
 
 ### Bug Fixes
