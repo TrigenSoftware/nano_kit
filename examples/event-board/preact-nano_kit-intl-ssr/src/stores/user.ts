@@ -1,4 +1,5 @@
 import {
+  action,
   inject,
   onMountEffect
 } from '@nano_kit/store'
@@ -54,10 +55,10 @@ export function User$() {
       return userService.login(params)
     }
   )
-  const logout = async () => {
+  const logout = action(async () => {
     await userService.logout()
     invalidateSession()
-  }
+  })
 
   onMountEffect($user, () => {
     const route = $location.$route()
