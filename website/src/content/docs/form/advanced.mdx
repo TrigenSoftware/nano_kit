@@ -224,7 +224,7 @@ const fields = {
   $name: field('Ada', required()),
   $type,
   /* The fields of a company are a part of the form only for a company */
-  company: () => ($type() === 'company' ? company : {})
+  $company: () => ($type() === 'company' ? company : {})
 }
 const $values = values(fields)
 

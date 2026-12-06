@@ -1,0 +1,56 @@
+---
+title: "nano_kit/store-pure-computed"
+description: "Disallow writing signals and creating signals, computeds, effects and reads of a form in the callback of computed()."
+sidebar:
+  label: pure-computed
+---
+
+Reports writes of signals and creations of reactive nodes in the callback of `computed()`. A computed recomputes whenever it is read after a change, any number of times, so its callback must be a pure function of what it reads. A write in it runs again on every recompute, and a signal, a computed, an effect or a read of a form created in it is a new node on every recompute. Types do not catch either, and the development build of the kit warns only about effects and scopes.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { computed, signal } from '@nano_kit/store'
+
+export function Search$() {
+  const $query = signal('')
+  const $searches = signal(0)
+  const $results = computed(() => {
+    /* A write on every recompute */
+    $searches(count => count + 1)
+
+    return find($query())
+  })
+
+  return { $query, $searches, $results }
+}
+```
+
+## Correct
+
+```ts
+import { action, computed, signal } from '@nano_kit/store'
+
+export function Search$() {
+  const $query = signal('')
+  const $searches = signal(0)
+  const $results = computed(() => find($query()))
+  const search = action((query: string) => {
+    $query(query)
+    $searches(count => count + 1)
+  })
+
+  return { $searches, $results, search }
+}
+```
+
+## What the rule looks at
+
+- The callback passed first to `computed()` of the kit, and the functions it passes to other calls, such as the callback of `.map()`.
+- Not the callbacks that run after the computation: of `action`, `effect`, `deferEffect` (`effect$` in nanoviews), `onMount`, `onMountEffect`, `onMountEffectScope`, `subscribe`, `listen` and `observe`, of timers, of `.then()`, `.catch()` and `.finally()`, and of `addEventListener()`. Not the functions the callback only creates, such as a handler in the value it computes.
+- A write is a call with an argument of a signal declared in the same file by a writable factory: `signal`, `field`, `stored`, `localStored`, `sessionStored`, `cookieStored` and their synced versions, also wrapped as `mountable(signal(…))` or `hydratable(id, signal(…))`. A signal from `inject()`, a parameter or another module is left alone: its kind is not known without types.
+- A creation is a call of `signal`, `computed`, `effect`, `deferEffect`, `effectScope`, `onMount`, `onMountEffect`, `onMountEffectScope`, `mountable`, `hydratable` of the store, a writable factory above, or `fieldset`, `form` and the reads of `@nano_kit/form`: `values`, `changes`, `dirty`, `valid`, `passed`, `invalid`, `errors` and `failures`. A read of a form is made once, next to the fields, as `const $valid = valid(fields)`, and not as `computed(() => valid(fields)())`.
+- An `async` callback of `computed()` is the concern of `nano_kit/store-no-async-computed`.
+- The kit is known by its imports, under any alias or through a namespace import: `@nano_kit/*`, `kida`, `agera`, `nanoviews/store`, and the app's own modules that re-export the kit, listed in `settings.nano_kit.sources`. Of `nanoviews` itself only `effect$` is known.

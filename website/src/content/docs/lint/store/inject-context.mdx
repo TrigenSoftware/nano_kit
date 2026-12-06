@@ -1,0 +1,67 @@
+---
+title: "nano_kit/store-inject-context"
+description: "Disallow inject() where the injection context is surely gone: in a callback that runs later, after await, at the top level of a module and in a React or Preact component or hook."
+sidebar:
+  label: inject-context
+---
+
+Reports `inject()` where the injection context is surely gone. `inject()` takes the current context, which is there only while a token factory runs synchronously, while the fields of an injectable class are initialized, in the callback of `run(context, fn)` and while nanoviews builds a view. The callbacks of `computed`, `effect` and `action`, of timers and promises, and event handlers run later, when the context is gone, and there is none after `await`, at the top level of a module and in a React or Preact component or hook. There `inject()` throws `Cannot inject dependency outside of injection context` in a development build and a `TypeError` in production, and only once that code runs, often in the hands of a user. Types do not catch it.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { action, computed, inject, signal } from '@nano_kit/store'
+
+export function Cart$() {
+  const $items = signal<Item[]>([])
+  /* Runs on read, long after the factory has returned */
+  const $total = computed(() => sum($items(), inject(Prices$)))
+  const checkout = action(async () => {
+    await validate($items())
+
+    /* The context is gone after the await */
+    const api = inject(Api$)
+
+    return api.checkout($items())
+  })
+
+  return { $items, $total, checkout }
+}
+```
+
+## Correct
+
+```ts
+import { action, computed, inject, signal } from '@nano_kit/store'
+
+export function Cart$() {
+  const prices = inject(Prices$)
+  const api = inject(Api$)
+  const $items = signal<Item[]>([])
+  const $total = computed(() => sum($items(), prices))
+  const checkout = action(async () => {
+    await validate($items())
+
+    return api.checkout($items())
+  })
+
+  return { $items, $total, checkout }
+}
+```
+
+## What the rule looks at
+
+- `inject()` of the kit with one argument. With the context as the second argument, `inject(Api$, context)` works anywhere, as in tests, and is left alone.
+- The callback of a kit function that calls it later: `computed`, `resolved`, `selector`, `effect`, `deferEffect` (`effect$` in nanoviews), `action`, `onMount`, `onMountEffect`, `onMountEffectScope`, `subscribe`, `listen` and `observe`.
+- The callback of a timer (`setTimeout`, `setInterval`, `queueMicrotask`, `requestAnimationFrame`, also as methods such as `window.setTimeout`), of `.then()`, `.catch()` and `.finally()`, and of `addEventListener()`.
+- An `on*` handler: a JSX attribute, or a property of an object, as among the attributes of an element in nanoviews.
+- The callback of an array method that calls it right away, `map`, `flatMap`, `filter`, `forEach`, `reduce`, `find`, `some`, `every` and the like, runs as a part of the function around it, so the rule looks at that function instead. `computed(() => $ids().map(id => inject(Users$)))` is reported as the callback of `computed`, and `ids.map(id => inject(Users$))` in a factory is fine.
+- The code after the first `await` of its function. A call inside the awaited expression, as in `await inject(Auth$).user()`, runs before the function suspends and is fine.
+- The top level of a module, static fields of a class included. At the top level of a `.svelte` script the hint is `getInject()` of `@nano_kit/svelte`.
+- A React or Preact component, a function in PascalCase without `$` in a `.jsx` or `.tsx` file, and a hook, a function named `use…` at the top level of a module of React or Preact: a `.jsx` or `.tsx` file, or one that imports React, Preact or their adapters of the kit. There the dependency comes from `useInject()`.
+- A named function nested in a factory or a render: it runs when it is called, after the context is gone. A helper named with `$` at the end, such as `syncHead$`, runs while the view is built and is left alone.
+- Everything else is left alone, as the context may be there: the render of `component$`, a lazy accessor passed to a function of a library, such as `createPreloadHook(() => inject(Pages$))`, the callback of `run()`, the fields and the constructor of a class, and methods.
+- The kit is known by its imports, under any alias or through a namespace import: `@nano_kit/*`, `kida`, `agera`, `nanoviews/store`, and the app's own modules that re-export the kit, listed in `settings.nano_kit.sources`. Of `nanoviews` itself only `effect$` is known.
+- In `.svelte` and `.vue` files oxlint gives the rule each `<script>` alone, so the kit imported in `<script module>` is not known in the script of the instance.

@@ -1,0 +1,44 @@
+---
+title: "nano_kit/query-pure-entities"
+description: "Disallow reads of signals and of the cache, writes, changes of the cache and inject in the mapper and the id function of entities()."
+sidebar:
+  label: pure-entities
+---
+
+Reports reads of signals and of the cache, writes, changes of the cache and `inject` in the mapper and the id function of `entities()`. The mapper works both ways: on a write, `capture` puts the entities into the cache under their own keys, and on every computation of the query's data, inside a `computed`, it puts them back in place. A read of the cache in the mapper subscribes the query's data to another entry, a side effect is repeated on every read, and `inject` finds no injection context there and throws. The id function, the second argument as in `entities(PostEntity, ([postId]) => postId)`, runs in the same `computed` while the query has no data of its own, and the same mistakes break it the same way.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { entities } from '@nano_kit/query'
+
+const [$posts] = query(PostsKey, [], fetchPosts, [
+  entities((capture, page) => ({
+    ...page,
+    posts: page.posts.map(capture(PostEntity)),
+    /* The query's data now follows this cache entry */
+    author: $data(UserKey(page.authorId))
+  }))
+])
+```
+
+## Correct
+
+```ts
+const [$posts] = query(PostsKey, [], fetchPosts, [
+  entities((capture, page) => ({
+    ...page,
+    posts: page.posts.map(capture(PostEntity)),
+    author: capture(UserEntity, page.author)
+  }))
+])
+```
+
+## What the rule looks at
+
+- The mapper, the first argument of `entities()` of `@nano_kit/query`, and the id function, its second.
+- Inside them: calls of signals, `$name(…)`, whether a read, a write or `$data(key)`; `$get` and `inject` of the kit; `revalidate` and `invalidate`, which come from a client and are known by their names.
+- Nested functions count: a callback of `.map()` runs while the mapper runs.
+- A mapper passed by reference is out of sight.

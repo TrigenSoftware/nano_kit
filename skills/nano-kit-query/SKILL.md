@@ -86,6 +86,7 @@ metadata:
 - `mutate` resolves to `undefined` when the call was muted (a call still loading, or the mutation disabled). Destructure with a fallback or check the loading state first.
 - `mutate` never rejects: a failure comes back in the `[data, error]` pair. Where the caller expects a throw, like the handler of a form of `@nano_kit/form`, wrap the call in `unwrap`. Without it a failed request looks like a passed one there.
 - To run calls one after another, `await previous(ctx)` in the fetcher and give mutations and operations `dedupe(false)`: otherwise a call made while one is in flight is dropped before it can wait.
+- With `abortable`, take `abortSignal(ctx)` before the first `await` of the fetcher, `await previous(ctx)` included: a signal taken later is unknown to the request, so `abort(promise)` aborts nothing and a request aborted by `abortPrevious` comes to `onEveryError`.
 - Reading the cache with `$data(key)` inside an effect subscribes the effect to that entry; use an untracked read for one-off reads in actions.
 - Entities normalize only what the mapper captures; nested records that are not captured stay plain copies.
 - Update an entity by its own key: a query that maps its data to the entity shows the entity, so a write to the key of that query is not shown.

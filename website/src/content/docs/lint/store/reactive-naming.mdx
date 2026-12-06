@@ -1,0 +1,55 @@
+---
+title: "nano_kit/store-reactive-naming"
+description: "Require $ at the start of the names of signals and of functions that read them, and no $ on actions."
+sidebar:
+  label: reactive-naming
+---
+
+Reports names that break the naming convention of the kit: `$name` for everything that reads signals and subscribes its caller when called, plain names for actions and values. The `$` is how a reader, and the other lint rules of the kit, know that a call tracks. A signal without it looks like a plain value, a function that reads signals without it subscribes whoever calls it without a sign, and an action with it looks like a read.
+
+Preset: `strict`.
+
+## Incorrect
+
+```ts
+import { inject, signal } from '@nano_kit/store'
+
+export function Posts$() {
+  const { query, mutation } = inject(Client$)
+  const filter = signal('')
+  const [posts, postsError] = query(PostsKey, [filter], fetchPosts)
+  const [$publish] = mutation(publishPost)
+  /* Tracks the posts, but has no $ */
+  const hasDrafts = () => posts()?.some(post => post.draft)
+
+  return { filter, posts, postsError, $publish, hasDrafts }
+}
+```
+
+## Correct
+
+```ts
+import { inject, signal } from '@nano_kit/store'
+
+export function Posts$() {
+  const { query, mutation } = inject(Client$)
+  const $filter = signal('')
+  const [$posts, $postsError] = query(PostsKey, [$filter], fetchPosts)
+  const [publish] = mutation(publishPost)
+  const $hasDrafts = () => $posts()?.some(post => post.draft)
+
+  return { $filter, $posts, $postsError, publish, $hasDrafts }
+}
+```
+
+## What the rule looks at
+
+- A variable that holds the result of a function of the kit that creates a signal or an accessor starts with `$`: `signal`, `computed`, `mountable` and `selector` of the store, `hydratable`, `stored` and `syncedStored` of `@nano_kit/store`, `localStored`, `sessionStored`, `cookieStored`, their `synced` variants and `mediaQuery` of `@nano_kit/platform-web`, `field`, `fieldset` and the readings of `@nano_kit/form` (`values`, `changes`, `dirty`, `valid`, `passed`, `invalid`, `errors`, `failures`). A variable that holds `action(...)` has no `$`.
+- The elements of the tuples the kit returns, by their positions: `query` gives `[$data, $error, $loading, $key]`, `mutation` gives `[mutate, $data, $error, $loading]`, `operation` gives `[fetch, $data, $error, $loading, $key]`, `infinite` gives `[fetchNext, $data, $error, $loading, $nextError, $nextLoading, $key]`, `resolved` gives `[$result, $error, $pending]`, `preserve` gives `[$data, $key, $preserved]`, `messages` gives `[$t, $pending, $error]`, `form` gives `[{ submit, reset }, $error, $submitting, $attempt]`, and `browserNavigation`, `virtualNavigation` and `inject(LocationNavigation$)` give `[$location, navigation]`. An action with `$` is as wrong as a signal without it.
+- The methods of a query client and of an intl context come from the client and are not imported, so they are known by their names, called as a variable, `query(...)`, or as a property, `client.query(...)`.
+- The keys of the fields of a form structure start with `$`: the values of the form drop it, so `{ $email }` reaches the handler as `{ email }`.
+- A function with a name of its own that calls a signal itself, `$x()`, `cart.$x()` or a signal of the file without `$`, is named `$name`: the call subscribes whoever calls the function. If no subscription is wanted, the function is an action and goes into `action()`. Only reads before the first `await` count, as nothing subscribes after it. Reads in nested functions, like the callbacks of `action()`, `untracked()` or `computed()`, are not its own.
+- The check of functions leaves alone the names the author does not choose. Components (PascalCase) and hooks (`use...`) are named by their framework, and reads in their render are the matter of `nano_kit/react-no-store-in-render`. A function in an object that goes straight into a call or into an attribute of JSX, like `meta({ content: () => $t().description })`, has a key named by that API, and a parameter that takes an accessor has a plain name by the convention. Keys of an object that a factory returns or that is kept in a variable are the author's, and the rule checks them. Names that end with `$`, tokens and helpers of nanoviews, are left alone too.
+- Functions in the body of a component or a hook, like the handlers of its events, and in the render of `component$` in nanoviews are left alone as well. They are callbacks of the view, not actions of a store: a handler runs on its event, where nothing tracks its reads.
+- The rule is silent in `.svelte`, `.svelte.js` and `.svelte.ts` files: Svelte forbids `$` at the start of its own names, so Svelte code renames signals, like `import { $location as location }`.
+- The rule sees no types: a signal from another module is known only by the `$` in its name.

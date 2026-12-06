@@ -237,7 +237,7 @@ const country = useSignal($country)
 const [formProps, error, submitting, attempt] = useForm(loginForm)
 ```
 
-- `formProps` - for the form element: `noValidate`, `aria-busy` while a submit is going, `onSubmit` that runs an attempt of the form instead of a submit of the browser, `onReset` that resets the form.
+- `formProps` - for the form element: `ref` through which the hook moves focus after an attempt, `noValidate`, `aria-busy` while a submit is going, `onSubmit` that runs an attempt of the form instead of a submit of the browser, `onReset` that resets the form.
 - `error` - the message of what the handler threw in the last attempt, or `null`.
 - `submitting` - whether a submit is going.
 - `attempt` - the count of finished attempts.
@@ -246,7 +246,7 @@ Once an attempt is over, focus goes to the first control that asks for a fix: th
 
 ### Props and Arguments
 
-The second argument is the props of your own for the form element. A handler among them is called after the one of the hook, and a `ref` gets the element as usual.
+The second argument is the props of your own for the form element. A handler among them is called after the one of the hook, and a `ref` gets the element as usual. Give them this way and not after the spread: a `ref` put after `{...formProps}` replaces the one of the hook, and focus no longer goes to the control that asks for a fix.
 
 The arguments after it are what a submit of the element goes with, for a form whose handler takes [arguments](/form/core-concepts/#arguments). A button that submits with other ones calls the action of the form:
 

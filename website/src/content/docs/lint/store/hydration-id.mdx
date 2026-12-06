@@ -1,0 +1,46 @@
+---
+title: "nano_kit/store-hydration-id"
+description: "Require each hydration id of hydratable to be a string literal with the prefix of its store, used once in a file."
+sidebar:
+  label: hydration-id
+---
+
+Reports a hydration id of `hydratable` that is not a string literal, has no prefix of its store, or is used twice in a file. Hydration ids are global to the whole snapshot of the page, not to a store: two signals with one id overwrite each other, and a development build of the store warns `No dehydrated value for "…"`. A prefix of the store and a dot, as in `'user.profile'`, keeps the ids of different stores apart.
+
+Preset: `ssr`.
+
+## Incorrect
+
+```ts
+import { hydratable, signal } from '@nano_kit/store'
+
+export function User$() {
+  const $id = hydratable('id', signal<number | null>(null))
+  const $profile = hydratable('profile', signal<Profile | null>(null))
+  /* The same id: one value overwrites the other */
+  const $settings = hydratable('profile', signal(defaultSettings))
+
+  return { $id, $profile, $settings }
+}
+```
+
+## Correct
+
+```ts
+import { hydratable, signal } from '@nano_kit/store'
+
+export function User$() {
+  const $id = hydratable('user.id', signal<number | null>(null))
+  const $profile = hydratable('user.profile', signal<Profile | null>(null))
+  const $settings = hydratable('user.settings', signal(defaultSettings))
+
+  return { $id, $profile, $settings }
+}
+```
+
+## What the rule looks at
+
+- `hydratable(id, $signal)` of `@nano_kit/store`, under any alias and through a namespace import. `hydratable()` of `@nano_kit/query` takes no id and is left alone. So is a `hydratable` from a module of the app listed in the `sources` setting: it may be either of the two.
+- The id is a string literal, or a template literal without expressions, made of a prefix without dots, a dot and a name, with no spaces.
+- The prefix need not match the name of the factory: `'time.render'` in `RenderTime$` is fine. The message suggests one made from the name of the factory or class, such as `'user.id'` in `User$`.
+- Ids are compared within a file. A repeat in another file is out of sight: the linter sees one file at a time.

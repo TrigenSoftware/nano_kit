@@ -82,7 +82,7 @@ metadata:
 
 - In React bind controls with the hooks of `@nano_kit/react-form` instead of writing `value`, `onChange` and `onBlur` by hand: one hook per kind of a control, `useFormField` for a control with another shape of props, `useForm` for the form element. `@nano_kit/preact-form` has the same hooks for Preact, where they write a field on `onInput`. `@nano_kit/svelte-form` has them as `getTextField`, `getForm` and so on: they give signals with the props, spread as `{...$emailProps}`.
 - Call the hooks in the component of the form: `useForm` and a hook for every field, side by side, and spread their props onto the controls. Do not make components that take a field and call a hook inside.
-- Give your own handlers through the second argument of a hook rather than after the spread: a handler given there is called after the one of the hook, and one put after the spread replaces it.
+- Give your own handlers and the `ref` of the form through the second argument of a hook rather than after the spread: a handler given there is called after the one of the hook, and one put after the spread replaces it. The same goes for a `ref` of the form: put after the spread, it stops focus going to the control that asks for a fix after an attempt.
 - A field of a number is `field<number | undefined>(...)`: `useNumberField` takes an empty input for `undefined`.
 - Return the form as `form()` gives it from the store and hand it to `useForm` whole. Focus after a failed attempt is moved by `useForm`, to the first control with `aria-invalid`.
 - Use `attempt` as the `key` of the message with `role='alert'`, so the same refusal is announced again.

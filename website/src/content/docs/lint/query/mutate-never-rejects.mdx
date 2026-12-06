@@ -1,0 +1,57 @@
+---
+title: "nano_kit/query-mutate-never-rejects"
+description: "Disallow catching a call of a mutation, which never rejects, and handing it to a form without unwrap()."
+sidebar:
+  label: mutate-never-rejects
+---
+
+Reports a call of a mutation that is caught as if it could reject, or handed to a form without `unwrap()`. A call of a mutation never rejects: it resolves to a `[data, error]` pair, or to `undefined` if no request was made. So a `try/catch` or a `.catch()` around it is dead code, and a form handler without `unwrap()` takes a failed attempt for a passed one. TypeScript is silent: a form handler may return anything, and a `try` around an `await` is valid.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { form } from '@nano_kit/form'
+
+const [signIn] = mutation<[credentials: Credentials], Session>(
+  credentials => api.signIn(credentials)
+)
+const [savePost] = mutation<[draft: Draft], Post>(draft => api.savePost(draft))
+/* signIn() resolves on a failure too: the form takes it for a passed attempt */
+const signInForm = form({ $email, $password }, values => signIn(values))
+const save = action(async () => {
+  try {
+    await savePost($draft())
+  } catch {
+    /* Never runs */
+    $failed(true)
+  }
+})
+```
+
+## Correct
+
+```ts
+import { form } from '@nano_kit/form'
+import { unwrap } from '@nano_kit/query'
+
+const [signIn] = mutation<[credentials: Credentials], Session>(
+  credentials => api.signIn(credentials)
+)
+const [savePost] = mutation<[draft: Draft], Post>(draft => api.savePost(draft))
+const signInForm = form({ $email, $password }, values => unwrap(signIn(values)))
+const save = action(async () => {
+  const [, error] = await savePost($draft()) ?? []
+
+  $failed(Boolean(error))
+})
+```
+
+## What the rule looks at
+
+- The names bound to the first element of the tuple of `mutation()` or `operation()` in the same file, as `const [savePost] = mutation(…)`. The methods of a client are not imported, so they are known by their names, as a variable and as a property, such as `client.mutation`.
+- A call of such a name without `unwrap()` of `@nano_kit/query` is reported in the block of a `try` that has a `catch`, with a `.catch()` or a second callback of `.then()` hung on it, and when the handler of `form()` of `@nano_kit/form` returns or awaits it. The handler is the last argument of `form()`, after a read function too.
+- A call in a `catch` or a `finally`, or in a callback nested inside the `try`, is fine: that `try` does not catch it.
+- A form handler that throws the error of the pair itself is fine too: `const [, error] = await signIn(values) ?? []`, and then `throw error` in the handler. A throw in a callback inside the handler does not count: it never reaches the form.
+- Only the calls in the file that declares the tuple are seen: a mutation from another module, as `savePost` from `useInject(Posts$)`, is out of sight.

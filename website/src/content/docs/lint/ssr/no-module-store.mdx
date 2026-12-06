@@ -1,0 +1,49 @@
+---
+title: "nano_kit/ssr-no-module-store"
+description: "Disallow creating signals, clients, intl and forms at the top level of a module, where every request of the server shares them."
+sidebar:
+  label: no-module-store
+---
+
+Reports state created at the top level of a module: a signal, a client of the query, intl or a form. A server process serves many requests with one copy of each module, so such state is shared by all users, and the data of one request leaks into another. Tests share it the same way, from one test into the next. In a server rendered app every store is a factory `Name$`, and its state is created in the context of the request.
+
+Preset: `ssr`. The presets turn the rule off in `*.spec.*`, `*.test.*` and `*.stories.*` files.
+
+## Incorrect
+
+```ts
+import { signal } from '@nano_kit/store'
+import { client, mutations } from '@nano_kit/query'
+
+/* One cart and one cache for every request of the server */
+export const $cart = signal<Item[]>([])
+export const { query, mutation } = client(mutations())
+```
+
+## Correct
+
+```ts
+import { signal } from '@nano_kit/store'
+import { client, hydratable, mutations } from '@nano_kit/query'
+
+export function Cart$() {
+  const $cart = signal<Item[]>([])
+
+  return { $cart }
+}
+
+export function Client$() {
+  return client(mutations(), hydratable())
+}
+```
+
+## What the rule looks at
+
+- A call at the top level of a module, outside functions, of a function of the kit that creates state: `signal`, `hydratable` of `@nano_kit/store`, `cookieStored` and `syncedCookieStored` of `@nano_kit/platform-web`, `client` of `@nano_kit/query`, `intl` of `@nano_kit/intl`, `field`, `fieldset` and `form` of `@nano_kit/form`, `browserNavigation` and `virtualNavigation` of the router.
+- A static field and a static block of a class run once, as the module does, and are reported. The field of an instance runs for each instance and is left alone.
+- When one such call wraps another, as in `hydratable('user.profile', signal(null))`, only the outer one is reported.
+- Derived values are left alone: `computed` and `mountable`. A `computed` over a signal of the module is reported through that signal, and over a signal of the browser, such as `$innerWidth`, it is fine, as is that signal. A read such as `$count()` is left alone too.
+- The state of the browser is left alone: `mediaQuery`, `localStored`, `sessionStored`, `syncedLocalStored`, `syncedSessionStored`, `broadcasted` and `permission`. The kit keeps it one per app on purpose, and on the server it holds its fallback, never the data of a request. `cookieStored` is different: it takes the cookies of the request, from `inject(CookieStore$)` in a factory.
+- Functions are recognized by their imports, not by their names: `computed` of nanostores or a `form` of your own is not the kit. Aliases, namespace imports and the app's own re-exports of the kit listed in `settings.nano_kit.sources` are followed.
+- In `.svelte` and `.vue` files the rule is silent: oxlint hands each `<script>` to the plugin without its tag, so the code that runs for each component, the script of an instance in Svelte or `<script setup>` in Vue, cannot be told from the code of the module.
+- The rule is not in `recommended`: an app without a server may keep its state in modules.

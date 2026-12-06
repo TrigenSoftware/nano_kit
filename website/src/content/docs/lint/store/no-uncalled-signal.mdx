@@ -1,0 +1,56 @@
+---
+title: "nano_kit/store-no-uncalled-signal"
+description: "Disallow using a signal without a call where its value is meant: !$x, Boolean($x), $x && …, a template literal and $x.length."
+sidebar:
+  label: no-uncalled-signal
+---
+
+Reports a signal used without a call where its value is meant. A signal of the kit is a function: without a call it is always truthy, its `.length` is the number of parameters of the function rather than the size of a list, and a template literal gets the source code of the function. The result is constant, so the mistake shows only in behavior. TypeScript reports some of these forms, such as the condition of `if` or of a ternary, a comparison and arithmetic with a value, but lets `!$loading`, `Boolean($user)`, the left operand of `&&`, `||` and `??`, a template literal and `$items.length` through.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { computed, signal } from '@nano_kit/store'
+
+export function Cart$() {
+  const $items = signal<Item[]>([])
+  const $total = computed(() => sum($items()))
+  const $loading = signal(false)
+  /* A function is always truthy: never true */
+  const $idle = computed(() => !$loading)
+  /* The arity of the signal function, not the size of the list */
+  const $empty = computed(() => $items.length === 0)
+  /* The source code of the function instead of the sum */
+  const $label = computed(() => `Total: ${$total}`)
+
+  return { $items, $total, $loading, $idle, $empty, $label }
+}
+```
+
+## Correct
+
+```ts
+import { computed, signal } from '@nano_kit/store'
+
+export function Cart$() {
+  const $items = signal<Item[]>([])
+  const $total = computed(() => sum($items()))
+  const $loading = signal(false)
+  const $idle = computed(() => !$loading())
+  const $empty = computed(() => $items().length === 0)
+  const $label = computed(() => `Total: ${$total()}`)
+
+  return { $items, $total, $loading, $idle, $empty, $label }
+}
+```
+
+## What the rule looks at
+
+- A `$name` declared by `const` in the same file: from a call of the kit, such as `signal()`, `computed()`, `inject()` or `useInject()`, as an element of a tuple from any call, such as `const [$post] = query(…)`, or as an arrow function. Calls of the kit are recognized under any alias, through a namespace import, and from a module of the app listed in the `sources` setting.
+- Parameters, props, imports and `let` are left alone: there a signal may be optional, and `$value ?? $fallback` is fine.
+- The places are the operand of `!`, the argument of `Boolean()`, the left operand of `&&`, `||` and `??`, a template literal, and the object of `.length`.
+- A tagged template is left alone: the tag gets the values as they are, and `text` of the kit tracks the signals in it, so `` text`Total: ${$total}` `` is fine.
+- The forms that TypeScript reports are not repeated.
+- In a `.svelte` file `$count` is the value of a store and is never declared, so the rule stays silent there.

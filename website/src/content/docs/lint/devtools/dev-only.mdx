@@ -1,0 +1,51 @@
+---
+title: "nano_kit/devtools-dev-only"
+description: "Require a call of devtools() to be under the development flag of the bundler."
+sidebar:
+  label: dev-only
+---
+
+Reports a call of `devtools()` that is not under the development flag of the bundler. The panel costs nothing in production only while the call is under the flag: then a production build drops the call together with the whole package. A call without the flag ships the whole panel in the production bundle of the app, about 22 kB gzip on top of the store by size-limit, and every visitor downloads it for nothing: with the production build of the core `devtools()` only warns in the console and returns, and the panel never opens.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { devtools } from '@nano_kit/devtools'
+
+devtools()
+```
+
+## Correct
+
+```ts
+import { devtools } from '@nano_kit/devtools'
+
+if (import.meta.env.DEV) {
+  devtools()
+}
+```
+
+In a helper, an early return in production works as well:
+
+```ts
+import { devtools } from '@nano_kit/devtools'
+
+export function enableDevtools() {
+  if (!import.meta.env.DEV) {
+    return
+  }
+
+  devtools()
+}
+```
+
+## What the rule looks at
+
+- A call of `devtools` from `@nano_kit/devtools` with no development flag on the way up from the call to the module, and no early return in production before it.
+- A flag is an `if`, a `&&` or a ternary on `import.meta.env.DEV`, `!import.meta.env.PROD`, or `import.meta.env.MODE` or `process.env.NODE_ENV` compared with `'development'` or `'production'`. The `else` branch of a check for production counts too.
+- An extra condition joined with `&&`, as `import.meta.env.DEV && location.hash === '#devtools'`, keeps the flag. One joined with `||` drops it: the call can run in production. For a check for production it is the other way round: joined with `||`, as `!import.meta.env.DEV || !enabled`, an extra condition keeps the flag, and joined with `&&` it drops it.
+- An early return is a flag too: an `if` on a check for production whose branch ends in `return` or `throw`, as `if (!import.meta.env.DEV) return`, placed before the call in its block or in a block around it. A production build ends the function there and drops the rest of it, callbacks made there included. A return on `import.meta.env.DEV` itself returns in development and does not count, and neither does one after the call or one in a block that does not hold the call.
+- A helper that is called under the flag, `function enableDevtools() { devtools() }`, is reported: the flag is not on the way up from the call, and the calls of the helper may be in other modules. An early return before a call of the helper does not count either. Put the flag or the early return inside the helper, as in the examples above.
+- `devtools` is recognized by its import, under an alias, through a namespace import and through the modules listed in the `sources` setting, so a `devtools` of another library is not reported.

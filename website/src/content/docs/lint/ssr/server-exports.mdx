@@ -1,0 +1,61 @@
+---
+title: "nano_kit/ssr-server-exports"
+description: "Require a default export in a page module that exports Stores$, StatusCode$ or Cache$ beside its component, so that the SSR plugin strips them from the client build."
+sidebar:
+  label: server-exports
+---
+
+Reports `Stores$`, `StatusCode$` and `Cache$` in a page module that exports its component by name and has no default export. The SSR plugin strips these server exports from the client build only in a module with a default export. When a page lives in a folder and only its `index.ts` adds the default export on top of `export *`, the plugin never sees them, and the server code ships to the browser with everything it imports.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```tsx
+/* pages/Post/Post.tsx */
+export function Stores$() {
+  const { $post } = inject(Post$)
+
+  return [$post]
+}
+
+export function Post() {
+  /* ... */
+}
+```
+
+```ts
+/* pages/Post/index.ts */
+export * from './Post'
+export { Post as default } from './Post'
+```
+
+## Correct
+
+```tsx
+/* pages/Post/Post.tsx */
+export function Stores$() {
+  const { $post } = inject(Post$)
+
+  return [$post]
+}
+
+export default function Post() {
+  /* ... */
+}
+```
+
+```ts
+/* pages/Post/index.ts */
+export * from './Post'
+export { default } from './Post'
+```
+
+## What the rule looks at
+
+- A module that declares or re-exports by name `Stores$`, `StatusCode$` or `Cache$`, exports a component by name, a value named in PascalCase without `$`, and has no default export. That is a page whose default export lives elsewhere. The fix is to export the component as the default of the same module.
+- A module without a component is not a page and is left alone: a `*.stores.ts` module beside a page of Next, a store named `Cache$`, a fragment with only `Stores$` and `Head$`. Types, enums and namespaces in PascalCase are not components.
+- Blocks are left alone: their functions are named after the block, such as `PostStores$`, and a block needs no default export. It is imported by name, only the `Stores$` of a page calls its `PostStores$`, and once the plugin strips that `Stores$`, tree shaking drops `PostStores$` with all that only it imports. A page is different: the router loads its whole module with `import()`, the bundler keeps all its exports, and only the plugin can remove `Stores$`.
+- The rule cannot see how a module is imported. A block that names its function exactly `Stores$` and exports its component by name without a default export is taken for a page, though nothing leaks there.
+- The names behind `export *` are out of sight.
+- In `.svelte` and `.vue` files the rule is silent: oxlint hands each `<script>` to the plugin without its tag, and the default export of a single file component is the component itself, which no script declares.

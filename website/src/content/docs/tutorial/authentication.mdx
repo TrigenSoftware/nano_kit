@@ -100,7 +100,7 @@ export class UserService$ extends Injectable$ {
 The session state is just a query: `GET /api/users/me` keyed as `UserKey`. For an anonymous visitor the query fails with `UserError.Unauthenticated`, and that error code *is* the "logged out" state.
 
 ```ts title="src/stores/user.ts"
-import { inject, onMountEffect } from '@nano_kit/store'
+import { action, inject, onMountEffect } from '@nano_kit/store'
 import { eachKeyBuilder, onSuccess, queryKey } from '@nano_kit/query'
 import { LocationNavigation$, Paths$ } from '@nano_kit/router'
 import { type LoginParams, type User, UserError } from '#src/services/user.types'
@@ -141,10 +141,10 @@ export function User$() {
       return userService.login(params)
     }
   )
-  const logout = async () => {
+  const logout = action(async () => {
     await userService.logout()
     invalidateSession()
-  }
+  })
 
   onMountEffect($user, () => {
     const route = $location.$route()

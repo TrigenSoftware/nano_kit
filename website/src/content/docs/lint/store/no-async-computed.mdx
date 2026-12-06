@@ -1,0 +1,55 @@
+---
+title: "nano_kit/store-no-async-computed"
+description: "Disallow an async callback of computed() and one that returns a promise: use resolved() for an async value."
+sidebar:
+  label: no-async-computed
+---
+
+Reports an `async` callback of `computed()` and one that returns a promise. The callback of a computed runs synchronously, and an async one turns it into a computed over a promise: it caches the promise, not the data, and a signal read after the first `await` is no dependency, so its change recomputes nothing. An async value needs `resolved()`: it keeps the result, the error and the pending state in signals, applies only the latest promise and registers it as a task, so server rendering waits for it. Types do not catch it: `computed(async () => …)` passes `tsc`, and `typescript/no-misused-promises` does not see it either.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { computed, signal } from '@nano_kit/store'
+
+export function Search$() {
+  const $query = signal('')
+  const $page = signal(1)
+  /* Caches a promise, and $page read after the await is no dependency */
+  const $results = computed(async () => {
+    const found = await api.search($query())
+
+    return paginate(found, $page())
+  })
+  /* A promise too, only without async */
+  const $names = computed(() => api.suggest($query()).then(toNames))
+
+  return { $query, $page, $results, $names }
+}
+```
+
+## Correct
+
+```ts
+import { computed, resolved, signal } from '@nano_kit/store'
+
+export function Search$() {
+  const $query = signal('')
+  const $page = signal(1)
+  const [$found] = resolved(() => api.search($query()))
+  const $results = computed(() => paginate($found() ?? [], $page()))
+  const [$names] = resolved(() => api.suggest($query()).then(toNames))
+
+  return { $query, $page, $results, $names }
+}
+```
+
+## What the rule looks at
+
+- The callback passed first to `computed()` of the kit, when it is `async` or returns a visible promise: a chain of `.then()`, `.catch()` or `.finally()`, `new Promise()`, a method of `Promise` such as `Promise.all()`, or `fetch()`, also behind `as`, after `?.` and in a branch of `?:`, `??`, `||` and `&&`. What a nested function returns does not count.
+- A promise from a plain call of a service, as in `computed(() => api.search($query()))`, is not visible without types and is left alone.
+- When such a computed goes to `resolved()`, right away or through a variable of the same file, the hint is to pass the callback itself: `resolved()` wraps a callback in a computed itself, and the second computed is an extra node.
+- The callback of `resolved()` may be `async`. What it reads after `await` is the concern of `nano_kit/store-resolved-reads-before-await`.
+- The kit is known by its imports, under any alias or through a namespace import: `@nano_kit/*`, `kida`, `agera`, `nanoviews/store`, and the app's own modules that re-export the kit, listed in `settings.nano_kit.sources`.

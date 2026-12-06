@@ -1,0 +1,56 @@
+---
+title: "nano_kit/react-no-store-in-render"
+description: "Disallow creating, writing and reading signals in the body of a React or Preact component or hook."
+sidebar:
+  label: no-store-in-render
+---
+
+Reports signals created, written or read in the body of a React or Preact component or hook. The body runs on every render, the body of a hook too. A signal, `computed` or `selector` created there is a new store on every render, an effect created there piles up and is never stopped, and a write to a signal during render causes another render or a loop. A read of `$x()` past `useSignal` subscribes to nothing: the component shows the value and does not update. The reads of a form that make a signal, such as `values(form)`, are the same as `computed`. Derived values belong in a store, and a value that depends on props is read with an accessor, `useSignal(() => …)`. React Compiler does not help here: it changes nothing about reads and writes, and memoizing a call of `computed` or `signal` is an optimization, not a place to keep a store or state. The rule covers React and Preact alike: the `react-` prefix stands for both.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```tsx
+import { computed, signal } from '@nano_kit/store'
+import { useInject } from '@nano_kit/react'
+
+export function CartBadge() {
+  const { $items, $opened } = useInject(Cart$)
+  /* A new store on every render */
+  const $count = computed(() => $items().length)
+  const $hovered = signal(false)
+  /* A read that subscribes nothing: the badge never updates */
+  const count = $items().length
+
+  /* A write during render */
+  $opened(false)
+
+  return <span>{count}</span>
+}
+```
+
+## Correct
+
+```tsx
+import { useInject, useSignal } from '@nano_kit/react'
+
+export function CartBadge() {
+  /* $count is a computed of the Cart$ store */
+  const { $count } = useInject(Cart$)
+  const count = useSignal($count)
+
+  return <span>{count}</span>
+}
+```
+
+## What the rule looks at
+
+- A component: a function in PascalCase without `$` at the top level of a `.jsx` or `.tsx` file, also when it is wrapped in `memo(…)` or `forwardRef(…)`. A token factory, as `Cart$`, is not a component.
+- A hook: a function named `use…` at the top level of a module of React or Preact, that is a `.jsx` or `.tsx` file or one that imports `react`, `react-dom`, `preact` or an adapter of the kit to them: `@nano_kit/react`, `@nano_kit/preact`, `@nano_kit/react-*`, `@nano_kit/preact-*` or `@nano_kit/next-router`.
+- In their own body the rule reports a call of a kit function that creates a store, a derived store or an effect, such as `signal`, `computed`, `selector`, `previous`, `interval`, `effect`, `deferEffect`, `onMount`, `subscribe`, `subscribeAny`, the signals of `@nano_kit/platform-web` (the stored ones, `mediaQuery`, `broadcasted` and `permission`), `field`, `form`, `client`, `intl` and the reads of a form (`values`, `errors` and the like), and any call of `$x(…)` or `obj.$x(…)`. `previous` and `hydratable` count only from `@nano_kit/store`: the functions of these names in `@nano_kit/query` create nothing.
+- Nested functions, such as handlers, effects, accessors of `useSignal(() => …)` and the callbacks of `useMemo` and `useState`, are not the own body, and the rule leaves them alone.
+- A call of a signal without arguments is a read, and with arguments a write. A call of a selector declared in the same file, `const $isSelected = selector($selected)`, and a call of `$get(…)` are reads, and the message says so. A selector that comes from elsewhere, as from `useInject`, cannot be told from a signal and is reported as a write, with a hint for a selector: read it with `useSignal(() => $isSelected(id))`.
+- Server components are left alone: an `async` component, and every component of a module that imports a server export of the adapters (`Dehydration`, `StaticDehydration`, `FlightDetector`, `dehydrate`, `getDehydrationContext`, `setDehydrationContext` or `getServerContext` from `@nano_kit/react`, `NextNavigation` or `nextServerNavigation` from `@nano_kit/next-router`) and is not marked `'use client'`. They render once and have no hooks, so a read of `$x()` is the way to get a value there.
+- Components of nanoviews and Svelte are left alone: their body runs once, and a signal is created there on purpose.
+- The kit is recognized by its imports, under aliases, through namespace imports and through the modules listed in the `sources` setting, so a `computed` of another library is not reported.

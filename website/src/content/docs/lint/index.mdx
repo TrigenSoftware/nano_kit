@@ -1,0 +1,133 @@
+---
+title: Getting Started
+description: "@nano_kit/oxlint-plugin is a set of lint rules and presets for apps on Nano Kit, for oxlint: it catches the mistakes that types and tests let through."
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Code } from '@astrojs/starlight/components'
+
+`@nano_kit/oxlint-plugin` is a set of lint rules for apps on Nano Kit, for [oxlint](https://oxc.rs/docs/guide/usage/linter). They catch the mistakes that types and tests let through: `inject()` with no context, a signal read where nothing tracks it, a write inside `computed`, a signal read in a fetcher past the cache key, a mutation wrapped in `try/catch` it never needs, and more. Every message names the problem and the fix.
+
+## Installation
+
+Install oxlint and the plugin as dev dependencies:
+
+<Tabs syncKey='pkg'>
+  <TabItem label='pnpm' icon='pnpm'>
+    <Code frame='none' lang='bash' code='pnpm add -D oxlint @nano_kit/oxlint-plugin' />
+  </TabItem>
+  <TabItem label='Yarn' icon='seti:yarn'>
+    <Code frame='none' lang='bash' code='yarn add -D oxlint @nano_kit/oxlint-plugin' />
+  </TabItem>
+  <TabItem label='npm' icon='seti:npm'>
+    <Code frame='none' lang='bash' code='npm install -D oxlint @nano_kit/oxlint-plugin' />
+  </TabItem>
+</Tabs>
+
+## Usage
+
+Extend a preset in `oxlint.config.ts`:
+
+```ts
+import { defineConfig } from 'oxlint'
+import nanokitConfig from '@nano_kit/oxlint-plugin/recommended'
+
+export default defineConfig({
+  extends: [nanokitConfig]
+})
+```
+
+`ssr` and `strict` are additions: they hold only their own rules and go on top of `recommended`, one or both. An app with server-side rendering and the conventions of the kit takes all three:
+
+```ts
+import { defineConfig } from 'oxlint'
+import nanokitConfig from '@nano_kit/oxlint-plugin/recommended'
+import nanokitSsrConfig from '@nano_kit/oxlint-plugin/ssr'
+import nanokitStrictConfig from '@nano_kit/oxlint-plugin/strict'
+
+export default defineConfig({
+  extends: [nanokitConfig, nanokitSsrConfig, nanokitStrictConfig]
+})
+```
+
+| Preset | What it holds |
+|--------|---------------|
+| `recommended` | The mistakes that break any app. |
+| `ssr` | The mistakes that break the server: state at the top level of a module, browser globals, hydration ids. An addition to `recommended`. |
+| `strict` | The conventions of Nano Kit: names, actions, the low-level API. An addition to `recommended`. |
+
+The presets switch off `nano_kit/store-no-token-call`, `nano_kit/ssr-no-module-store` and `nano_kit/store-no-low-level-api` in specs, tests and stories (`*.spec.*`, `*.test.*`, `*.stories.*`), where that code is on purpose.
+
+The presets load the plugin. A config that switches rules on one by one loads it itself:
+
+```ts
+import { defineConfig } from 'oxlint'
+
+export default defineConfig({
+  jsPlugins: ['@nano_kit/oxlint-plugin'],
+  rules: {
+    'nano_kit/store-no-mutate-value': 'error',
+    'nano_kit/query-exhaustive-params': 'error'
+  }
+})
+```
+
+## Rules
+
+The plugin is named `nano_kit`, and the name of a rule starts with the package of the kit it is about: `nano_kit/store-…`, `nano_kit/query-…` and so on.
+
+| Rule | Reports | Preset |
+|------|---------|--------|
+| [`nano_kit/store-inject-context`](/lint/store/inject-context) | `inject()` with no injection context: in a callback, after `await`, at the top level of a module, in a component or a hook of React or Preact. | `recommended` |
+| [`nano_kit/store-no-token-call`](/lint/store/no-token-call) | A token factory called by hand, `X$()` or `new X$()`, past dependency injection. | `recommended` |
+| [`nano_kit/store-pure-computed`](/lint/store/pure-computed) | A write, a new signal or a new effect inside `computed`. | `recommended` |
+| [`nano_kit/store-no-async-computed`](/lint/store/no-async-computed) | An async callback of `computed`, or a promise it returns. | `recommended` |
+| [`nano_kit/store-resolved-reads-before-await`](/lint/store/resolved-reads-before-await) | A signal read after `await` or in `.then()` in the callback of `resolved`. | `recommended` |
+| [`nano_kit/store-no-mutate-value`](/lint/store/no-mutate-value) | The value of a signal changed in place: `$x().push(…)`, `$x().sort(…)`, `$x().a = …`, `delete $x().a`, `Object.assign($x(), …)`, also deep in the value. | `recommended` |
+| [`nano_kit/store-no-uncalled-signal`](/lint/store/no-uncalled-signal) | A signal used without a call where types stay silent: `!$x`, `$x.length`, a template string. | `recommended` |
+| [`nano_kit/store-hydration-id`](/lint/store/hydration-id) | A hydration id without the prefix of its store, and an id repeated in a file. | `ssr` |
+| [`nano_kit/store-require-action`](/lint/store/require-action) | A function of a store not wrapped in `action()`. | `strict` |
+| [`nano_kit/store-reactive-naming`](/lint/store/reactive-naming) | `$` on what tracks, and only on it. | `strict` |
+| [`nano_kit/store-token-naming`](/lint/store/token-naming) | A token without `$`: an heir of `Injectable$`, an argument of `inject` and `provide`. | `strict` |
+| [`nano_kit/store-no-low-level-api`](/lint/store/no-low-level-api) | Low-level exports, made for adapters and tests, in the code of an app. | `strict` |
+| [`nano_kit/query-exhaustive-params`](/lint/query/exhaustive-params) | A signal read in a fetcher past its parameters and the cache key. | `recommended` |
+| [`nano_kit/query-pure-entities`](/lint/query/pure-entities) | A cache read or a side effect in the mapper or the `id` function of `entities()`. | `recommended` |
+| [`nano_kit/query-previous-needs-dedupe`](/lint/query/previous-needs-dedupe) | `previous(ctx)` in a mutation or an operation without `dedupe(false)`. | `recommended` |
+| [`nano_kit/query-abort-signal-before-await`](/lint/query/abort-signal-before-await) | `abortSignal(ctx)` taken after the first `await` of the fetcher. | `recommended` |
+| [`nano_kit/query-required-in-params`](/lint/query/required-in-params) | `required()` outside the parameters of a query. | `recommended` |
+| [`nano_kit/query-mutate-never-rejects`](/lint/query/mutate-never-rejects) | `try/catch` or `.catch()` around a mutation, which never rejects, and a form handler without `unwrap`. | `recommended` |
+| [`nano_kit/router-status-code`](/lint/router/status-code) | `200` from `StatusCode$` or in `statusCode`. | `recommended` |
+| [`nano_kit/router-status-code-reads-stores`](/lint/router/status-code-reads-stores) | A token `StatusCode$` reads that `Stores$` of the same module does not return. | `recommended`, as a warning |
+| [`nano_kit/router-head-unique`](/lint/router/head-unique) | A second `title`, `lang` or `dir` in one `Head$`. | `recommended` |
+| [`nano_kit/ssr-server-exports`](/lint/ssr/server-exports) | `Stores$`, `StatusCode$` or `Cache$` beside a component in a module with no default export. | `recommended` |
+| [`nano_kit/ssr-no-module-store`](/lint/ssr/no-module-store) | Signals, clients and forms at the top level of a module. | `ssr` |
+| [`nano_kit/ssr-no-raw-browser-state`](/lint/ssr/no-raw-browser-state) | `localStorage`, `matchMedia` and other browser globals in a module, a store or a render, past the stores of the kit. | `ssr` |
+| [`nano_kit/form-field-props-spread`](/lint/form/field-props-spread) | A prop of your own after the spread of the props of a form hook. | `recommended` |
+| [`nano_kit/react-no-store-in-render`](/lint/react/no-store-in-render) | Signals created, written or read in the body of a component or a hook of React or Preact. | `recommended` |
+| [`nano_kit/devtools-dev-only`](/lint/devtools/dev-only) | `devtools()` without the development flag of the bundler. | `recommended` |
+
+## How the rules see code
+
+- **By imports.** A rule knows the kit by what a file imports: `agera`, `kida`, every `@nano_kit/*` package, and `nanoviews/store` and `@nanoviews/router` of nanoviews, under any alias and through a namespace import. A `computed` of another library, or a function of your own named `form`, is not the kit's.
+- **By names.** Without types, the rules lean on the conventions of the kit: `Name$` is a token, `$name` tracks, a function in PascalCase in a `.jsx` or `.tsx` file is a component, `use…` is a hook. The `strict` preset checks those conventions, so the two hold each other up.
+- **One file at a time.** A rule knows what a signal is only when it is declared in the same file, and lets the unknown ones pass: it would rather miss a mistake than report a correct line. Repeats across files, such as one hydration id in two modules, are out of its sight.
+- **Single file components.** From `.svelte` and `.vue` files oxlint gives the rules only the code of `<script>`, without the markup, and a module script looks like the script of an instance. The rules that need to tell them apart stay silent there.
+
+## Settings
+
+If your app re-exports the kit from a module of its own, name that module in `sources`, so the rules know the kit behind it. Four names mean different things in different packages of the kit: `required`, `previous`, `hydratable` and `text`. Through such a module the rules leave them alone, since they cannot tell which package is behind them:
+
+```ts
+import { defineConfig } from 'oxlint'
+import nanokitConfig from '@nano_kit/oxlint-plugin/recommended'
+
+export default defineConfig({
+  extends: [nanokitConfig],
+  settings: {
+    nano_kit: {
+      sources: ['#src/kit']
+    }
+  }
+})
+```

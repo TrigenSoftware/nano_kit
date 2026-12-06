@@ -1,0 +1,46 @@
+---
+title: "nano_kit/query-exhaustive-params"
+description: "Disallow reading a signal in the fetcher of query, infinite or operation past the params that make its cache key."
+sidebar:
+  label: exhaustive-params
+---
+
+Reports a signal read in the fetcher of `query`, `infinite` or `operation` past the params. The cache key is built from the params, and the fetcher runs inside an action, without tracking. A signal the fetcher reads on its own is not part of the key: a new value of it neither refetches nor gets a cache entry of its own, and the cache serves the data loaded for the old value under the same key. A signal that is in the params but is read directly is a mistake too: the two agree before an `await`, but after it the signal may have moved on from the key. A user who goes to the third page while the second is loading gets the data of the third page cached under the key of the second.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+export function Posts$() {
+  const { query } = inject(Client$)
+  const $page = signal(1)
+  const $tag = signal<string | null>(null)
+  /* $tag is not in the key: a new tag neither refetches nor gets its own entry */
+  const [$posts] = query(PostsKey, [$page], page => PostsService.list(page, $tag()))
+
+  return { $page, $tag, $posts }
+}
+```
+
+## Correct
+
+```ts
+export function Posts$() {
+  const { query } = inject(Client$)
+  const $page = signal(1)
+  const $tag = signal<string | null>(null)
+  const [$posts] = query(PostsKey, [$page, $tag], (page, tag) => PostsService.list(page, tag))
+
+  return { $page, $tag, $posts }
+}
+```
+
+## What the rule looks at
+
+- A call of a signal without arguments, as `$tag()` or `filters.$tag()`, in the own body of a function that `query`, `infinite` or `operation` gets after the params array. For `infinite` these are both `next` and the fetcher: `next(page)` is called in the same request once the page has loaded, and it does not see the key either.
+- A signal that is in the params but is read directly gets its own hint: take the value from the arguments of the fetcher. `next` gets only the last page, so there the cursor is made from the page, which the fetcher can fill from its arguments.
+- The methods of a client are not imported, so `query`, `infinite` and `operation` are known by their names, as a variable and as a property, such as `client.query`. Params kept in a `const` of the same file are looked into.
+- Nested callbacks, like the one of `onError(ctx, …)`, are left alone: they run later and may check the current state on purpose.
+- A read that must not change the key, such as a snapshot of the data on the screen, is meant to be disabled with `// oxlint-disable-next-line nano_kit/query-exhaustive-params -- <the reason>`.
+- A fetcher passed by reference and a read through `$get($signal)` are out of sight.

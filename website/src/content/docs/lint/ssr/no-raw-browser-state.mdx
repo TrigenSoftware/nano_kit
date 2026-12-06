@@ -1,0 +1,65 @@
+---
+title: "nano_kit/ssr-no-raw-browser-state"
+description: "Disallow browser globals such as localStorage or matchMedia where code runs on the server or must be reactive, in place of the stores of the kit for them."
+sidebar:
+  label: no-raw-browser-state
+---
+
+Reports browser globals such as `localStorage`, `matchMedia` or `innerWidth` where code runs on the server or must be reactive: at the top level of a module, in a store factory and in the body of a component or a hook. There the kit reads and writes browser state through its stores, which are reactive, hold a fallback on the server and are replaced in tests. A raw access breaks server rendering, as the server has no `window`, and drops out of reactivity. A write of `document.title` fights the router for the title, wherever it stands.
+
+Preset: `ssr`.
+
+## Incorrect
+
+```ts
+import { signal } from '@nano_kit/store'
+
+export function Theme$() {
+  /* Throws on the server, and never follows the storage */
+  const $dark = signal(localStorage.getItem('dark') === 'true')
+
+  return { $dark }
+}
+```
+
+## Correct
+
+```ts
+import { BooleanCodec } from '@nano_kit/store'
+import { localStored } from '@nano_kit/platform-web'
+
+export function Theme$() {
+  const $dark = localStored('dark', false, BooleanCodec)
+
+  return { $dark }
+}
+```
+
+## What the rule looks at
+
+The globals, also through `window.`, and what the kit has in their place. The title and the location are of the router, the rest of `@nano_kit/platform-web`.
+
+| Instead of | Use |
+|---|---|
+| `document.title` | `title()` in `Head$`, read with `useTitle()` and `inject(Title$)` |
+| `document.cookie` | `cookieStored` on `CookieStore$` |
+| `window.location` | `$location` and the navigation of the router |
+| `localStorage`, `sessionStorage` | `localStored`, `sessionStored` |
+| `navigator.language`, `navigator.languages` | `Locales$` and `browserLocale` |
+| `navigator.userAgent` | `UserAgent$` |
+| `matchMedia` | `mediaQuery` |
+| `innerWidth`, `innerHeight`, `outerWidth`, `outerHeight`, `scrollX`, `scrollY`, `screenLeft`, `screenTop`, `devicePixelRatio` | `$innerWidth` and the signals beside it, one for each |
+| `navigator.onLine` | `$networkOnline` |
+| `document.visibilityState`, `document.hidden` | `$pageVisible` |
+| `document.fullscreenElement` | `$fullscreen` |
+| `screen.orientation` | `$screenOrientation` |
+| `navigator.geolocation` | `$geolocation` |
+| `navigator.permissions` | `permission` |
+| `BroadcastChannel` | `broadcasted` |
+
+- The places where code runs on the server or must be reactive: the top level of a module and the `<script>` of a Svelte component; a factory `Name$` with all the functions nested in it, `computed`, effects, `onMount` and actions, as the server runs the factory and mounts the stores that dehydration waits for; the body of a component or a hook, the render function of `component$` in nanoviews included.
+- A component is a function in PascalCase in a `.jsx` or `.tsx` file, also when it is wrapped in `memo` or `forwardRef`. A hook is a function named `use…`.
+- Handlers, `useEffect`, helpers and services are left alone: they run only in the browser, a snapshot at the moment of an event is fine there, and a service is made to hold the APIs of the platform. Any code in a class counts as a service.
+- A write of `document.title` is reported anywhere: `syncHead` of the router sets the title from `Head$`, and `useTitle()`, `Title$` and the announcer of navigation never see a title written past it.
+- Strings do not count, so an inline script of the theme with `localStorage` in a template string is left alone. Neither does a name that shadows a global, such as `location` in `const [location, navigation] = browserNavigation(routes)`, or a type, such as `BroadcastChannel` in an annotation.
+- A deliberate one-off read in these places is marked with `// oxlint-disable-next-line` and a reason.

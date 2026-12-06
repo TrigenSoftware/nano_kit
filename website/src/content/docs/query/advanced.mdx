@@ -419,7 +419,7 @@ The promise never rejects: it resolves with the `[data, error]` result of the pr
 
 Mutations and operations drop a call made while a request is in flight, so disable deduplication by loading state with `dedupe(false)` to queue such calls. Queries and infinite queries need no extra settings: a request for new parameters is never dropped, and `$loading` stays `true` while it waits.
 
-With `abortable`, take `abortSignal(ctx)` before awaiting `previous(ctx)` to be able to abort a request that is still waiting.
+With `abortable`, `abortSignal(ctx)` goes before the first `await` of the fetcher, as [`abortable`](#abortable) explains, and so before `await previous(ctx)`: then a request that is still waiting can be aborted too.
 
 ## Operations
 
@@ -600,6 +600,8 @@ const [$post] = query(PostKey, [$postId], async (id, ctx) => {
   }).then(r => r.json())
 })
 ```
+
+Take `abortSignal(ctx)` in the synchronous part of the fetcher, before its first `await` and outside `.then()` callbacks, as the example does. `abortable` links the request to the signal once the fetcher has returned its promise, so a signal taken later is unknown to the request: `abort(promise)` aborts nothing, and a request aborted by `abortPrevious` comes to `onEveryError` as a failure.
 
 You can also manually abort a running request:
 

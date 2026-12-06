@@ -1,0 +1,55 @@
+---
+title: "nano_kit/store-no-mutate-value"
+description: "Disallow changing the value of a signal in place, which notifies nobody."
+sidebar:
+  label: no-mutate-value
+---
+
+Reports a change made in place to the value of a signal: a mutating method such as `$posts().push(post)` or `$posts().sort(byDate)`, a write to a field such as `$user().name = name`, a `delete` of a field or `Object.assign($user(), patch)`, right on the value or deep in it. A signal compares values by reference, so after such a change it holds the same reference and nobody is notified: the value is already different, and it shows up only with some later update. `sort` and `reverse` inside a `computed` are the worst case: they silently reorder the store's own array.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { action, computed, signal } from '@nano_kit/store'
+
+export function Posts$() {
+  const $posts = signal<Post[]>([])
+  /* Sorts the store's own array in place */
+  const $latest = computed(() => $posts().sort(byDate))
+  const add = action((post: Post) => {
+    /* The same array: nobody is notified */
+    $posts().push(post)
+  })
+
+  return { $latest, add }
+}
+```
+
+## Correct
+
+```ts
+import { action, computed, push, signal } from '@nano_kit/store'
+
+export function Posts$() {
+  const $posts = signal<Post[]>([])
+  const $latest = computed(() => $posts().toSorted(byDate))
+  const add = action((post: Post) => {
+    push($posts, post)
+  })
+
+  return { $latest, add }
+}
+```
+
+## What the rule looks at
+
+- The value of a signal is a call of `$x()` or `obj.$x()` without arguments, with or without a TypeScript assertion around it, such as `$x()!`.
+- The mutating methods are `push`, `pop`, `shift`, `unshift`, `splice`, `sort`, `reverse`, `fill` and `copyWithin` of an array, and `set`, `add`, `delete` and `clear` of a map or a set.
+- A write is an assignment with any operator, or `++` and `--`, to a field of the value: `$user().name = name`, `$items()[0] = item`. A `delete` of a field, `delete $user().nickname`, and `Object.assign($user(), patch)` change the value too.
+- A change deep in the value counts the same, at any depth: `$user().address.city = city`, `$user().tags.push(tag)`, `$items()[0].count++`. The chain of fields stops at a call of a method, as in `$posts().slice().reverse()`: what a method returns may be a copy and no part of the value.
+- A deliberate mutation that `trigger` of the kit announces is left alone: one inside a callback of `trigger(() => …)`, and one that a later statement of its block triggers, either with the signal as an argument, `trigger($x)`, or with a callback that reads it, as in `$tags().push(tag); $users().push(user); trigger(() => { $tags(); $users() })`. The mutation may sit deeper in its statement, such as in a loop, and so may the `trigger`, such as under a condition: `if (changed) trigger($x)`.
+- The `trigger` has to run in the same function as the mutation. A callback of a synchronous method of an array, such as `forEach`, `map` or `reduce`, runs right away and counts as the same function. Any other callback runs at another time, so a `trigger` after `socket.on('post', post => $posts().push(post))` or after an `action(…)` does not cover the mutation inside it.
+- A `trigger` of another signal does not cover the mutation, and neither does a `trigger` before it or in another block.
+- For a method called right on the value, the message names the way to a new value where there is a direct one: `push($x, …)`, `pop($x)`, `shift($x)` and `unshift($x, …)` of the kit, or `toSorted()`, `toReversed()` and `toSpliced()` of an array.
