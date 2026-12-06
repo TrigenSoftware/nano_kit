@@ -12,6 +12,7 @@ import {
   afterAll
 } from 'vitest'
 import {
+  type Plugin,
   type UserConfig,
   build
 } from 'vite'
@@ -90,6 +91,47 @@ describe('ssr', () => {
       expect(chunk.code).not.toContain('Stores$')
       expect(chunk.code).not.toContain('StatusCode$')
       expect(chunk.code).not.toContain('Soil')
+    })
+
+    it('should remove Stores$ from a Svelte page when the Svelte plugin is listed after the SSR plugin', async () => {
+      const clientTransformPlugin = plugin.find(p => p.name === '@nano_kit/ssr/vite-plugin:transform:client')!
+      // As vite-plugin-svelte compiles a component, in the normal order:
+      // the module script stays at the top level, the component becomes the default export
+      const sveltePlugin: Plugin = {
+        name: 'svelte',
+        transform: {
+          filter: {
+            id: /\.svelte$/
+          },
+          handler(code) {
+            const [, script, markup] = code.match(/<script module>([\s\S]*)<\/script>([\s\S]*)/)!
+
+            return {
+              code: `${script}\nexport default function Page() {\n  return ${JSON.stringify(markup.trim())}\n}\n`,
+              moduleType: 'js'
+            }
+          }
+        }
+      }
+      const result: any = await build({
+        root: testAppDir,
+        logLevel: 'silent',
+        build: {
+          outDir,
+          minify: false,
+          rolldownOptions: {
+            input: path.join(testAppDir, 'pond.svelte'),
+            // Keep the exports of the page, as a dynamic import of it does
+            preserveEntrySignatures: 'strict'
+          }
+        },
+        plugins: [clientTransformPlugin, sveltePlugin]
+      })
+      const chunk = result.output.find((c: any) => c.facadeModuleId?.endsWith('pond.svelte'))
+
+      expect(chunk.code).toContain('function Page()')
+      expect(chunk.code).not.toContain('Stores$')
+      expect(chunk.code).not.toContain('Water')
     })
 
     it('should attach chunk name to dynamic imports in server bundle', async () => {

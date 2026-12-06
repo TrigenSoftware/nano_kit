@@ -197,7 +197,7 @@ export async function transformServer(magicString, ast, code, resolve) {
 
 export const clientTransformFilter = {
   id: {
-    include: /\.(js|ts|jsx|tsx)$/,
+    include: /\.(js|ts|jsx|tsx|svelte)$/,
     exclude: /^\0|node_modules/
   },
   code: {
