@@ -401,3 +401,35 @@ const context = [
   provide(UserAgent$, request.headers.get('user-agent') ?? '')
 ]
 ```
+
+## Forwarded Headers
+
+Use `ForwardedHeaders$` for the headers that the requests a store makes on behalf of the reader should carry, such as `X-Forwarded-For`. In the browser it holds none, as the requests are the reader's own, so a service sends it with every request and works the same in the browser and on the server.
+
+```ts
+import { Injectable$, inject } from '@nano_kit/store'
+import { ForwardedHeaders$ } from '@nano_kit/platform-web'
+
+export class Api$ extends Injectable$ {
+  headers = inject(ForwardedHeaders$)
+
+  fetch(path: string) {
+    return fetch(`https://api.example.com${path}`, {
+      headers: this.headers
+    })
+  }
+}
+```
+
+On the server, provide `ForwardedHeaders$` with the headers to send on. The SSR renderer provides it from the `forwarded` option of `render`, see SSR Forwarded Headers.
+
+```ts
+import { provide } from '@nano_kit/store'
+import { ForwardedHeaders$ } from '@nano_kit/platform-web'
+
+const context = [
+  provide(ForwardedHeaders$, {
+    'x-forwarded-for': '203.0.113.7'
+  })
+]
+```

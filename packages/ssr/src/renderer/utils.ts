@@ -144,3 +144,18 @@ export function findFailedPage(pages: UnknownMatchRef[]) {
 export function isStylesheet(descriptor: HeadDescriptor) {
   return descriptor.tag === 'link' && descriptor.props.rel === 'stylesheet'
 }
+
+/**
+ * Builds the `X-Forwarded-For` header for the requests that the server makes on behalf of the reader:
+ * the incoming header with the address of the connection appended, as a proxy hop does.
+ * The API that reads it chooses which hop to trust, so a client cannot forge its address by sending the header.
+ * @param header - The incoming `X-Forwarded-For` header.
+ * @param address - The address of the connection that the request came through.
+ * @returns The header to forward.
+ */
+export function forwardedFor(
+  header: string | string[] | null | undefined,
+  address: string | undefined
+) {
+  return [header, address].flat().filter(Boolean).join(', ')
+}

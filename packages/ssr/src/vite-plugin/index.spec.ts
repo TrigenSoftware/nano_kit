@@ -16,7 +16,7 @@ import {
   type UserConfig,
   build
 } from 'vite'
-import SsrPlugin from './index.js'
+import SsrPlugin, { type SsrPluginOptions } from './index.js'
 
 const testDir = path.join(import.meta.dirname, '..', '..', 'test')
 const testAppDir = path.join(testDir, 'app')
@@ -350,6 +350,80 @@ describe('ssr', () => {
       expect(entry.facadeModuleId).toBe(foreignInput)
       expect(manifest).toBeUndefined()
       expect(loadRenderer).not.toHaveBeenCalled()
+    })
+
+    describe('dev server', () => {
+      // Runs the middleware of the dev server for a request, with a renderer that renders no page
+      async function renderInDev(options: Partial<SsrPluginOptions>) {
+        const render = vi.fn(() => Promise.resolve({
+          html: null,
+          redirect: null,
+          setCookieHeaders: null
+        }))
+        let middleware: any
+        const server = {
+          config: {
+            logger: {
+              info() {},
+              error() {}
+            }
+          },
+          middlewares: {
+            use(fn: any) {
+              middleware = fn
+            }
+          },
+          ssrLoadModule: () => Promise.resolve({
+            renderer: {
+              options: {},
+              manifest: {},
+              render
+            }
+          }),
+          ssrFixStacktrace() {}
+        }
+        const servePlugin: any = SsrPlugin({
+          index: input,
+          ...options
+        }, adapter).find(p => p.name === '@nano_kit/ssr/vite-plugin:serve')
+
+        servePlugin.configureServer(server)()
+        await middleware({
+          originalUrl: '/',
+          headers: {
+            'x-forwarded-for': '203.0.113.7'
+          },
+          socket: {
+            remoteAddress: '10.0.0.2'
+          }
+        }, {}, () => {})
+
+        return (render.mock.calls[0] as unknown[])[1]
+      }
+
+      it('should pass the headers that the forwarded option makes from the request to the renderer', async () => {
+        const headers = await renderInDev({
+          dev: {
+            forwarded: request => ({
+              'x-forwarded-for': `${request.headers['x-forwarded-for']}, ${request.socket.remoteAddress}`
+            })
+          }
+        })
+
+        expect(headers).toMatchObject({
+          forwarded: {
+            'x-forwarded-for': '203.0.113.7, 10.0.0.2'
+          }
+        })
+      })
+
+      it('should forward no headers without the forwarded option', async () => {
+        const headers = await renderInDev({})
+
+        expect(headers).toMatchObject({
+          forwarded: undefined
+        })
+      })
     })
   }, 30_000)
 })

@@ -1,6 +1,6 @@
 ---
 name: nano-kit-react-ssr
-description: How to server-render a React + Nano Kit app with @nano_kit/react-ssr on Vite. Covers the app index file with routes and pages, the Vite plugin and its options, the renderer and production HTTP server, page-level Stores$ and Head$ exports, request-bound cookies, locale and user agent, redirects and status codes, query cache dehydration, custom renderer and client entries, and what the client build strips. Apply when adding SSR to a React app that uses @nano_kit/react-router, or when changing an existing @nano_kit/react-ssr setup. For signals, DI and hydratable see nano-kit-store; for routing see nano-kit-react-router.
+description: How to server-render a React + Nano Kit app with @nano_kit/react-ssr on Vite. Covers the app index file with routes and pages, the Vite plugin and its options, the renderer and production HTTP server, page-level Stores$ and Head$ exports, request-bound cookies, locale, user agent and forwarded headers, redirects and status codes, query cache dehydration, custom renderer and client entries, and what the client build strips. Apply when adding SSR to a React app that uses @nano_kit/react-router, or when changing an existing @nano_kit/react-ssr setup. For signals, DI and hydratable see nano-kit-store; for routing see nano-kit-react-router.
 license: MIT
 compatibility:
   - Claude Code
@@ -30,6 +30,7 @@ metadata:
       - ssr-integrations/react.mdx
       - ssr/cookies.mdx
       - ssr/locale.mdx
+      - ssr/forwarded-headers.mdx
     tabs:
       - React
       - React SSR
@@ -61,6 +62,7 @@ metadata:
 
 - Configure the query client for server rendering as the SSR section of the `nano-kit-query` skill's `DOCS.md` shows and return the query data signals from `Stores$`, so the renderer waits for them and the browser restores the cache.
 - Read cookies, locale and user agent through the `@nano_kit/platform-web` tokens; enable the matching `inject` options so the server provides them per request. Cookie writes made while the stores run become `Set-Cookie` headers of the response.
+- Requests that the stores make during SSR come from the server, so an API sees every anonymous reader at its address and under one rate limit. Send the reader's address on with `ForwardedHeaders$`: `forwarded` of `render` in the server entry and `dev.forwarded` of the plugin, with `X-Forwarded-For` built by `forwardedFor`.
 - A store that navigates during server rendering (an auth guard in `Stores$`) turns into an HTTP redirect; a URL that matches no route renders the `notFound` page with status 404 unless the module exports `statusCode`.
 - A page whose `Stores$`, `Head$`, `StatusCode$` or view throw is replaced by the `failed` page with status 500. It is rendered anew in a fresh context, so nothing that the page loaded, no cookie it set and no redirect it asked for survive, and it is sent without client scripts. The renderer reports the error nowhere: check `result.error` in the server entry and log it or send it to the error tracker. Without a `failed` page, `render` rejects.
 - When the status depends on loaded data (a post that does not exist), export `StatusCode$` from the page or layout module and render the missing state in the page itself. Return `undefined` from it when there is nothing to say, never `200`, so the `statusCode` of a page inside a layout is not overridden.

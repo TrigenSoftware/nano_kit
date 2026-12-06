@@ -29,6 +29,11 @@ export interface KnownHeaders {
   cookie?: string
   acceptLanguage?: string
   userAgent?: string
+  /**
+   * The headers that the stores send with the requests they make on behalf of the reader, such as `X-Forwarded-For`.
+   * The renderer provides them as `ForwardedHeaders$` of `@nano_kit/platform-web`.
+   */
+  forwarded?: Record<string, string>
 }
 
 export interface RendererOptions extends ManifestOptions {

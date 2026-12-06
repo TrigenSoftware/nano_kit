@@ -159,6 +159,23 @@ ssr({
 })
 ```
 
+### `dev.forwarded`
+
+The dev server forwards no headers to the stores by default. Use `dev.forwarded` to make them from the incoming request, as the server entry does in production, so the stores send the same headers with their requests in development. The renderer provides them as `ForwardedHeaders$` of the optional peer package `@nano_kit/platform-web`. See [SSR Forwarded Headers](/ssr/forwarded-headers) for the full setup.
+
+```js title="vite.config.js"
+import { forwardedFor } from '@nano_kit/svelte-ssr/renderer'
+
+ssr({
+  index: 'src/index.ts',
+  dev: {
+    forwarded: request => ({
+      'x-forwarded-for': forwardedFor(request.headers['x-forwarded-for'], request.socket.remoteAddress)
+    })
+  }
+})
+```
+
 ## Custom Renderer
 
 To customize the HTML output, extend `SvelteRenderer` and override `renderToString`:

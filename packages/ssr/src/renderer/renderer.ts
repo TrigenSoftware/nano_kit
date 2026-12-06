@@ -182,6 +182,13 @@ export abstract class Renderer extends Manifest {
       dependecies.push(provide(UserAgent$, headers?.userAgent ?? ''))
     }
 
+    // Given only by a server that forwards headers, so it needs no option to enable
+    if (headers?.forwarded) {
+      const { ForwardedHeaders$ } = await platformWeb()
+
+      dependecies.push(provide(ForwardedHeaders$, headers.forwarded))
+    }
+
     const context = new InjectionContext(dependecies)
     const page = $page()
     let head: HeadDescriptor[] = []

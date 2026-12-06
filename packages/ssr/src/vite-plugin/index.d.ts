@@ -1,4 +1,5 @@
 import './virtual.js'
+import type { IncomingMessage } from 'node:http'
 import type { Plugin } from 'vite'
 
 export interface SsrPluginAdapter {
@@ -59,6 +60,14 @@ export interface BaseSsrPluginOptions {
      * @default true
      */
     dehydrate?: boolean
+    /**
+     * Makes the headers that the stores send with the requests they make on behalf of the reader,
+     * such as `X-Forwarded-For`, from the incoming request, as the server entry does in production.
+     * The renderer provides them as `ForwardedHeaders$` of `@nano_kit/platform-web`.
+     * @param request - The incoming request.
+     * @returns The headers to forward.
+     */
+    forwarded?(request: IncomingMessage): Record<string, string>
   }
   inject?: {
     /**
