@@ -71,7 +71,7 @@ export class Api$ extends Injectable$ {
 
 ## Which tool for which job
 
-- React to state with `effect` in stores and with the framework hooks in components. The callback subscriptions (`subscribe`, `listen`, `observe`) exist for adapters and bindings; in app code `effect` and `onMountEffect` track and clean up for you.
+- React to state with `effect` in stores and with the framework hooks in components. The callback subscriptions (`subscribe`, `subscribeAny`, `listen`, `observe`) exist for adapters and bindings; in app code `effect` and `onMountEffect` track and clean up for you.
 - Wrap every store action in `action`, including one that only writes today. An effect that calls the action then never subscribes to what the action reads, now or after the next refactor.
 - "Fetch when the parameters change while someone is looking" is `onMountEffect` on a mountable result signal: read the parameters inside the effect, do the request in an `action`, and attach it to the result signal with `task`, so SSR and tests wait for it.
 - `computed` for anything derived, and keep it pure; side effects belong in `effect` or `onMount`.
@@ -80,7 +80,7 @@ export class Api$ extends Injectable$ {
 - A local value that must also follow a read-only source (a search field that starts from the URL): `latest` over both, so typing wins over the URL and navigation wins over typing.
 - Many consumers asking the same question about one value (which row is selected): `selector` instead of a computed per consumer.
 - Rate limiting: `paced` when the signal itself should be written at a limited rate, `pace` inside a `computed` for a limited read of another signal.
-- The low-level exports (raw lifecycle hooks `onStart`, `onStop`, `onMounted`; `subscribe`, `listen`, `observe`; `start`, `exec`; `readonly`; `getContext`; `external` and `stored`) are for adapters, framework bindings and tests. Reaching for them inside an app store is a sign that the design is off. `start` and `exec` are how a test mounts a store.
+- The low-level exports (raw lifecycle hooks `onStart`, `onStop`, `onMounted`; `subscribe`, `subscribeAny`, `listen`, `observe`; `start`, `exec`; `readonly`; `getContext`; `external` and `stored`) are for adapters, framework bindings and tests. Reaching for them inside an app store is a sign that the design is off. `start` and `exec` are how a test mounts a store.
 
 ## Dependency injection
 
@@ -110,7 +110,7 @@ export class Api$ extends Injectable$ {
 
 ## Pitfalls
 
-- Effects track only synchronous reads: a signal read after an `await` or inside a timer callback is not a dependency. Read what you need first or pass it as an argument.
+- Effects and the callback of `resolved` track only synchronous reads: a signal read after an `await` or inside a timer callback is not a dependency. Read what you need first or pass it as an argument.
 - Writing the same value does not notify, and mutating an object in place keeps the same reference: replace the value, or notify with `trigger` when mutation is deliberate.
 - Creating signals inside a render function creates a new store on every render. Create them in factories and read them through the framework hook.
 - Forgetting `mountable()` means `onMount` and `onMountEffect` never fire.

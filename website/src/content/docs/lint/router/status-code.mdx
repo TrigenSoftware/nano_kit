@@ -1,0 +1,45 @@
+---
+title: "nano_kit/router-status-code"
+description: "Disallow answering 200 from StatusCode$ or statusCode of a page or a layout, which overrides the status of the layouts."
+sidebar:
+  label: status-code
+---
+
+Reports a page or a layout that answers `200`. `StatusCode$` returns `undefined` when it has nothing to say, and never `200`: `200` is an answer, not silence. The page answers first, `StatusCode$` before `statusCode`, then its layouts from the nearest, so a `200` overrides `statusCode` of the same module and the status of a layout, such as the `404` of a blog that does not exist. A static `statusCode = 200` overrides the layouts the same way, and without it the page answers `200` anyway.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { inject } from '@nano_kit/store'
+
+export function StatusCode$() {
+  const { $post } = inject(Post$)
+
+  /* 200 overrides the status of the layouts */
+  return $post() ? 200 : 404
+}
+```
+
+```ts
+/* Overrides the status of the layouts, and without it the page answers 200 anyway */
+export const statusCode = 200
+```
+
+## Correct
+
+```ts
+export function StatusCode$() {
+  const { $post } = inject(Post$)
+
+  return $post() ? undefined : 404
+}
+```
+
+## What the rule looks at
+
+- The literal `200` as a result of `return` in the own body of `StatusCode$`: both branches of a condition, the fallback of `||` and `??`, and an arrow with an expression instead of a body. A `200` in a nested callback or in a comparison is not a result.
+- `export const statusCode = 200`.
+- A name such as `HttpStatus.OK` cannot be read without types and is left alone.
+- A store that `StatusCode$` reads and `Stores$` of the module does not return is reported by [`nano_kit/router-status-code-reads-stores`](/lint/router/status-code-reads-stores), as a warning.

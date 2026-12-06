@@ -44,7 +44,7 @@ metadata:
 ## Components
 
 - `useSignal($accessor)` subscribes the component; writing is a plain call of the signal, no hook needed.
-- Pass stable accessors. A computed or arrow function created anew on every render is a new subscription on every render: create derived accessors in the store, and keep one that really depends on props stable by its inputs. React Compiler does that by itself, memoizing the arrow or the `computed` call by the props and accessors it reads, so under the compiler write it plainly, with no `useMemo`; without the compiler, `useMemo` it.
+- Pass stable accessors. Derived values live in the store as `computed` or `selector`: one created in a component is a new store and a new subscription on every render, and React Compiler does not change that, since memoizing a `computed` call is an optimization, not a place to keep a store. What really depends on props is read with an arrow, `useSignal(() => $prices()[id])`, kept stable by its inputs: the compiler memoizes the arrow by the props and accessors it reads, so under the compiler write it plainly, with no `useMemo`; without the compiler, `useMemo` it.
 - Keep logic out of components: they read signals and call actions. Validation, derived values, loading and error states come from the store, usually through `@nano_kit/query`.
 - Per-row state (selected, expanded) comes from a `selector` in the store; each row's accessor for its key is kept stable as above.
 - Navigation and links come from `@nano_kit/react-router` hooks, not from `window.location`.

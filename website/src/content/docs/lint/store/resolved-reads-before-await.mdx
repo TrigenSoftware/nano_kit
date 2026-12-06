@@ -1,0 +1,61 @@
+---
+title: "nano_kit/store-resolved-reads-before-await"
+description: "Disallow reading a signal in the callback of resolved after an await or in .then(), where the read is not tracked."
+sidebar:
+  label: resolved-reads-before-await
+---
+
+Reports a signal read in the callback of `resolved` after the callback suspends: after its first `await`, after the first `await` of an async function inside it, or in a callback of `.then()`, `.catch()` or `.finally()`. `resolved` wraps the callback in a `computed`, and a `computed` tracks only the synchronous part of it. A signal read after a suspension does not become a dependency: its change loads nothing, and `resolved` silently keeps the result for the old value. Types do not catch it, since an async callback of `resolved` is legal.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { resolved, signal } from '@nano_kit/store'
+
+export function Profile$() {
+  const $userId = signal(1)
+  const $page = signal(1)
+  /* $userId is read after the await: a new id loads nothing */
+  const [$user] = resolved(async () => {
+    const token = await auth.token()
+
+    return api.user($userId(), token)
+  })
+  /* $page is read in .then(): a new page shows only with a new $userId */
+  const [$posts] = resolved(() => api.posts($userId()).then(posts => paginate(posts, $page())))
+
+  return { $userId, $page, $user, $posts }
+}
+```
+
+## Correct
+
+```ts
+import { computed, resolved, signal } from '@nano_kit/store'
+
+export function Profile$() {
+  const $userId = signal(1)
+  const $page = signal(1)
+  const [$user] = resolved(async () => {
+    const userId = $userId()
+    const token = await auth.token()
+
+    return api.user(userId, token)
+  })
+  const [$allPosts] = resolved(() => api.posts($userId()))
+  const $posts = computed(() => paginate($allPosts() ?? [], $page()))
+
+  return { $userId, $page, $user, $posts }
+}
+```
+
+## What the rule looks at
+
+- The function passed as the first argument to `resolved` of the kit, under any alias, through a namespace import, or from a module of the app listed in the `sources` setting. A callback passed by name is not followed.
+- A read is a call of `$x()` or `obj.$x()` without arguments.
+- A read inside the expression under `await`, such as `$query()` in `await api.search($query())`, runs before the callback suspends and is fine.
+- A function inside the callback counts by where it is. Below the first `await`, all of its reads run after it. Above it, an async function is checked from its own first `await`. A callback of `.then()`, `.catch()` or `.finally()` always runs after the promise settles.
+- A read inside `untracked(() => …)` is a deliberate snapshot of a value and is left alone.
+- The rule pairs with [`nano_kit/store-no-async-computed`](/lint/store/no-async-computed), which sends an async callback of `computed` to `resolved`: a callback moved as it is takes its reads after `await` along.

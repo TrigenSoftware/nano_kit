@@ -1150,6 +1150,22 @@ const [$user] = resolved(() => {
 })
 ```
 
+The source is tracked as a `computed` is: the signals it reads before the first `await` are its dependencies, and a signal read after it is not, so its change loads nothing. Read them all before the first `await`:
+
+```ts
+import { signal, resolved } from '@nano_kit/store'
+
+const $userId = signal(1)
+const $page = signal(1)
+const [$posts] = resolved(async () => {
+  /* Both are read before the await, so a change of either loads the posts again */
+  const page = $page()
+  const user = await fetchUser($userId())
+
+  return fetchPosts(user, page)
+})
+```
+
 Each promise from the source is attached as a task, so `waitTasks` of any of the three signals waits until it settles. A signal of the tuple links the source on its first read, so read or mount it before waiting.
 
 > Note: For remote data fetching with caching, request deduplication, cancellation, refetching, and other advanced features, consider using `@nano_kit/query` instead.
@@ -1489,14 +1505,14 @@ Use `hydratable` to mark signals that should participate in dehydration/hydratio
 import { signal, hydratable, mountable } from '@nano_kit/store'
 
 function User$() {
-  const $userId = hydratable('userId', signal(null))
-  const $user = hydratable('user', signal(null))
+  const $userId = hydratable('user.id', signal(null))
+  const $user = hydratable('user.data', signal(null))
 
   return { $userId, $user }
 }
 ```
 
-On the server, `hydratable` registers the signal in an internal map with its key. On the client, if dehydrated data exists for that key, the signal is immediately initialized with the hydrated value instead of the default.
+On the server, `hydratable` registers the signal in an internal map with its key. On the client, if dehydrated data exists for that key, the signal is immediately initialized with the hydrated value instead of the default. The key is global to the whole page, not to the store, so it starts with the name of the store and a dot: `'user.id'` never collides with an `id` of another store.
 
 `hydratable` also accepts a `Codec` as the third argument. You only need it when the dehydrated payload must serialize values that need custom encoding, such as `Date`, `Map`, `Set`, class instances, or encrypted/compact payloads.
 
@@ -1518,7 +1534,7 @@ const DevalueCodec: Codec<unknown, string> = {
 
 function Dashboard$() {
   const $snapshot = hydratable(
-    'dashboard',
+    'dashboard.snapshot',
     signal<DashboardSnapshot | null>(null),
     DevalueCodec
   )
@@ -1558,8 +1574,8 @@ SSR requires waiting for all async operations to complete before dehydrating. Us
 import { signal, hydratable, mountable, onMountEffect, action, task } from '@nano_kit/store'
 
 function User$() {
-  const $userId = hydratable('userId', signal(null))
-  const $user = hydratable('user', mountable(signal(null)))
+  const $userId = hydratable('user.id', signal(null))
+  const $user = hydratable('user.data', mountable(signal(null)))
 
   const fetchUser = action((id) => task($user, async () => {
     if (typeof id !== 'number') {
@@ -1609,7 +1625,7 @@ const dehydrated = await dehydrate(() => {
   return [$user]
 })
 
-/* dehydrated = [['userId', 1], ['user', { name: 'John', email: '...' }]] */
+/* dehydrated = [['user.id', 1], ['user.data', { name: 'John', email: '...' }]] */
 ```
 
 The `dehydrate` function:

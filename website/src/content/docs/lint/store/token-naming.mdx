@@ -1,0 +1,59 @@
+---
+title: "nano_kit/store-token-naming"
+description: "Require a token of dependency injection to be named with a capital letter at the start and $ at the end."
+sidebar:
+  label: token-naming
+---
+
+Reports a token of dependency injection that is not named `Name$`, with a capital letter at the start and `$` at the end, as `Session$` or `API_URL$`. By that name a reader, and the lint rules of the kit, tell a token from a plain value: `nano_kit/store-no-token-call` reports `Api$()` and `new Api$()` that skip DI, and misses them when the token has no `$`.
+
+Preset: `strict`.
+
+## Incorrect
+
+```ts
+import { Injectable$, provideAs } from '@nano_kit/store'
+
+export class PlaceService extends Injectable$ {
+  /* ... */
+}
+
+/* DI creates an alias, but the name says it is a plain class */
+export class MockPlaceService extends PlaceService {
+  /* ... */
+}
+
+provideAs(PlaceService, MockPlaceService)
+```
+
+## Correct
+
+```ts
+import { Injectable$, provide, provideAs } from '@nano_kit/store'
+
+export class PlaceService$ extends Injectable$ {
+  /* ... */
+}
+
+/* An alias: DI creates it, so it is a token */
+export class MockPlaceService$ extends PlaceService$ {
+  /* ... */
+}
+
+/* A ready value for provide, built by hand: not a token */
+export class FailingPlaceService extends PlaceService$ {
+  constructor(readonly error: Error) {
+    super()
+  }
+}
+
+provideAs(PlaceService$, MockPlaceService$)
+provide(PlaceService$, new FailingPlaceService(new Error('Offline')))
+```
+
+## What the rule looks at
+
+- A class that directly extends `Injectable$`: it has no other purpose than to be a token.
+- An identifier that goes to DI as a token: the first argument of `inject`, `useInject`, `injectHook`, `getInject`, `provide` and `provideAs`, and the alias, the second argument of `provideAs`, which DI creates as well.
+- An inline function, like `provideAs(Intl$, () => ({ ...Intl$(), $loading: signal(true) }))`, a parameter of an own helper and a loop variable are left alone: they have no declaration of a token to rename. So is a name declared out of sight of the script, like in another `<script>` of a component.
+- A class that extends a token is left alone unless it goes to `provideAs` as an alias. It may be a ready value for `provide`, built by hand with options in its constructor, like `provide(PlaceService$, new MockPlaceService(options))`: with `$` it would look like a token, and `new MockPlaceService$(options)` like a call that skips DI.

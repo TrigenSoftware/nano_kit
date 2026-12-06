@@ -49,14 +49,14 @@ A typical setup looks like this:
   const [location, navigation] = browserNavigation(routes)
 
   /* Create page signal */
-  const page = router(location, [
+  const currentPage = router(location, [
     layout(MainLayout, [
       page('home', loadable(() => import('./pages/Home.svelte'), Loader)),
       page('user', loadable(() => import('./pages/User.svelte'), Loader))
     ])
   ])
 
-  const pageComponent = getPageSignal(page)
+  const pageComponent = getPageSignal(currentPage)
 </script>
 
 <script lang="ts">
@@ -87,7 +87,7 @@ If you want to use DI-based setup, pass the router tokens through `setInjectionC
   /* Create navigation and page accessor */
   const locationNavigation = browserNavigation(routes)
   const [location] = locationNavigation
-  const page = router(location, pages)
+  const currentPage = router(location, pages)
 </script>
 
 <script lang="ts">
@@ -96,7 +96,7 @@ If you want to use DI-based setup, pass the router tokens through `setInjectionC
 
   setInjectionContext([
     provide(LocationNavigation$, locationNavigation),
-    provide(Page$, page) // required for App component
+    provide(Page$, currentPage) // required for App component
   ])
 </script>
 
@@ -111,8 +111,9 @@ The `router` function in this package is an enhanced version of the core router.
 
 ```ts
 import { router, page } from '@nano_kit/svelte-router'
+import { $location as location } from './router'
 
-const page = router(location, [
+const currentPage = router(location, [
   page('home', HomePage),
   page('user', UserPage)
 ])
@@ -128,7 +129,7 @@ Without DI, use `getPageSignal` with the page accessor returned by `router()`:
 <script lang="ts">
   import { getPageSignal } from '@nano_kit/svelte-router'
 
-  const pageComponent = getPageSignal(page)
+  const pageComponent = getPageSignal(currentPage)
   const Page = $derived($pageComponent)
 </script>
 
@@ -159,8 +160,9 @@ With DI, use `getPage` and let it read `Page$` from the current injection contex
 ```svelte
 <script module lang="ts">
   import { page, router, Page$ } from '@nano_kit/svelte-router'
+  import { $location as location } from './router'
 
-  const page = router(location, [
+  const currentPage = router(location, [
     page('home', HomePage),
     page('user', UserPage)
   ])
@@ -172,7 +174,7 @@ With DI, use `getPage` and let it read `Page$` from the current injection contex
   import { App } from '@nano_kit/svelte-router'
 
   setInjectionContext([
-    provide(Page$, page)
+    provide(Page$, currentPage)
   ])
 </script>
 
@@ -303,6 +305,7 @@ The optional second argument is a predicate that receives the link URL and curre
 
 ```ts
 import { ariaCurrent, buildPaths, linkComponent } from '@nano_kit/svelte-router'
+import { $location as location } from './router'
 
 export const Link = linkComponent(
   navigation,
@@ -332,9 +335,9 @@ Without DI, use `syncPageHead` with an explicit page accessor:
 ```svelte
 <script lang="ts">
   import { syncPageHead } from '@nano_kit/svelte-router'
-  import { page } from './router'
+  import { currentPage } from './router'
 
-  syncPageHead(page)
+  syncPageHead(currentPage)
 </script>
 ```
 
@@ -357,9 +360,9 @@ Without DI, use `getPageTitle` with an explicit page accessor:
 ```svelte
 <script lang="ts">
   import { getPageTitle } from '@nano_kit/svelte-router'
-  import { page } from './router'
+  import { currentPage } from './router'
 
-  const title = getPageTitle(page)
+  const title = getPageTitle(currentPage)
 </script>
 
 <span>{$title}</span>
@@ -386,9 +389,9 @@ Without DI, use `pageTitleAnnouncer` with an explicit page accessor:
 ```svelte
 <script lang="ts">
   import { pageTitleAnnouncer } from '@nano_kit/svelte-router'
-  import { page } from './router'
+  import { currentPage } from './router'
 
-  pageTitleAnnouncer(page)
+  pageTitleAnnouncer(currentPage)
 </script>
 ```
 

@@ -1,0 +1,47 @@
+---
+title: "nano_kit/query-previous-needs-dedupe"
+description: "Require dedupe(false) for a mutation or an operation whose fetcher waits for previous(ctx)."
+sidebar:
+  label: previous-needs-dedupe
+---
+
+Reports `previous(ctx)` in the fetcher of a mutation or an operation that does not turn deduplication off. `await previous(ctx)` queues calls one after another, but a mutation and an operation drop a call made while a request is in flight. Without `dedupe(false)` the second call never reaches `previous`: it is dropped instead of queued, and the user's last change is lost without a word.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { previous } from '@nano_kit/query'
+
+const [savePost] = mutation<[params: UpdatePostParams], Post>(
+  async (params, ctx) => {
+    /* A save made during a save is dropped before it gets here */
+    await previous(ctx)
+
+    return PostsService.update(params)
+  }
+)
+```
+
+## Correct
+
+```ts
+import { dedupe, previous } from '@nano_kit/query'
+
+const [savePost] = mutation<[params: UpdatePostParams], Post>(
+  async (params, ctx) => {
+    await previous(ctx)
+
+    return PostsService.update(params)
+  },
+  [dedupe(false)]
+)
+```
+
+## What the rule looks at
+
+- `previous` and `dedupe` of `@nano_kit/query`. `previous($signal)` of `@nano_kit/store` is another function and is left alone.
+- The methods of a client are not imported, so `mutation` and `operation` are known by their names, as a variable and as a property, such as `client.mutation`.
+- Settings passed by reference or with a spread are out of sight, and the rule stays silent on them.
+- Queries and infinite queries need no setting: a request for new parameters is never dropped.

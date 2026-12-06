@@ -1,0 +1,55 @@
+---
+title: "nano_kit/router-status-code-reads-stores"
+description: "Disallow reading in StatusCode$ a store that Stores$ of the same module does not return, which the renderer may not have loaded yet."
+sidebar:
+  label: status-code-reads-stores
+---
+
+Reports a store that `StatusCode$` reads and `Stores$` of the same module does not return. The renderer calls `StatusCode$` after dehydration and waits only for the stores that `Stores$` returns, so any other store may not be loaded yet, and the status of the page is decided on data that is not there. A store of the `Stores$` of a layout is loaded as well, and the rule cannot see it from the file of a page, so it reports as a warning.
+
+Preset: `recommended`, as a warning.
+
+## Incorrect
+
+```ts
+import { inject } from '@nano_kit/store'
+
+export function Stores$() {
+  const { $post } = inject(Post$)
+
+  return [$post]
+}
+
+export function StatusCode$() {
+  const { $post } = inject(Post$)
+  /* Not returned from Stores$: nobody waits for it */
+  const { $author } = inject(Author$)
+
+  return $post() && $author() ? undefined : 404
+}
+```
+
+## Correct
+
+```ts
+import { inject } from '@nano_kit/store'
+
+export function Stores$() {
+  const { $post } = inject(Post$)
+
+  return [$post]
+}
+
+export function StatusCode$() {
+  const { $post } = inject(Post$)
+
+  return $post() ? undefined : 404
+}
+```
+
+## What the rule looks at
+
+- A token that `StatusCode$` injects with `inject(X$)` in its own body, and that `Stores$` of the same module does not inject. The fix is to return its store from `Stores$`, or to decide the status on the stores that `Stores$` already returns.
+- The check runs only when the module has its own `Stores$`: a store of the `Stores$` of a layout is loaded as well, and the rule cannot see it from a page.
+- The spread list of a block, `...inject(PostFactsStores$)`, does not turn the check off. The rule cannot see the tokens inside it, so a read of one of them is reported though it is loaded. The main store of a page, which decides the status, usually sits in `Stores$` directly.
+- `inject` of the kit is followed under an alias, through a namespace import, and through the app's own re-exports of the kit listed in `settings.nano_kit.sources`.

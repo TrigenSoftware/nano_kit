@@ -24,7 +24,7 @@ import { signal, hydratable } from '@nano_kit/store'
 import { useSignal } from '@nano_kit/react'
 
 /* Tie the signal to a unique key for dehydration */
-export const $data = hydratable('homeData', signal({ text: 'Hello World' }))
+export const $data = hydratable('home.data', signal({ text: 'Hello World' }))
 
 export function Stores$() {
   return [$data]

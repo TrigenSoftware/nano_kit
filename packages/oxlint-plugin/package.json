@@ -1,0 +1,87 @@
+{
+  "name": "@nano_kit/oxlint-plugin",
+  "type": "module",
+  "version": "5.0.0",
+  "description": "Lint rules and presets for apps on Nano Kit, for oxlint.",
+  "author": "dangreen",
+  "license": "MIT",
+  "homepage": "https://nano-kit.js.org/lint",
+  "funding": "https://ko-fi.com/dangreen",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TrigenSoftware/nano_kit.git",
+    "directory": "packages/oxlint-plugin"
+  },
+  "bugs": {
+    "url": "https://github.com/TrigenSoftware/nano_kit/issues"
+  },
+  "keywords": [
+    "oxlint",
+    "oxlint-plugin",
+    "lint",
+    "nano_kit"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json",
+    "./recommended": "./src/presets/recommended.ts",
+    "./ssr": "./src/presets/ssr.ts",
+    "./strict": "./src/presets/strict.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./package.json": "./package.json",
+      "./recommended": {
+        "types": "./dist/presets/recommended.d.ts",
+        "import": "./dist/presets/recommended.js"
+      },
+      "./ssr": {
+        "types": "./dist/presets/ssr.d.ts",
+        "import": "./dist/presets/ssr.js"
+      },
+      "./strict": {
+        "types": "./dist/presets/strict.d.ts",
+        "import": "./dist/presets/strict.js"
+      }
+    },
+    "directory": "package",
+    "linkDirectory": false
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clear:package": "del ./package",
+    "clear:dist": "del ./dist",
+    "clear": "del ./package ./dist ./coverage",
+    "prepublishOnly": "run build clear:package clean-publish",
+    "postpublish": "pnpm clear:package",
+    "emitDeclarations": "tsc -p ./tsconfig.build.json --emitDeclarationOnly",
+    "build:dist": "run -p emitDeclarations [ vite build ]",
+    "build": "run clear:dist build:dist",
+    "lint": "oxlint",
+    "format": "oxlint --fix",
+    "test:unit": "vitest run --coverage",
+    "test:unit:watch": "vitest watch",
+    "test:types": "tsc --noEmit",
+    "test": "run -p lint test:unit test:types"
+  },
+  "peerDependencies": {
+    "oxlint": "^1.68.0"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "catalog:",
+    "oxlint": "^1.68.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

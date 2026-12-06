@@ -552,6 +552,22 @@ const [$user] = resolved(() => {
 })
 ```
 
+The source is tracked as a `computed` is: the signals it reads before the first `await` are its dependencies, and a signal read after it is not, so its change loads nothing. Read them all before the first `await`:
+
+```ts
+import { signal, resolved } from '@nano_kit/store'
+
+const $userId = signal(1)
+const $page = signal(1)
+const [$posts] = resolved(async () => {
+  /* Both are read before the await, so a change of either loads the posts again */
+  const page = $page()
+  const user = await fetchUser($userId())
+
+  return fetchPosts(user, page)
+})
+```
+
 Each promise from the source is attached as a task, so [`waitTasks`](/store/ssr/#working-with-tasks) of any of the three signals waits until it settles. A signal of the tuple links the source on its first read, so read or mount it before waiting.
 
 <Aside>

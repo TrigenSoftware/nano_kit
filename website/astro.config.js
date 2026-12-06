@@ -267,6 +267,17 @@ export default defineConfig({
                       }
                     }
                   ]
+                },
+                {
+                  label: 'Linting',
+                  items: [
+                    {
+                      autogenerate: {
+                        directory: 'lint',
+                        collapsed: true
+                      }
+                    }
+                  ]
                 }
               ]
             },

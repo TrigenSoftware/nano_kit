@@ -15,6 +15,7 @@ A lightweight, modular, and performant state management ecosystem for building m
 | [`@nano_kit/ssr`](packages/ssr#readme) | Base package for server-side rendering capabilities. | [![NPM version][ssr-npm]][ssr-npm-url] |
 | [`@nano_kit/devtools`](packages/devtools#readme) | In-page DevTools panel for @nano_kit/store. | [![NPM version][devtools-npm]][devtools-npm-url] |
 | [`@nano_kit/testing`](packages/testing#readme) | Testing tools for stories, tests and demos. | [![NPM version][testing-npm]][testing-npm-url] |
+| [`@nano_kit/oxlint-plugin`](packages/oxlint-plugin#readme) | Lint rules and presets for apps on Nano Kit, for oxlint. | [![NPM version][oxlint-plugin-npm]][oxlint-plugin-npm-url] |
 | [`@nano_kit/react`](packages/react#readme) | React integration for @nano_kit/store. | [![NPM version][react-npm]][react-npm-url] |
 | [`@nano_kit/react-router`](packages/react-router#readme) | React integration for @nano_kit/router. | [![NPM version][react-router-npm]][react-router-npm-url] |
 | [`@nano_kit/react-form`](packages/react-form#readme) | React integration for @nano_kit/form. | [![NPM version][react-form-npm]][react-form-npm-url] |
@@ -98,6 +99,11 @@ See the [Agent Skills](https://nano-kit.js.org/getting-started/agent-skills/) pa
 
 [testing-npm]: https://img.shields.io/npm/v/%40nano_kit%2Ftesting.svg
 [testing-npm-url]: https://npmjs.com/package/@nano_kit/testing
+
+<!-- oxlint-plugin -->
+
+[oxlint-plugin-npm]: https://img.shields.io/npm/v/%40nano_kit%2Foxlint-plugin.svg
+[oxlint-plugin-npm-url]: https://npmjs.com/package/@nano_kit/oxlint-plugin
 
 <!-- react -->
 

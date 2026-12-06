@@ -1,0 +1,39 @@
+---
+title: "nano_kit/query-required-in-params"
+description: "Require required() to be an element of the params of query, infinite or operation, the only place that understands it."
+sidebar:
+  label: required-in-params
+---
+
+Reports `required()` used anywhere but in the params of a query. While the signal has no value, `required()` gives an internal mark instead of `undefined`, so a read of the wrapper anywhere else gets garbage: the mark is an empty array, and both a comparison with `undefined` and a truthiness check take it for a value. TypeScript catches only strings and arithmetic, where the mark, typed as a symbol, is an error, and lets comparisons, truthiness checks and `??` pass. Pass the result of `required()` to the params only, and read the original signal everywhere else.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { required } from '@nano_kit/query'
+
+const $postId = signal<number | undefined>(undefined)
+const $requiredId = required($postId)
+const [$post] = query(PostKey, [$requiredId], fetchPost)
+/* Without a value it reads an internal mark, not undefined */
+const $hasPost = computed(() => $requiredId() !== undefined)
+```
+
+## Correct
+
+```ts
+import { required } from '@nano_kit/query'
+
+const $postId = signal<number | undefined>(undefined)
+const [$post] = query(PostKey, [required($postId)], fetchPost)
+const $hasPost = computed(() => $postId() !== undefined)
+```
+
+## What the rule looks at
+
+- A call of `required` of `@nano_kit/query` that is not a direct element of the params array of `query`, `infinite` or `operation`.
+- The methods of a client are not imported, so `query`, `infinite` and `operation` are known by their names, as a variable and as a property, such as `client.query`.
+- A params array kept in a `const` of the same file is fine when the `const` goes to the params of a query.
+- `required()` of `@nano_kit/form` is a validator of a field and is left alone.

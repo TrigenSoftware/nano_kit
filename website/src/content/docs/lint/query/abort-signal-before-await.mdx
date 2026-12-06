@@ -1,0 +1,80 @@
+---
+title: "nano_kit/query-abort-signal-before-await"
+description: "Require abortSignal(ctx) to be taken before the first await of its function, while abortable() can still tie it to the call."
+sidebar:
+  label: abort-signal-before-await
+---
+
+Reports `abortSignal(ctx)` taken after its function has suspended. `abortable()` ties the abort controller of a call to its promise once, when the fetcher reaches its first `await`. A signal taken later makes a controller the call does not know about. Then `abort(promise)` cancels nothing: the Cancel button of an upload or a save does not work, and the request runs to the end. `abortPrevious(ctx)` does cancel the old request, but the call does not take the cancellation for its own, and the `AbortError` goes to `onEveryError`: the shared error handler fires on every search cut off by the next one. TypeScript is silent, and the documentation warns only about `await previous(ctx)`.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { abortable, abortPrevious, abortSignal } from '@nano_kit/query'
+
+const [uploadAvatar] = mutation<[file: File], User>(
+  async (file, ctx) => {
+    const url = await UploadService.sign(file)
+
+    /* Taken after the await: abort() of the call cancels nothing */
+    return UploadService.put(url, file, abortSignal(ctx))
+  },
+  [abortable()]
+)
+const [$results] = query(SearchKey, [$search], async (search, ctx) => {
+  abortPrevious(ctx)
+
+  const token = await AuthService.token()
+
+  /* A search cancelled by the next one comes to onEveryError as AbortError */
+  return SearchService.find(search, token, abortSignal(ctx))
+}, [abortable()])
+```
+
+```ts
+import { abortable, abortSignal, dedupe, previous } from '@nano_kit/query'
+
+const [savePost] = mutation<[params: UpdatePostParams], Post>(
+  async (params, ctx) => {
+    await previous(ctx)
+
+    /* Taken after the wait: abort() cannot cancel a save that still waits */
+    return PostsService.update(params, abortSignal(ctx))
+  },
+  [abortable(), dedupe(false)]
+)
+```
+
+## Correct
+
+```ts
+import { abortable, abortPrevious, abortSignal } from '@nano_kit/query'
+
+const [uploadAvatar] = mutation<[file: File], User>(
+  async (file, ctx) => {
+    const signal = abortSignal(ctx)
+    const url = await UploadService.sign(file, signal)
+
+    return UploadService.put(url, file, signal)
+  },
+  [abortable()]
+)
+const [$results] = query(SearchKey, [$search], async (search, ctx) => {
+  abortPrevious(ctx)
+
+  const signal = abortSignal(ctx)
+  const token = await AuthService.token()
+
+  return SearchService.find(search, token, signal)
+}, [abortable()])
+```
+
+## What the rule looks at
+
+- A call of `abortSignal` of `@nano_kit/query` that runs after its function has suspended: after the first `await` of the function, in a function made below that `await`, or in a callback of `.then()`, `.catch()` or `.finally()`.
+- A call inside the expression of the first `await`, as in `await createLetter(draft, abortSignal(ctx))`, runs before the function suspends and is fine.
+- Once a function has taken the signal before it suspends, taking it again later is fine: the controller is tied to the call already.
+- Any function is checked, not only a fetcher, so a helper like `fetchJson(url, ctx)` with the same mistake is found too.
+- `await previous(ctx)` is an `await` like any other: a signal taken after it cannot cancel a call that is still waiting for the previous one.

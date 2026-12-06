@@ -1,0 +1,47 @@
+---
+title: "nano_kit/store-require-action"
+description: "Require a store to wrap the functions it returns in action()."
+sidebar:
+  label: require-action
+---
+
+Reports a function that a store returns without wrapping it in `action()`. An effect that calls a plain function subscribes to every signal the function reads synchronously, today or after the next refactor, and starts to rerun when any of them changes. `action()` runs the function untracked, so the effect stays subscribed only to what it reads itself. A function that only gives a value derived from signals is not an action, and `action()` would stop its reads from being tracked: make it a `computed` or an accessor with `$` in its name.
+
+Preset: `strict`.
+
+## Incorrect
+
+```ts
+export function User$() {
+  /* ... */
+  const logout = async () => {
+    await userService.logout()
+    invalidateSession()
+  }
+
+  return { login, logout, $user }
+}
+```
+
+## Correct
+
+```ts
+import { action } from '@nano_kit/store'
+
+export function User$() {
+  /* ... */
+  const logout = action(async () => {
+    await userService.logout()
+    invalidateSession()
+  })
+
+  return { login, logout, $user }
+}
+```
+
+## What the rule looks at
+
+- A factory of a token, a function named `Name$`, that returns an object literal. The factory is known by its name, so the rule needs no imports. `Stores$`, `Head$` and `StatusCode$` of the router are left alone: what they return is not a store.
+- A property of the returned object that refers to a function the factory declares in its own body: a variable that holds an arrow function or a function expression, or a function declaration, with no `$` in its name.
+- Functions that come from the API, like the mutate function of `mutation` or `submit` of a form, are not function literals, and the rule leaves them alone.
+- A function written right in the returned object and the methods of a class are left alone: that is how services are written, like `return { getUser: (id) => fetch(...) }`, and a service cannot be told from a store by its shape.

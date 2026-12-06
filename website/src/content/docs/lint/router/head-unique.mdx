@@ -1,0 +1,48 @@
+---
+title: "nano_kit/router-head-unique"
+description: "Disallow more than one title, lang or dir of the router in the array Head$ returns."
+sidebar:
+  label: head-unique
+---
+
+Reports a second `title`, `lang` or `dir` of the router in the array a `Head$` returns. The router merges these descriptors only between a page and its layouts: the one of the page replaces the one of a layout. Within one `Head$` nothing is merged and every descriptor is applied, so the parts of the system disagree. The server and the browser tab show the last `title`, while `useTitle()`, `Title$` and the title announcer take the first: a screen reader announces a title the tab does not show. With `lang` and `dir` the server and the tab agree on the last one, but the first call is extra, and a reactive one overrides the other whenever its value changes. A title that changes is one `title(() => …)`.
+
+Preset: `recommended`.
+
+## Incorrect
+
+```ts
+import { meta, title } from '@nano_kit/router'
+
+export function Head$() {
+  const { $garden } = inject(Garden$)
+
+  return [
+    title('Garden'),
+    meta({ name: 'description', content: () => $garden().summary }),
+    title(() => $garden().name)
+  ]
+}
+```
+
+## Correct
+
+```ts
+export function Head$() {
+  const { $garden } = inject(Garden$)
+
+  return [
+    title(() => $garden().name),
+    meta({ name: 'description', content: () => $garden().summary })
+  ]
+}
+```
+
+## What the rule looks at
+
+- An array that `Head$`, a function declared at the top level of the module, returns from a `return` or as the body of an arrow. In it, every call of `title`, `lang` or `dir` after the first of its kind among the direct elements of the array is reported.
+- The descriptors come from the router: `@nano_kit/router`, the adapters that re-export it (`@nano_kit/react-router`, `@nano_kit/preact-router`, `@nano_kit/svelte-router`, `@nano_kit/next-router`) and `@nanoviews/router`.
+- A ternary with `title` in both branches is one element and is left alone, as are arrays in different `return` statements of one `Head$`.
+- `title` from `nanoviews` is an HTML element, not a head descriptor, and is left alone.
+- `Head$` in the `<script module>` of a Svelte page is checked too.
+- The router is recognized by its imports, under aliases, through namespace imports and through the modules listed in the `sources` setting.

@@ -1,0 +1,46 @@
+---
+title: "nano_kit/store-no-token-call"
+description: "Disallow calling a token or constructing it with new instead of injecting it."
+sidebar:
+  label: no-token-call
+---
+
+Reports a token called or constructed directly, as `User$()` or `new Api$()`. A token is a recipe for dependency injection, not a constructor: a direct call makes a separate instance outside the injection context. `provide()` in a test or a story does not replace it, it shares no state with the rest of the app, and on the server it is not kept per request. The compiler sees nothing wrong, the call is typed as a plain function.
+
+Preset: `recommended`, off in `*.spec.*`, `*.test.*` and `*.stories.*` files, where a token is called on purpose to build a value for `provide()`.
+
+## Incorrect
+
+```ts
+export function Profile$() {
+  /* A second User$ store: not shared, not replaced by provide() */
+  const { $user } = User$()
+
+  return { $user }
+}
+
+export class Session$ extends Injectable$ {
+  api = new Api$()
+}
+```
+
+## Correct
+
+```ts
+export function Profile$() {
+  const { $user } = inject(User$)
+
+  return { $user }
+}
+
+export class Session$ extends Injectable$ {
+  api = inject(Api$)
+}
+```
+
+## What the rule looks at
+
+- A call or `new` of an identifier named as a token: a capital letter at the start and `$` at the end, such as `User$`, `Api$` or `API_URL$`. Tokens are known by the name the kit's convention gives them, so the app's own tokens count too, wherever they are imported from.
+- `Injectable$`, the base class of injectable classes, is no token. Neither are functions in camelCase with `$` at the end, such as `syncHead$` or `component$`.
+- The fix is `inject(User$)` in a factory, `useInject(User$)` in a React or Preact component and `getInject(User$)` in a Svelte one.
+- The rule itself does not look at the name of the file: the presets turn it off in tests, specs and stories.
