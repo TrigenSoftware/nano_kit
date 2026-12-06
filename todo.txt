@@ -1,6 +1,4 @@
 - no-magic-numbers pain
-- forms
-- mock db
 
 ## Agera/Kida/Store
 
