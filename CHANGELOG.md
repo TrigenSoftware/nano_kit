@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-06)
+
+### Features
+
+* **form:** introduce forms as stores, with fields, validators and a submit that checks them ([#437](https://github.com/TrigenSoftware/nano_kit/issues/437)) ([9f56669](https://github.com/TrigenSoftware/nano_kit/commit/9f56669e4c51d9d2cdd28cd406063a4777141655))
+* **oxlint-plugin:** introduce lint rules and presets that catch the mistakes of apps on Nano Kit ([#453](https://github.com/TrigenSoftware/nano_kit/issues/453)) ([a9b1f0b](https://github.com/TrigenSoftware/nano_kit/commit/a9b1f0bf6d2d8dc450a563ab7864c1f41c2aea02))
+* **platform-web,ssr:** add `ForwardedHeaders$` to send the address of the reader on with the requests of server rendering ([#454](https://github.com/TrigenSoftware/nano_kit/issues/454)) ([f574230](https://github.com/TrigenSoftware/nano_kit/commit/f5742307882476f4eb3805c922ef4eeedfaf8dab)), closes [#450](https://github.com/TrigenSoftware/nano_kit/issues/450)
+* **preact-form:** introduce hooks that bind forms to Preact components ([#439](https://github.com/TrigenSoftware/nano_kit/issues/439)) ([d5ef7f1](https://github.com/TrigenSoftware/nano_kit/commit/d5ef7f1d79ba4c16a909ee152e0539019504fcce))
+* **query:** add `unwrap` to turn a call of a mutation into a promise that rejects with its error ([#436](https://github.com/TrigenSoftware/nano_kit/issues/436)) ([178add0](https://github.com/TrigenSoftware/nano_kit/commit/178add00d45f9eab5002350986c5786dd4200c4e))
+* **react-form:** introduce hooks that bind forms to React components ([#438](https://github.com/TrigenSoftware/nano_kit/issues/438)) ([eb7f6f2](https://github.com/TrigenSoftware/nano_kit/commit/eb7f6f2edc4f7601c664f00e5654a929590aa462))
+* **router,ssr,react-router,preact-router,svelte-router:** add `failed` to show a page in place of a page that fails to load or to render on the server ([#446](https://github.com/TrigenSoftware/nano_kit/issues/446)) ([b950183](https://github.com/TrigenSoftware/nano_kit/commit/b95018387dc4d54d6df15a98348d0dad884f8cc3))
+* **svelte-form:** introduce functions that bind forms to Svelte components ([#440](https://github.com/TrigenSoftware/nano_kit/issues/440)) ([830f360](https://github.com/TrigenSoftware/nano_kit/commit/830f3606c57df586e1b7c55a9cd9a38389cd14c7))
+
+### Bug Fixes
+
+* **ssr:** remove the server exports of Svelte pages from the client build ([#451](https://github.com/TrigenSoftware/nano_kit/issues/451)) ([f5cd1d9](https://github.com/TrigenSoftware/nano_kit/commit/f5cd1d9bf413252009edb3e09bbc5b2f9d5ea63b))
+
 ## [5.0.0](https://github.com/TrigenSoftware/nano_kit/compare/v4.2.2...v5.0.0) (2026-11-25)
 
 ### ⚠ BREAKING CHANGES

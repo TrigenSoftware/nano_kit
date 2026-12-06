@@ -1,7 +1,7 @@
 {
   "name": "@nano_kit/oxlint-plugin",
   "type": "module",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "Lint rules and presets for apps on Nano Kit, for oxlint.",
   "author": "dangreen",
   "license": "MIT",

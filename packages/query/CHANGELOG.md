@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-06)
+
+### Features
+
+* add `unwrap` to turn a call of a mutation into a promise that rejects with its error ([#436](https://github.com/TrigenSoftware/nano_kit/issues/436)) ([178add0](https://github.com/TrigenSoftware/nano_kit/commit/178add00d45f9eab5002350986c5786dd4200c4e))
+
 ## [5.0.0](https://github.com/TrigenSoftware/nano_kit/compare/v4.0.0...v5.0.0) (2026-11-25)
 
 ### Bug Fixes
