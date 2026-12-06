@@ -29,6 +29,7 @@ import {
   page,
   title
 } from '@nano_kit/router'
+import { ForwardedHeaders$ } from '@nano_kit/platform-web'
 import type { RenderData } from './renderer.types.js'
 import { renderer } from '../../test/app/renderer.js'
 import { Renderer } from './renderer.js'
@@ -286,6 +287,24 @@ describe('ssr', () => {
 
       expect(Object.hasOwn(fields, '__proto__')).toBe(true)
       expect(fields.isAdmin).toBeUndefined()
+    })
+
+    it('should provide the headers that the server forwards to the stores of the page', async () => {
+      const { context } = await plainRenderer.render('/', {
+        forwarded: {
+          'x-forwarded-for': '203.0.113.7'
+        }
+      })
+
+      expect(context.get(ForwardedHeaders$)).toEqual({
+        'x-forwarded-for': '203.0.113.7'
+      })
+    })
+
+    it('should forward no headers when the server gives none', async () => {
+      const { context } = await plainRenderer.render('/')
+
+      expect(context.get(ForwardedHeaders$)).toEqual({})
     })
 
     describe('failed page', () => {

@@ -220,6 +220,23 @@ ssr({
 })
 ```
 
+#### `dev.forwarded`
+
+The dev server forwards no headers to the stores by default. Use `dev.forwarded` to make them from the incoming request, as the server entry does in production, so the stores send the same headers with their requests in development. The renderer provides them as `ForwardedHeaders$` of the optional peer package `@nano_kit/platform-web`. See [SSR Forwarded Headers](/ssr/forwarded-headers) for the full setup.
+
+```js title="vite.config.js"
+import { forwardedFor } from 'your-framework-ssr/renderer'
+
+ssr({
+  index: 'src/index.js',
+  dev: {
+    forwarded: request => ({
+      'x-forwarded-for': forwardedFor(request.headers['x-forwarded-for'], request.socket.remoteAddress)
+    })
+  }
+})
+```
+
 ### Build and Serve
 
 - **`vite dev`** — starts the development server with SSR rendering handled in-process via Vite's dev middleware.

@@ -200,7 +200,8 @@ export default function SsrPlugin(options, adapter) {
               const result = await renderer.render(url, {
                 cookie: req.headers.cookie,
                 acceptLanguage: req.headers['accept-language'],
-                userAgent: req.headers['user-agent']
+                userAgent: req.headers['user-agent'],
+                forwarded: dev.forwarded?.(req)
               })
               const setCookieHeaders = result.setCookieHeaders
                 ? {

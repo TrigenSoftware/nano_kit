@@ -14,6 +14,7 @@ import {
 import {
   escapeHtml,
   findFailedPage,
+  forwardedFor,
   headDescriptorToHtml,
   isStylesheet
 } from './utils.js'
@@ -121,6 +122,25 @@ describe('ssr', () => {
             type: 'module',
             src: '/app.js'
           }))).toBe(false)
+        })
+      })
+
+      describe('forwardedFor', () => {
+        it('should append the address of the connection to the incoming header', () => {
+          expect(forwardedFor('203.0.113.7, 198.51.100.2', '10.0.0.2')).toBe('203.0.113.7, 198.51.100.2, 10.0.0.2')
+        })
+
+        it('should give the address of the connection alone when the request came without the header', () => {
+          expect(forwardedFor(undefined, '203.0.113.7')).toBe('203.0.113.7')
+          expect(forwardedFor(null, '203.0.113.7')).toBe('203.0.113.7')
+        })
+
+        it('should join the lines of a header sent more than once in their order', () => {
+          expect(forwardedFor(['203.0.113.7', '198.51.100.2'], '10.0.0.2')).toBe('203.0.113.7, 198.51.100.2, 10.0.0.2')
+        })
+
+        it('should keep the incoming header when the address of the connection is unknown', () => {
+          expect(forwardedFor('203.0.113.7', undefined)).toBe('203.0.113.7')
         })
       })
     })

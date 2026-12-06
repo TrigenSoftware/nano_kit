@@ -143,6 +143,23 @@ ssr({
 })
 ```
 
+### `dev.forwarded`
+
+The dev server forwards no headers to the stores by default. Use `dev.forwarded` to make them from the incoming request, as the server entry does in production, so the stores send the same headers with their requests in development. The renderer provides them as `ForwardedHeaders$` of the optional peer package `@nano_kit/platform-web`. See SSR Forwarded Headers for the full setup.
+
+```js title="vite.config.js"
+import { forwardedFor } from '@nano_kit/react-ssr/renderer'
+
+ssr({
+  index: 'src/index.ts',
+  dev: {
+    forwarded: request => ({
+      'x-forwarded-for': forwardedFor(request.headers['x-forwarded-for'], request.socket.remoteAddress)
+    })
+  }
+})
+```
+
 ## Custom Renderer
 
 To customize the HTML output, extend `ReactRenderer` and override `renderToString`:
@@ -588,3 +605,97 @@ browserLocale(context.get(Locales$), ['en', 'ru-RU'], 'en')
 ```
 
 `parseLocales` sorts languages by `q` quality and keeps declaration order when qualities are equal. An empty or missing header (`null` or `undefined`) falls back to `{ language: 'en', languages: ['en'] }`.
+
+---
+
+# Forwarded Headers
+
+Send the reader's address on with the requests that stores make during Nano Kit SSR.
+
+During server rendering, the stores of a page call APIs on behalf of the reader, but the requests come from the server. An API that tells anonymous readers apart by their address, for its rate limits or to count unique readers, sees them all at the address of the server: they share one rate limit, so a widely shared link is refused to everyone once the limit is spent. `ForwardedHeaders$` of `@nano_kit/platform-web` takes the headers that the server chooses to send on, such as `X-Forwarded-For`, to the services that make the requests.
+
+## Installation
+
+`@nano_kit/platform-web` is an optional peer dependency of `@nano_kit/ssr`. Install it when your SSR app forwards headers.
+
+```bash
+pnpm add @nano_kit/platform-web
+```
+
+## Usage
+
+Send `ForwardedHeaders$` with the requests of a service:
+
+```ts title="src/services/api.ts"
+import { Injectable$, inject } from '@nano_kit/store'
+import { ForwardedHeaders$ } from '@nano_kit/platform-web'
+
+export class Api$ extends Injectable$ {
+  headers = inject(ForwardedHeaders$)
+
+  fetch(path: string) {
+    return fetch(`https://api.example.com${path}`, {
+      headers: this.headers
+    })
+  }
+}
+```
+
+In the browser, `ForwardedHeaders$` holds none: the requests come from the reader, with the reader's own address. During SSR, it holds the headers that the server forwards for the current request.
+
+## Production Server
+
+Pass the headers to forward to `renderer.render(url, { forwarded })`. `forwardedFor` builds `X-Forwarded-For` as a proxy hop does: it appends the address of the connection to the incoming header.
+
+```js title="server.js"
+import { forwardedFor } from '@nano_kit/react-ssr/renderer'
+import { renderer } from './dist/renderer/index.js'
+
+// Express example
+app.get('/{*splat}', async (req, res) => {
+  const result = await renderer.render(req.url, {
+    forwarded: {
+      'x-forwarded-for': forwardedFor(req.headers['x-forwarded-for'], req.socket.remoteAddress)
+    }
+  })
+
+  if (result.redirect) {
+    return res.redirect(result.statusCode, result.redirect)
+  }
+
+  if (result.html !== null) {
+    return res.status(result.statusCode).send(result.html)
+  }
+
+  res.status(result.statusCode).send('Not Found')
+})
+```
+
+The API takes the address of the reader from the right of the header, past the hops it trusts. Add the address of your server to its trusted proxies: a reader then cannot forge an address by sending the header, as the API reads the one your server appended.
+
+> Note: The token reaches every store of the page. Forward only what the APIs need, and keep `Cookie` and `Authorization` out of it.
+
+## Vite Plugin
+
+The dev server forwards no headers unless `dev.forwarded` makes them from the incoming request, as the server entry does in production:
+
+```ts title="vite.config.ts"
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import ssr from '@nano_kit/react-ssr/vite-plugin'
+import { forwardedFor } from '@nano_kit/react-ssr/renderer'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    ssr({
+      index: 'src/index.tsx',
+      dev: {
+        forwarded: request => ({
+          'x-forwarded-for': forwardedFor(request.headers['x-forwarded-for'], request.socket.remoteAddress)
+        })
+      }
+    })
+  ]
+})
+```
