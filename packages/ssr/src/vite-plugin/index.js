@@ -57,6 +57,8 @@ export default function SsrPlugin(options, adapter) {
       apply: 'build',
 
       transform: {
+        // After the compilers, which turn components such as .svelte into JS
+        order: 'post',
         filter: clientTransformFilter,
         handler(code, id, meta) {
           if (meta?.ssr || !clientTransformFilterFallback(id, code)) {
