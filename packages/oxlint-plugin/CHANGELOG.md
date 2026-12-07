@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.1.1](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.0...v5.1.1) (2026-12-07)
+
+### Bug Fixes
+
+* switch the rules off in the config of Storybook, as in stories ([#455](https://github.com/TrigenSoftware/nano_kit/issues/455)) ([65c89b6](https://github.com/TrigenSoftware/nano_kit/commit/65c89b66dc6139d3564c45b95a74f5f3fa5f09cf))
+
 ## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-06)
 
 ### Features
