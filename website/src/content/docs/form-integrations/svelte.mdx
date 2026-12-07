@@ -135,10 +135,11 @@ Give your handlers this way and not after the spread: `oninput` put after `{...$
 
 ### `getTextField`
 
-Binds a field of a string to an `input`, a `textarea` or a `select`.
+Binds a field of a string to an `input`, a `textarea` or a `select`. A field of a union of strings binds a `select` whose options are its strings.
 
 ```svelte
 <script lang="ts">
+  const plan = field<'free' | 'pro'>('free')
   const [planProps, planErrors] = getTextField(plan)
 </script>
 
@@ -239,10 +240,12 @@ The base of the functions above: it gives `aria-invalid`, `onblur` with the chec
 const [formProps, error, submitting, attempt] = getForm(loginForm)
 ```
 
-- `formProps` - for the form element: `novalidate`, `aria-busy` while a submit is going, `onsubmit` that runs an attempt of the form instead of a submit of the browser, `onreset` that resets the form.
+- `formProps` - for the form element: `novalidate`, `onsubmit` that runs an attempt of the form instead of a submit of the browser, `onreset` that resets the form.
 - `error` - the message of what the handler threw in the last attempt, or `null`.
 - `submitting` - whether a submit is going.
 - `attempt` - the count of finished attempts.
+
+The form element is not marked `aria-busy` while a submit is going: some screen readers do not announce what changes inside a busy element, the live regions of the form too. How the wait is told is up to the view.
 
 Once an attempt is over, focus goes to the first control that asks for a fix: the first one with `aria-invalid` in the order of the markup. It works for the fields the check has stopped and for the ones the handler has given an error of a server.
 

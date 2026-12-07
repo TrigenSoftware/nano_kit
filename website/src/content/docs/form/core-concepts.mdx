@@ -421,7 +421,7 @@ What `submit` does:
 5.  When the handler throws, or its promise rejects, the message of what was thrown becomes `$error`. Otherwise `$error` is `null`.
 6.  The result is `true` when the handler has thrown nothing and no field has errors.
 
-The contract of the handler is one line: **a failure is told by throwing.** What the handler returns is not kept: a store that needs the answer of the server puts it into its own signal.
+The contract of the handler is one line: **a failure is told by throwing, or by an error written to a field.** What the handler returns is not kept: a store that needs the answer of the server puts it into its own signal.
 
 ### Arguments
 
@@ -480,7 +480,7 @@ const [{ submit }, $error, $submitting] = form(fields, values => unwrap(signIn(v
 
 ### Errors of a Server in a Handler
 
-An error that belongs to a field is written to the field, and the handler throws on, so the attempt still counts as failed:
+An error that belongs to a field is written to the field, and that is enough: the attempt fails by the error of the field. The handler throws on only what belongs to no field, as a thrown error becomes `$error` too, and the refusal would be told twice:
 
 ```ts
 const $email = field<string, 'required' | 'email' | 'taken'>('', required(), email())
@@ -495,9 +495,37 @@ const [{ submit }] = form(fields, async (values) => {
     /* Only the server knows that the address is taken */
     if ((error as Error).message === 'EMAIL_TAKEN') {
       $email.$errors(['taken'])
+      return
     }
 
     throw error
   }
 })
+```
+
+### When the View Goes
+
+A form is a store: it lives as long as the context that holds it, not as long as the view that shows it. What was typed is still there when the view comes back, as a draft. A form whose values must not wait for the next visit, as a password, is reset as its view goes. A view reads `$error` for as long as it shows the form, so the form is reset as `$error` stops being read:
+
+```ts
+import { mountable, onStop } from '@nano_kit/store'
+import { field, form, required } from '@nano_kit/form'
+
+export function LoginForm$() {
+  const $email = field('', required())
+  const $password = field('', required())
+  const loginForm = form({
+    $email,
+    $password
+  }, values => api.signIn(values))
+  const [{ reset }, $error] = loginForm
+
+  onStop(mountable($error), reset)
+
+  return {
+    $email,
+    $password,
+    loginForm
+  }
+}
 ```

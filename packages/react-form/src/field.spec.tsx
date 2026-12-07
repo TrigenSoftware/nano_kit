@@ -96,6 +96,45 @@ describe('react-form', () => {
         expect(container.querySelector('output')!.textContent).toBe('required')
       })
 
+      it('should check the field only as focus leaves the control, not as it moves inside', () => {
+        const $password = field('', required())
+
+        function Test() {
+          const [props, errors] = useFormField($password)
+
+          return (
+            <>
+              <div {...props}>
+                <input type='password'/>
+                <button type='button'>
+                  Show
+                </button>
+              </div>
+              <output>
+                {errors.join(',')}
+              </output>
+            </>
+          )
+        }
+
+        const { container } = render(
+          <Test/>
+        )
+        const input = container.querySelector('input')!
+        const button = container.querySelector('button')!
+        const output = container.querySelector('output')!
+
+        fireEvent.blur(input, {
+          relatedTarget: button
+        })
+        expect(output.textContent).toBe('')
+
+        fireEvent.blur(button, {
+          relatedTarget: document.body
+        })
+        expect(output.textContent).toBe('required')
+      })
+
       it('should pass the props on and call a given handler after its own', () => {
         const $name = field('', required())
         const onBlur = vi.fn(() => $name.$errors())
@@ -216,7 +255,7 @@ describe('react-form', () => {
 
       it('should bind a textarea and a select', () => {
         const $note = field('')
-        const $plan = field('free')
+        const $plan = field<'free' | 'pro'>('free')
 
         function Test() {
           const [note] = useTextField($note)
@@ -326,6 +365,10 @@ describe('react-form', () => {
           expectTypeOf(props.value).toEqualTypeOf<string>()
           expectTypeOf(props.id).toEqualTypeOf<string>()
           expectTypeOf(errors).toEqualTypeOf<readonly 'required'[]>()
+
+          const [planProps] = useTextField(field<'free' | 'pro'>('free'))
+
+          expectTypeOf(planProps.value).toEqualTypeOf<'free' | 'pro'>()
 
           // @ts-expect-error a field of another value
           useTextField(field(1))

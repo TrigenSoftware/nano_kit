@@ -489,7 +489,7 @@ What `submit` does:
 5.  When the handler throws, or its promise rejects, the message of what was thrown becomes `$error`. Otherwise `$error` is `null`.
 6.  The result is `true` when the handler has thrown nothing and no field has errors.
 
-The contract of the handler is one line: **a failure is told by throwing.** What the handler returns is not kept: a store that needs the answer of the server puts it into its own signal.
+The contract of the handler is one line: **a failure is told by throwing, or by an error written to a field.** What the handler returns is not kept: a store that needs the answer of the server puts it into its own signal.
 
 ### Arguments
 
@@ -546,7 +546,7 @@ const [{ submit }, $error, $submitting] = form(fields, values => unwrap(signIn(v
 
 ### Errors of a Server in a Handler
 
-An error that belongs to a field is written to the field, and the handler throws on, so the attempt still counts as failed:
+An error that belongs to a field is written to the field, and that is enough: the attempt fails by the error of the field. The handler throws on only what belongs to no field, as a thrown error becomes `$error` too, and the refusal would be told twice:
 
 ```ts
 const $email = field<string, 'required' | 'email' | 'taken'>('', required(), email())
@@ -561,11 +561,39 @@ const [{ submit }] = form(fields, async (values) => {
     /* Only the server knows that the address is taken */
     if ((error as Error).message === 'EMAIL_TAKEN') {
       $email.$errors(['taken'])
+      return
     }
 
     throw error
   }
 })
+```
+
+### When the View Goes
+
+A form is a store: it lives as long as the context that holds it, not as long as the view that shows it. What was typed is still there when the view comes back, as a draft. A form whose values must not wait for the next visit, as a password, is reset as its view goes. A view reads `$error` for as long as it shows the form, so the form is reset as `$error` stops being read:
+
+```ts
+import { mountable, onStop } from '@nano_kit/store'
+import { field, form, required } from '@nano_kit/form'
+
+export function LoginForm$() {
+  const $email = field('', required())
+  const $password = field('', required())
+  const loginForm = form({
+    $email,
+    $password
+  }, values => api.signIn(values))
+  const [{ reset }, $error] = loginForm
+
+  onStop(mountable($error), reset)
+
+  return {
+    $email,
+    $password,
+    loginForm
+  }
+}
 ```
 
 ---
@@ -944,7 +972,7 @@ function form<S, A extends unknown[]>(
 ]
 ```
 
-- `onSubmit` - gets the values of the fields and the arguments of the submit. It tells a failure by throwing. The values are the same object until a field changes, so the handler does not change it.
+- `onSubmit` - gets the values of the fields and the arguments of the submit. It tells a failure by throwing, or by writing an error to a field. The values are the same object until a field changes, so the handler does not change it.
 - `submit(...args)` - checks the fields and calls the handler when they pass. Resolves with `true` when the handler has thrown nothing and no field has errors. A call during a submit does nothing and resolves with `false`.
 - `reset()` - puts the fields back to their initial values, drops their errors and the error of the last attempt.
 - `$error` - the message of what the handler threw in the last attempt, or `null`.
@@ -1277,7 +1305,7 @@ export function LoginForm() {
 A hook of a field takes the field and returns the props for its control and the errors of the field. Every hook puts into the props:
 
 - the value of the field and `onChange` that writes the field;
-- `onBlur` that checks the field as the control is left;
+- `onBlur` that checks the field as focus leaves the control: focus that moves between the parts of the element the props are spread on, as from an input to its button, does not leave it;
 - `aria-invalid` that tells whether the field has errors.
 
 The second argument is the props of your own. They get to the control as they are, and a handler among them is called after the one of the hook, so by then the field already holds the new value:
@@ -1292,9 +1320,11 @@ Give your handlers this way and not after the spread: `onChange` put after `{...
 
 ### `useTextField`
 
-Binds a field of a string to an `input`, a `textarea` or a `select`.
+Binds a field of a string to an `input`, a `textarea` or a `select`. A field of a union of strings binds a `select` whose options are its strings.
 
 ```tsx
+const $plan = field<'free' | 'pro'>('free')
+
 const [planProps, planErrors] = useTextField($plan)
 
 <select {...planProps}>
@@ -1390,10 +1420,12 @@ const country = useSignal($country)
 const [formProps, error, submitting, attempt] = useForm(loginForm)
 ```
 
-- `formProps` - for the form element: `ref` through which the hook moves focus after an attempt, `noValidate`, `aria-busy` while a submit is going, `onSubmit` that runs an attempt of the form instead of a submit of the browser, `onReset` that resets the form.
+- `formProps` - for the form element: `ref` through which the hook moves focus after an attempt, `noValidate`, `onSubmit` that runs an attempt of the form instead of a submit of the browser, `onReset` that resets the form.
 - `error` - the message of what the handler threw in the last attempt, or `null`.
 - `submitting` - whether a submit is going.
 - `attempt` - the count of finished attempts.
+
+The form element is not marked `aria-busy` while a submit is going: some screen readers do not announce what changes inside a busy element, the live regions of the form too. How the wait is told is up to the view.
 
 Once an attempt is over, focus goes to the first control that asks for a fix: the first one with `aria-invalid` in the order of the markup. It works for the fields the check has stopped and for the ones the handler has given an error of a server.
 

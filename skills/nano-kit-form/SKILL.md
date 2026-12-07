@@ -64,29 +64,31 @@ metadata:
 
 ## Validation
 
-- Validators are pure and synchronous. A request does not belong in one: what only a server knows, like a taken email, is told at a submit. Write it to the field in the handler with `$field.$errors([...])` or `fail(fields, errors)` and throw on.
+- Validators are pure and synchronous. A request does not belong in one: what only a server knows, like a taken email, is told at a submit. Write it to the field in the handler with `$field.$errors([...])` or `fail(fields, errors)` and return: the attempt fails by the error of the field. Throw on only what belongs to no field: a thrown error becomes `$error` too, and the refusal is told twice.
 - Tell errors as codes and keep the texts in the view, in a dictionary typed by the errors of the field.
 - A field that gets errors from outside names them in its type: `field<string, 'required' | 'taken'>('', required())`.
-- There is no validation mode to set. The binding of an input calls `validate($field)` on blur, and a submit checks everything.
+- There is no validation mode to set. The binding of an input calls `validate($field)` as focus leaves the control, and a submit checks everything.
 - An empty value passes every validator of the package except `required`: add `required()` for a field that has to be filled in.
 
 ## Submit
 
-- A handler tells a failure by throwing. Wrap a mutation of `@nano_kit/query` in `unwrap`: its call always resolves, and without `unwrap` the form takes a failed attempt for a passed one.
+- A handler tells a failure by throwing, or by an error written to a field. Wrap a mutation of `@nano_kit/query` in `unwrap`: its call always resolves, and without `unwrap` the form takes a failed attempt for a passed one.
 - `submit()` never rejects and does nothing while a submit is going. A view needs no `try`, no own loading flag and no guard against a second click: read `$submitting` and `$error`.
 - What a handler returns is not kept. Put the answer of the server into a signal of the store when a view needs it.
 - One form with arguments of `submit` serves "save" and "publish". Do not create a form per button.
 - Call `reset()` of the form after a success when the form has to be empty again.
+- A form lives as long as its injection context, not its view: what was typed waits for the view to come back, as a draft. A form whose values must not wait, as a password, is reset as its view goes: `onStop(mountable($error), reset)` in its factory, as a view reads `$error` for as long as it shows the form.
 
 ## Views
 
 - In React bind controls with the hooks of `@nano_kit/react-form` instead of writing `value`, `onChange` and `onBlur` by hand: one hook per kind of a control, `useFormField` for a control with another shape of props, `useForm` for the form element. `@nano_kit/preact-form` has the same hooks for Preact, where they write a field on `onInput`. `@nano_kit/svelte-form` has them as `getTextField`, `getForm` and so on: they give signals with the props, spread as `{...$emailProps}`.
 - Call the hooks in the component of the form: `useForm` and a hook for every field, side by side, and spread their props onto the controls. Do not make components that take a field and call a hook inside.
 - Give your own handlers and the `ref` of the form through the second argument of a hook rather than after the spread: a handler given there is called after the one of the hook, and one put after the spread replaces it. The same goes for a `ref` of the form: put after the spread, it stops focus going to the control that asks for a fix after an attempt.
-- A field of a number is `field<number | undefined>(...)`: `useNumberField` takes an empty input for `undefined`.
+- A field of a number is `field<number | undefined>(...)`: `useNumberField` takes an empty input for `undefined`. A field of a union of strings binds a `select` with `useTextField`.
+- The hooks leave the wait to the view and do not mark the form element `aria-busy`: some screen readers do not announce what changes inside a busy element, the alert of an attempt too.
 - Return the form as `form()` gives it from the store and hand it to `useForm` whole. Focus after a failed attempt is moved by `useForm`, to the first control with `aria-invalid`.
 - Use `attempt` as the `key` of the message with `role='alert'`, so the same refusal is announced again.
-- With a framework that has no adapter write the binding once per app as a function of a field that gives the props of a control: the value, a write by calling the field, `validate($field)` on blur, `aria-invalid` from `$field.$errors`.
+- With a framework that has no adapter write the binding once per app as a function of a field that gives the props of a control: the value, a write by calling the field, `validate($field)` on a blur whose `relatedTarget` is outside the control, `aria-invalid` from `$field.$errors`.
 
 ## Pitfalls
 

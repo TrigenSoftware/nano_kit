@@ -82,6 +82,19 @@ export function Age() {
 `
           },
           {
+            name: 'should pass aria-busy after the props of useForm, which leaves the wait to the view',
+            filename: 'x.tsx',
+            code: `
+import { useForm } from '@nano_kit/react-form'
+
+export function SignIn() {
+  const [formProps, , submitting] = useForm(signInForm)
+
+  return <form {...formProps} aria-busy={submitting} />
+}
+`
+          },
+          {
             name: 'should pass a value and its changes beside the props of useFormField, which leaves them to the control',
             filename: 'x.tsx',
             code: `
@@ -273,13 +286,12 @@ import { useForm } from '@nano_kit/react-form'
 export function SignIn() {
   const [formProps] = useForm(signInForm)
 
-  return <form {...formProps} ref={formRef} noValidate={false} aria-busy={busy} onSubmit={submit} onReset={reset} />
+  return <form {...formProps} ref={formRef} noValidate={false} onSubmit={submit} onReset={reset} />
 }
 `,
             errors: [
               error('ref', 'formProps', 'useForm'),
               error('noValidate', 'formProps', 'useForm'),
-              error('aria-busy', 'formProps', 'useForm'),
               error('onSubmit', 'formProps', 'useForm'),
               error('onReset', 'formProps', 'useForm')
             ]

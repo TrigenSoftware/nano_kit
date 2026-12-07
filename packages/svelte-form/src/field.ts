@@ -86,20 +86,21 @@ export function getFormField<T, E, P extends object = object>(
 }
 
 /**
- * Bind a field of a string to an input, a textarea or a select.
+ * Bind a field of a string to an input, a textarea or a select. A field of a union of strings takes a select
+ * whose options are its strings.
  * @param $field - The field.
  * @param props - Props to pass to the control. A handler among them is called after the one of the binding.
  * @returns A tuple of the signal with the props of the control and the signal with the errors of the field.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function getTextField<E, P extends object = object>(
-  $field: Field<string, E>,
+export function getTextField<T extends string, E, P extends object = object>(
+  $field: Field<T, E>,
   props?: P & FieldHandlers
 ): Binding<P & FormFieldProps & {
-  value: string
+  value: T
   oninput: FormEventHandler<Control>
 }, E> {
-  const oninput = input($field, props, control => control.value)
+  const oninput = input($field, props, control => control.value as T)
 
   return bind($field, props, () => ({
     value: $field(),
