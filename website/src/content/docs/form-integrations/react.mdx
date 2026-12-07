@@ -271,3 +271,29 @@ const [formProps] = useForm(postForm, undefined, false)
   </button>
 </form>
 ```
+
+### After a Success
+
+`onSuccess` among the props is what the view does once a submit has passed, such as closing a dialog or moving focus. The hook calls it once an attempt the element has started has passed, when the form has told the outcome, and keeps it from the element. The store of the form only sends and knows nothing of the view that shows it:
+
+```tsx
+export function NewTagForm({ onClose }: { onClose(): void }) {
+  const { newTagForm, $name } = useInject(NewTag$)
+  /* The dialog closes once the tag is added */
+  const [formProps] = useForm(newTagForm, {
+    onSuccess: onClose
+  })
+  const [nameProps] = useTextField($name)
+
+  return (
+    <form {...formProps}>
+      <input {...nameProps}/>
+      <button>
+        Add
+      </button>
+    </form>
+  )
+}
+```
+
+An attempt the fields have stopped, or one whose handler has thrown, calls nothing: its outcome is `error` and the focus the hook moves. Nor does a call of `submit` from elsewhere, as the Publish button above: `submit` resolves with whether the attempt has passed, and the button goes on from there.

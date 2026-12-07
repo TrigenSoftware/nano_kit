@@ -10,19 +10,19 @@
     "name": "All publics (Brotli)",
     "path": "dist/index.js",
     "import": "*",
-    "limit": "700 B"
+    "limit": "750 B"
   },
   {
     "name": "Text field and form (Gzip)",
     "gzip": true,
     "path": "dist/index.js",
     "import": "{ useTextField, useForm }",
-    "limit": "500 B"
+    "limit": "550 B"
   },
   {
     "name": "Text field and form (Brotli)",
     "path": "dist/index.js",
     "import": "{ useTextField, useForm }",
-    "limit": "450 B"
+    "limit": "500 B"
   }
 ]
