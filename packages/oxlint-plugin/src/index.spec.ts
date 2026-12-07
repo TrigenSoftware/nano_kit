@@ -96,11 +96,12 @@ describe('oxlint-plugin', () => {
       ])
     })
 
-    it('should let specs and stories call tokens, use the low-level API and keep state in a module', () => {
+    it('should let specs, stories and the config of Storybook call tokens, use the low-level API and keep state in a module', () => {
       const rules = lintFixtures()
 
       expect(rules['clock.spec.js']).toBeUndefined()
       expect(rules['clock.stories.js']).toBeUndefined()
+      expect(rules['preview.js']).toBeUndefined()
     })
   })
 }, 30_000)

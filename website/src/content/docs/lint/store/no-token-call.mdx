@@ -7,7 +7,7 @@ sidebar:
 
 Reports a token called or constructed directly, as `User$()` or `new Api$()`. A token is a recipe for dependency injection, not a constructor: a direct call makes a separate instance outside the injection context. `provide()` in a test or a story does not replace it, it shares no state with the rest of the app, and on the server it is not kept per request. The compiler sees nothing wrong, the call is typed as a plain function.
 
-Preset: `recommended`, off in `*.spec.*`, `*.test.*` and `*.stories.*` files, where a token is called on purpose to build a value for `provide()`.
+Preset: `recommended`, off in `*.spec.*`, `*.test.*` and `*.stories.*` files and in `.storybook/`, where a token is called on purpose to build a value for `provide()`.
 
 ## Incorrect
 
@@ -43,4 +43,4 @@ export class Session$ extends Injectable$ {
 - A call or `new` of an identifier named as a token: a capital letter at the start and `$` at the end, such as `User$`, `Api$` or `API_URL$`. Tokens are known by the name the kit's convention gives them, so the app's own tokens count too, wherever they are imported from.
 - `Injectable$`, the base class of injectable classes, is no token. Neither are functions in camelCase with `$` at the end, such as `syncHead$` or `component$`.
 - The fix is `inject(User$)` in a factory, `useInject(User$)` in a React or Preact component and `getInject(User$)` in a Svelte one.
-- The rule itself does not look at the name of the file: the presets turn it off in tests, specs and stories.
+- The rule itself does not look at the name of the file: the presets turn it off in tests, specs, stories and the config of Storybook.
