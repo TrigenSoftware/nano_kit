@@ -240,6 +240,53 @@ describe('svelte-form', () => {
         expect(document.activeElement).toBe(button)
       })
 
+      it('should call onsuccess once an attempt the element has started has passed', async () => {
+        let refused = true
+        const { fields, loginForm } = login(() => {
+          if (refused) {
+            throw new Error('WRONG_CREDENTIALS')
+          }
+        })
+        // Whether a submit is going as it is called
+        const onsuccess = vi.fn(() => loginForm[2]())
+        const { container } = render(FormFixture, bound(fields, loginForm, {
+          onsuccess
+        }))
+        const element = container.querySelector('form')!
+
+        // The fields stop the attempt
+        await submit(element)
+        expect(onsuccess).not.toHaveBeenCalled()
+
+        fields.$email('ada@example.com')
+        fields.$password('secret')
+        // The handler throws
+        await submit(element)
+        expect(onsuccess).not.toHaveBeenCalled()
+
+        refused = false
+        await submit(element)
+        expect(onsuccess).toHaveBeenCalledOnce()
+        // The attempt is over by then
+        expect(onsuccess).toHaveReturnedWith(false)
+
+        // An attempt the element has not started is not its own
+        await loginForm[0].submit()
+        expect(onsuccess).toHaveBeenCalledOnce()
+      })
+
+      it('should keep onsuccess from the element', () => {
+        const { loginForm } = login()
+        const [$props] = getForm(loginForm, {
+          id: 'login',
+          onsuccess() {}
+        })
+
+        expectTypeOf($props()).not.toHaveProperty('onsuccess')
+        expect($props()).toHaveProperty('id', 'login')
+        expect($props()).not.toHaveProperty('onsuccess')
+      })
+
       it('should not move focus for an attempt that was over before the form was shown', async () => {
         const { fields, loginForm } = login()
 

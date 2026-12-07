@@ -282,6 +282,71 @@ describe('preact-form', () => {
         expect(document.activeElement).toBe(button)
       })
 
+      it('should call onSuccess once an attempt the element has started has passed', async () => {
+        let refused = true
+        const store = login(() => {
+          if (refused) {
+            throw new Error('WRONG_CREDENTIALS')
+          }
+        })
+        // Whether a submit is going as it is called
+        const onSuccess = vi.fn(() => store.loginForm[2]())
+        const { container } = render(
+          <Login
+            {...store}
+            given={{
+              onSuccess
+            }}
+          />
+        )
+        const element = container.querySelector('form')!
+
+        // The fields stop the attempt
+        await submit(element)
+        expect(onSuccess).not.toHaveBeenCalled()
+
+        store.fields.$email('ada@example.com')
+        store.fields.$password('secret')
+        // The handler throws
+        await submit(element)
+        expect(onSuccess).not.toHaveBeenCalled()
+
+        refused = false
+        await submit(element)
+        expect(onSuccess).toHaveBeenCalledOnce()
+        // The attempt is over by then
+        expect(onSuccess).toHaveReturnedWith(false)
+
+        // An attempt the element has not started is not its own
+        await act(async () => {
+          await store.loginForm[0].submit()
+        })
+        expect(onSuccess).toHaveBeenCalledOnce()
+      })
+
+      it('should keep onSuccess from the element', () => {
+        const store = login()
+        let given: object = {}
+
+        function Test() {
+          const [props] = useForm(store.loginForm, {
+            id: 'login',
+            onSuccess() {}
+          })
+
+          given = props
+          expectTypeOf(props).not.toHaveProperty('onSuccess')
+
+          return <form {...props}/>
+        }
+
+        render(
+          <Test/>
+        )
+        expect(given).toHaveProperty('id', 'login')
+        expect(given).not.toHaveProperty('onSuccess')
+      })
+
       it('should not move focus for an attempt that was over before the form was shown', async () => {
         const store = login()
 
