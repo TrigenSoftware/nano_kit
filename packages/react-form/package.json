@@ -1,7 +1,7 @@
 {
   "name": "@nano_kit/react-form",
   "type": "module",
-  "version": "5.1.0",
+  "version": "5.1.2",
   "description": "React integration for @nano_kit/form.",
   "author": "dangreen",
   "license": "MIT",
