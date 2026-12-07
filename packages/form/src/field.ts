@@ -9,7 +9,10 @@ import {
   batch,
   computed,
   external,
+  mountable,
   nextValue,
+  onMount,
+  start,
   untracked
 } from '@nano_kit/store'
 
@@ -205,6 +208,10 @@ export function field<T, const E = unknown>(
           ? state
           : None
     })
+
+    // While the errors are in use, as the field is shown, so is what the validators read: data a
+    // rule checks against loads with the field, not at its first check
+    onMount(mountable($state), () => start(failures<unknown>($field)))
 
     $field.node.e = $state
     ops.get = $shown
