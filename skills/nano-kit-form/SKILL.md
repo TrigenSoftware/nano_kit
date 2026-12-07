@@ -65,6 +65,7 @@ metadata:
 ## Validation
 
 - Validators are pure and synchronous. A request does not belong in one: what only a server knows, like a taken email, is told at a submit. Write it to the field in the handler with `$field.$errors([...])` or `fail(fields, errors)` and return: the attempt fails by the error of the field. Throw on only what belongs to no field: a thrown error becomes `$error` too, and the refusal is told twice.
+- A rule over data the client loads, such as a name that must not repeat a loaded list, reads the query's data in the validator. While the field is shown, what its validators read is in use, so the list loads with the field and needs no other reader in the view.
 - Tell errors as codes and keep the texts in the view, in a dictionary typed by the errors of the field.
 - A field that gets errors from outside names them in its type: `field<string, 'required' | 'taken'>('', required())`.
 - There is no validation mode to set. The binding of an input calls `validate($field)` as focus leaves the control, and a submit checks everything.

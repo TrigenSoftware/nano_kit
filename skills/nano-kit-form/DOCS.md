@@ -8,7 +8,7 @@
 
 - **Small**. A field and a form take under 1 kB (minified & brotlied) on top of @nano_kit/store. Every other function is paid for only when it is imported.
 - **Signals all the way**. A field is a writable signal, and its errors are a signal beside it. A view subscribes to exactly what it shows.
-- **Validators are functions**. A validator takes a value and tells what is wrong with it. It can read other signals, so a rule that depends on another field needs no extra API.
+- **Validators are functions**. A validator takes a value and tells what is wrong with it. It can read other signals, so a rule that depends on another field or on loaded data needs no extra API.
 - **Any structure**. Objects, arrays, nested groups, conditional branches and lists of rows. Values, errors and changes come back in the same shape.
 - **Type-safe**. Values are inferred from the fields, error codes from the validators, and the arguments of a submit from its handler.
 - **Schemas**. A schema of Zod, Valibot, ArkType or any other [Standard Schema](https://standardschema.dev) library becomes a validator, with its problems handed to the fields.
@@ -194,7 +194,7 @@ A view that shows one message takes the first: `$password.$errors()[0]`.
 
 ### Dependent Fields
 
-A validator can read other signals. The error is computed from everything the validator has read, so it never goes stale:
+A validator can read other signals. The error is computed from everything the validator has read, so it never goes stale. While the errors of a field are read, as a view shows it, what its validators read is in use too: data a rule checks against, such as a query, loads with the field rather than at its first check.
 
 ```ts
 const $password = field('secret12')
@@ -216,7 +216,7 @@ There is one rule: **a check marks the fields that have failed it, and a marked 
 
 | What has happened                                      | What the field tells                            |
 | ------------------------------------------------------ | ----------------------------------------------- |
-| The field was created                                  | Nothing, the validators do not run              |
+| The field was created                                  | Nothing, until a check                          |
 | A check, the field has failed                          | The errors of every failed validator            |
 | A check, the field has passed                          | Nothing                                         |
 | What the validators of a failed field read has changed | The errors follow it: they go or change         |

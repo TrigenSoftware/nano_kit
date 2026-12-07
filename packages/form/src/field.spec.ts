@@ -11,6 +11,8 @@ import {
   effect,
   isSignal,
   isWritable,
+  mountable,
+  onMount,
   signal
 } from '@nano_kit/store'
 import {
@@ -235,6 +237,26 @@ describe('form', () => {
       $name('a')
       $name('b')
       expect(validator).toHaveBeenCalledTimes(1)
+    })
+
+    it('should keep what its validators read in use while its errors are read', () => {
+      const $tags = mountable(signal(['herbs']))
+      const mounted = vi.fn()
+
+      onMount($tags, () => {
+        mounted(true)
+
+        return () => mounted(false)
+      })
+
+      const $name = field('', value => $tags().includes(value) && 'taken')
+      const stop = effect(() => {
+        $name.$errors()
+      })
+
+      // The tags a name is checked against are asked for as the field is shown, before any check
+      expect(mounted).toHaveBeenCalledWith(true)
+      stop()
     })
 
     it('should take errors written from outside until it is changed', () => {
