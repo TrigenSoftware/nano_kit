@@ -361,6 +361,29 @@ stop2()
 
 > Tip: When testing, use `STORE_UNMOUNT_DELAY` or fake timers to control unmount timing.
 
+### Without a Delay
+
+`onStart` and `onStop` tell the same moments at once: `onStart` as a mountable signal gets its first subscriber, `onStop` as it loses its last one. They are for what has to happen then and is no work to keep across a quick remount, as a form reset as its view goes. A cleanup returned from `onStart` runs at once too.
+
+```ts
+import { signal, mountable, onStart, onStop, effect } from '@nano_kit/store'
+
+const $draft = mountable(signal(''))
+
+onStart($draft, () => {
+  console.log('In use') /* Fires immediately */
+})
+onStop($draft, () => {
+  $draft('') /* Fires immediately as the last subscriber goes */
+})
+
+const stop = effect(() => $draft())
+/* Logs: In use */
+
+stop()
+/* $draft is empty again, with no delay */
+```
+
 ## Dependency Injection
 
 The Dependency Injection system enables modular architecture and makes testing easier by allowing dependencies to be easily replaced with mocks. It also plays a critical role in SSR scenarios by isolating state between requests.

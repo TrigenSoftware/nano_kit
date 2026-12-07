@@ -55,6 +55,25 @@ store.effect(() => console.log($count()))
 `
           },
           {
+            name: 'should pass the hooks of a signal coming into use and going out of it at once',
+            code: `
+import { mountable, onStart, onStop, signal } from '@nano_kit/store'
+import { field, form } from '@nano_kit/form'
+
+export function LoginForm$() {
+  const $password = field('')
+  const $shownAt = signal(0)
+  const loginForm = form({ $password }, values => api.signIn(values))
+  const [{ reset }, $error] = loginForm
+
+  onStart(mountable($error), () => $shownAt(Date.now()))
+  onStop(mountable($error), reset)
+
+  return { $password, $shownAt, loginForm }
+}
+`
+          },
+          {
             name: 'should pass the same names from other libraries',
             code: `
 import { readonly } from 'vue'
@@ -67,35 +86,35 @@ const state = readonly(source)
         ],
         invalid: [
           {
-            name: 'should report raw lifecycle hooks, naming what to use instead',
+            name: 'should report a raw lifecycle hook, naming what to use instead',
             code: `
-import { mountable, onStart, onStop, signal } from '@nano_kit/store'
+import { mountable, onMounted, signal } from '@nano_kit/store'
 
 export function Clock$() {
   const $now = mountable(signal(Date.now()))
   let timer: ReturnType<typeof setInterval>
 
-  onStart($now, () => {
-    timer = setInterval(() => $now(Date.now()), 1000)
+  onMounted($now, (mounted) => {
+    if (mounted) {
+      timer = setInterval(() => $now(Date.now()), 1000)
+    } else {
+      clearInterval(timer)
+    }
   })
-  onStop($now, () => clearInterval(timer))
 
   return { $now }
 }
 `,
             errors: [
               {
-                message: '`onStart` is a low-level export of the kit, made for adapters, framework bindings and tests: in the code of an app it does by hand what the kit does for you. Use `onMount` and return the cleanup from its callback, or `onMountEffect`: they clean up by themselves, and `onMount` delays the unmount, so a quick remount does not restart the work. If this module is an adapter of the app, turn the rule off for it.'
-              },
-              error('onStop')
+                message: '`onMounted` is a low-level export of the kit, made for adapters, framework bindings and tests: in the code of an app it does by hand what the kit does for you. Use `onMount` and return the cleanup from its callback, or `onMountEffect`: they clean up by themselves, and `onMount` delays the unmount, so a quick remount does not restart the work. What has to happen at once as the signal comes into use or goes out of it takes `onStart` or `onStop`. If this module is an adapter of the app, turn the rule off for it.'
+              }
             ]
           },
           {
             name: 'should report every low-level export of the store',
             code: `
 import {
-  onStart,
-  onStop,
   onMounted,
   subscribe,
   subscribeAny,
@@ -110,8 +129,6 @@ import {
 } from '@nano_kit/store'
 `,
             errors: [
-              error('onStart'),
-              error('onStop'),
               error('onMounted'),
               error('subscribe'),
               error('subscribeAny'),

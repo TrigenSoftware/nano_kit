@@ -5,23 +5,28 @@ sidebar:
   label: no-low-level-api
 ---
 
-Reports the low-level exports of the kit in the code of an app: `onStart`, `onStop`, `onMounted`, `subscribe`, `subscribeAny`, `listen`, `observe`, `start`, `exec`, `readonly`, `getContext`, `external` and `stored`. They exist for adapters, framework bindings and tests. In a store of an app they mean that the design works around the kit: a subscription made by hand has to be removed by hand, while `effect`, `onMount` and `onMountEffect` track and clean up by themselves, and `onMount` also delays the unmount, so a quick remount does not restart the work. The message of each name tells what to use in its place.
+Reports the low-level exports of the kit in the code of an app: `onMounted`, `subscribe`, `subscribeAny`, `listen`, `observe`, `start`, `exec`, `readonly`, `getContext`, `external` and `stored`. They exist for adapters, framework bindings and tests. In a store of an app they mean that the design works around the kit: a subscription made by hand has to be removed by hand, while `effect`, `onMount` and `onMountEffect` track and clean up by themselves, and `onMount` also delays the unmount, so a quick remount does not restart the work. The message of each name tells what to use in its place.
+
+`onStart` and `onStop` pass: they tell the moment a signal comes into use and the moment it goes out of it, at once, for what has to happen then and is no work to keep across a quick remount, as a form reset as its view goes.
 
 Preset: `strict`, off in `*.spec.*`, `*.test.*` and `*.stories.*` files and in `.storybook/`, where `start` and `exec` are how a test mounts a store.
 
 ## Incorrect
 
 ```ts
-import { mountable, onStart, onStop, signal } from '@nano_kit/store'
+import { mountable, onMounted, signal } from '@nano_kit/store'
 
 export function Clock$() {
   const $now = mountable(signal(Date.now()))
   let timer: ReturnType<typeof setInterval>
 
-  onStart($now, () => {
-    timer = setInterval(() => $now(Date.now()), 1000)
+  onMounted($now, (mounted) => {
+    if (mounted) {
+      timer = setInterval(() => $now(Date.now()), 1000)
+    } else {
+      clearInterval(timer)
+    }
   })
-  onStop($now, () => clearInterval(timer))
 
   return { $now }
 }
