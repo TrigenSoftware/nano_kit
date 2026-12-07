@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.2.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.2...v5.2.0) (2026-12-07)
+
+### Features
+
+* **react-form,preact-form,svelte-form:** call `onSuccess` once a submit of the form element has passed ([#460](https://github.com/TrigenSoftware/nano_kit/issues/460)) ([19ce301](https://github.com/TrigenSoftware/nano_kit/commit/19ce301725253875b57ab16cb94fe165b6f9db82))
+
+### Bug Fixes
+
+* **oxlint-plugin:** let `onStart` and `onStop` pass in the code of an app ([#459](https://github.com/TrigenSoftware/nano_kit/issues/459)) ([5b69033](https://github.com/TrigenSoftware/nano_kit/commit/5b69033a936288ffaa562af99debfe499a15b42f))
+
 ## [5.1.2](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.1...v5.1.2) (2026-12-07)
 
 ### Bug Fixes

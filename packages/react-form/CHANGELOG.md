@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.2.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.2...v5.2.0) (2026-12-07)
+
+### Features
+
+* call `onSuccess` once a submit of the form element has passed ([#460](https://github.com/TrigenSoftware/nano_kit/issues/460)) ([19ce301](https://github.com/TrigenSoftware/nano_kit/commit/19ce301725253875b57ab16cb94fe165b6f9db82))
+
 ## [5.1.2](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.0...v5.1.2) (2026-12-07)
 
 ### Bug Fixes
