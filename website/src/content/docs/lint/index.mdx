@@ -57,7 +57,7 @@ export default defineConfig({
 | `ssr` | The mistakes that break the server: state at the top level of a module, browser globals, hydration ids. An addition to `recommended`. |
 | `strict` | The conventions of Nano Kit: names, actions, the low-level API. An addition to `recommended`. |
 
-The presets switch off `nano_kit/store-no-token-call`, `nano_kit/ssr-no-module-store` and `nano_kit/store-no-low-level-api` in specs, tests and stories (`*.spec.*`, `*.test.*`, `*.stories.*`), where that code is on purpose.
+The presets switch off `nano_kit/store-no-token-call`, `nano_kit/ssr-no-module-store` and `nano_kit/store-no-low-level-api` in specs, tests, stories and the config of Storybook (`*.spec.*`, `*.test.*`, `*.stories.*`, `.storybook/`), where that code is on purpose.
 
 The presets load the plugin. A config that switches rules on one by one loads it itself:
 

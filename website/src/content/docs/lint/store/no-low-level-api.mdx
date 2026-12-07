@@ -7,7 +7,7 @@ sidebar:
 
 Reports the low-level exports of the kit in the code of an app: `onStart`, `onStop`, `onMounted`, `subscribe`, `subscribeAny`, `listen`, `observe`, `start`, `exec`, `readonly`, `getContext`, `external` and `stored`. They exist for adapters, framework bindings and tests. In a store of an app they mean that the design works around the kit: a subscription made by hand has to be removed by hand, while `effect`, `onMount` and `onMountEffect` track and clean up by themselves, and `onMount` also delays the unmount, so a quick remount does not restart the work. The message of each name tells what to use in its place.
 
-Preset: `strict`, off in `*.spec.*`, `*.test.*` and `*.stories.*` files, where `start` and `exec` are how a test mounts a store.
+Preset: `strict`, off in `*.spec.*`, `*.test.*` and `*.stories.*` files and in `.storybook/`, where `start` and `exec` are how a test mounts a store.
 
 ## Incorrect
 
@@ -50,4 +50,4 @@ export function Clock$() {
 - An import of these names from `@nano_kit/store`, `kida`, `agera`, `nanoviews/store` or a module of the app listed in the `sources` setting, under any alias. With a namespace import, the rule reports the use of the member, like `store.subscribe(...)`.
 - The same names from other libraries, like `readonly` of Vue, are left alone.
 - `getContext` is reported in the factory of a token too: there `inject()` at the start of the factory takes what it needs.
-- The rule itself does not look at the name of a file: outside the presets it reports in tests and stories as well. An adapter of the app turns it off with an override of its own.
+- The rule itself does not look at the name of a file: outside the presets it reports in tests, stories and the config of Storybook as well. An adapter of the app turns it off with an override of its own.

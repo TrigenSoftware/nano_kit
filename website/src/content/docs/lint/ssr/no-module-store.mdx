@@ -7,7 +7,7 @@ sidebar:
 
 Reports state created at the top level of a module: a signal, a client of the query, intl or a form. A server process serves many requests with one copy of each module, so such state is shared by all users, and the data of one request leaks into another. Tests share it the same way, from one test into the next. In a server rendered app every store is a factory `Name$`, and its state is created in the context of the request.
 
-Preset: `ssr`. The presets turn the rule off in `*.spec.*`, `*.test.*` and `*.stories.*` files.
+Preset: `ssr`. The presets turn the rule off in `*.spec.*`, `*.test.*` and `*.stories.*` files and in `.storybook/`, whose preview runs in the browser alone.
 
 ## Incorrect
 
