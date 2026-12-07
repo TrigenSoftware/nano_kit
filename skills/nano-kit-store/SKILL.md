@@ -80,7 +80,8 @@ export class Api$ extends Injectable$ {
 - A local value that must also follow a read-only source (a search field that starts from the URL): `latest` over both, so typing wins over the URL and navigation wins over typing.
 - Many consumers asking the same question about one value (which row is selected): `selector` instead of a computed per consumer.
 - Rate limiting: `paced` when the signal itself should be written at a limited rate, `pace` inside a `computed` for a limited read of another signal.
-- The low-level exports (raw lifecycle hooks `onStart`, `onStop`, `onMounted`; `subscribe`, `subscribeAny`, `listen`, `observe`; `start`, `exec`; `readonly`; `getContext`; `external` and `stored`) are for adapters, framework bindings and tests. Reaching for them inside an app store is a sign that the design is off. `start` and `exec` are how a test mounts a store.
+- What has to happen at once as a signal comes into use or goes out of it, with no delay to wait out, such as a form reset as its view goes: `onStart` and `onStop`. `onMount` delays the unmount, which suits work a quick remount should not restart.
+- The low-level exports (the raw lifecycle hook `onMounted`; `subscribe`, `subscribeAny`, `listen`, `observe`; `start`, `exec`; `readonly`; `getContext`; `external` and `stored`) are for adapters, framework bindings and tests. Reaching for them inside an app store is a sign that the design is off. `start` and `exec` are how a test mounts a store.
 
 ## Dependency injection
 

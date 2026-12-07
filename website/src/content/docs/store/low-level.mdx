@@ -13,34 +13,6 @@ Low-level APIs give you direct control over signal reactivity, mounting behavior
 
 ## Lifecycle Hooks
 
-**`onStart`** listens for when a mountable signal becomes active (first subscriber). Unlike `onMount`, which has debounced unmounting, `onStart` fires immediately without any delays.
-
-```ts
-import { signal, mountable, onStart, effect } from '@nano_kit/store'
-
-const $data = mountable(signal(0))
-
-onStart($data, () => {
-  console.log('Signal mounted') /* Fires immediately */
-
-  return () => {
-    console.log('Cleanup on unmount') /* Fires immediately on unmount */
-  }
-})
-```
-
-**`onStop`** listens for when a mountable signal becomes inactive (last subscriber removed). Unlike `onMount`, which has debounced unmounting, `onStop` fires immediately without any delays.
-
-```ts
-import { signal, mountable, onStop } from '@nano_kit/store'
-
-const $data = mountable(signal(0))
-
-onStop($data, () => {
-  console.log('Signal unmounted')
-})
-```
-
 **`onMounted`** provides a boolean signal tracking mount state. Unlike `onMount`, which has debounced unmounting, `onMounted` fires immediately without any delays.
 
 ```ts

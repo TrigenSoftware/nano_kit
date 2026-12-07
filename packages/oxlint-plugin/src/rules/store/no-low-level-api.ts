@@ -10,15 +10,13 @@ import {
   kitReference
 } from '../../utils/kit.ts'
 
-const HOOKS = 'Use `onMount` and return the cleanup from its callback, or `onMountEffect`: they clean up by themselves, and `onMount` delays the unmount, so a quick remount does not restart the work.'
+const HOOKS = 'Use `onMount` and return the cleanup from its callback, or `onMountEffect`: they clean up by themselves, and `onMount` delays the unmount, so a quick remount does not restart the work. What has to happen at once as the signal comes into use or goes out of it takes `onStart` or `onStop`.'
 const SUBSCRIPTIONS = 'A subscription made by hand has to be removed by hand: use `effect` or `onMountEffect`, which track what they read and clean up by themselves.'
 const MOUNTS = '`start` and `exec` are how a test mounts a store: in an app the views that read a store mount it.'
 /**
  * The low-level exports of the kit, with what the code of an app uses in their place.
  */
 const LOW_LEVEL = new Map<string, string>([
-  ['onStart', HOOKS],
-  ['onStop', HOOKS],
   ['onMounted', HOOKS],
   ['subscribe', SUBSCRIPTIONS],
   ['subscribeAny', SUBSCRIPTIONS],
