@@ -20,7 +20,7 @@ const HOOK_PROPS: Record<string, string[]> = {
   useCheckboxField: ['aria-invalid', 'onBlur', 'checked'],
   useRadioField: ['aria-invalid', 'onBlur', 'value', 'checked'],
   useFileField: ['aria-invalid', 'onBlur'],
-  useForm: ['ref', 'noValidate', 'aria-busy', 'onSubmit', 'onReset']
+  useForm: ['ref', 'noValidate', 'onSubmit', 'onReset']
 }
 /**
  * The hooks that write what the control holds to the field with a handler of a change.
@@ -47,7 +47,6 @@ const BREAKS: Record<string, string> = {
   onInput: 'the field is no longer written, and a controlled control takes no input',
   ref: 'after a failed submit focus no longer goes to the control to fix',
   noValidate: 'the browser may check the form on its own and stop a submit before the form does',
-  'aria-busy': 'the form no longer tells assistive technologies that a submit is going',
   onSubmit: 'a submit of the element no longer submits the form',
   onReset: 'a reset of the element no longer resets the form'
 }

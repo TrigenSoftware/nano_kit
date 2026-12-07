@@ -124,7 +124,7 @@ export function LoginForm() {
 A hook of a field takes the field and returns the props for its control and the errors of the field. Every hook puts into the props:
 
 - the value of the field and `onInput` that writes the field;
-- `onBlur` that checks the field as the control is left;
+- `onBlur` that checks the field as focus leaves the control: focus that moves between the parts of the element the props are spread on, as from an input to its button, does not leave it;
 - `aria-invalid` that tells whether the field has errors.
 
 The second argument is the props of your own. They get to the control as they are, and a handler among them is called after the one of the hook, so by then the field already holds the new value:
@@ -139,9 +139,11 @@ Give your handlers this way and not after the spread: `onInput` put after `{...e
 
 ### `useTextField`
 
-Binds a field of a string to an `input`, a `textarea` or a `select`.
+Binds a field of a string to an `input`, a `textarea` or a `select`. A field of a union of strings binds a `select` whose options are its strings.
 
 ```tsx
+const $plan = field<'free' | 'pro'>('free')
+
 const [planProps, planErrors] = useTextField($plan)
 
 <select {...planProps}>
@@ -237,10 +239,12 @@ const country = useSignal($country)
 const [formProps, error, submitting, attempt] = useForm(loginForm)
 ```
 
-- `formProps` - for the form element: `ref` through which the hook moves focus after an attempt, `noValidate`, `aria-busy` while a submit is going, `onSubmit` that runs an attempt of the form instead of a submit of the browser, `onReset` that resets the form.
+- `formProps` - for the form element: `ref` through which the hook moves focus after an attempt, `noValidate`, `onSubmit` that runs an attempt of the form instead of a submit of the browser, `onReset` that resets the form.
 - `error` - the message of what the handler threw in the last attempt, or `null`.
 - `submitting` - whether a submit is going.
 - `attempt` - the count of finished attempts.
+
+The form element is not marked `aria-busy` while a submit is going: some screen readers do not announce what changes inside a busy element, the live regions of the form too. How the wait is told is up to the view.
 
 Once an attempt is over, focus goes to the first control that asks for a fix: the first one with `aria-invalid` in the order of the markup. It works for the fields the check has stopped and for the ones the handler has given an error of a server.
 

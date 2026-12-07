@@ -28,15 +28,13 @@ export interface FormHandlers {
  */
 export interface FormProps {
   novalidate: true
-  'aria-busy': boolean
   onsubmit: SubmitEventHandler
   onreset: ResetEventHandler
 }
 
 /**
- * Bind a form to a form element: a submit of the element is an attempt of the form, a reset of the element
- * resets the form, and the element tells while a submit is going. Once an attempt is over, focus goes to
- * the first control that asks for a fix.
+ * Bind a form to a form element: a submit of the element is an attempt of the form, and a reset of the element
+ * resets the form. Once an attempt is over, focus goes to the first control that asks for a fix.
  * @param form - The form.
  * @param props - Props to pass to the form element. A handler among them is called after the one of the binding.
  * @param args - Arguments a submit of the element goes with, for a form whose handler takes them.
@@ -80,7 +78,6 @@ export function getForm<A extends unknown[], P extends object = object>(
       ...props,
       [key]: attach,
       novalidate: true,
-      'aria-busy': $submitting(),
       onsubmit,
       onreset
     }) as P & FormProps),

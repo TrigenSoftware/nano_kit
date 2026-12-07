@@ -56,8 +56,11 @@ export function useFormField<T, E, P extends object = object>(
     {
       ...props as P,
       'aria-invalid': errors.length > 0,
-      onBlur: chain<Parameters<FocusEventHandler<EventTarget>>>(() => {
-        validate($field)
+      onBlur: chain<Parameters<FocusEventHandler<EventTarget>>>((event) => {
+        // Focus that moves between the parts of a control does not leave it
+        if (!(event.currentTarget as Node).contains(event.relatedTarget as Node | null)) {
+          validate($field)
+        }
       }, props?.onBlur)
     } as P & FormFieldProps,
     errors
@@ -65,13 +68,14 @@ export function useFormField<T, E, P extends object = object>(
 }
 
 /**
- * Bind a field of a string to an input, a textarea or a select.
+ * Bind a field of a string to an input, a textarea or a select. A field of a union of strings takes a select
+ * whose options are its strings.
  * @param $field - The field.
  * @param props - Props to pass to the control. A handler among them is called after the one of the hook.
  * @returns A tuple of the props of the control and the errors of the field.
  */
-export function useTextField<E, P extends object = object>(
-  $field: Field<string, E>,
+export function useTextField<T extends string, E, P extends object = object>(
+  $field: Field<T, E>,
   props?: P & FieldHandlers
 ) {
   const value = useSignal($field)
@@ -81,7 +85,7 @@ export function useTextField<E, P extends object = object>(
     {
       ...fieldProps,
       value,
-      onInput: input($field, props, control => control.value)
+      onInput: input($field, props, control => control.value as T)
     },
     errors
   ] as const

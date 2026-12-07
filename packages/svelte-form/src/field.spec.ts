@@ -143,7 +143,7 @@ describe('svelte-form', () => {
 
       it('should bind a textarea and a select', async () => {
         const $note = field('')
-        const $plan = field('free')
+        const $plan = field<'free' | 'pro'>('free')
         const note = render(FieldFixture, {
           props: {
             binding: getTextField($note),
@@ -224,6 +224,10 @@ describe('svelte-form', () => {
         expectTypeOf($props().value).toEqualTypeOf<string>()
         expectTypeOf($props().id).toEqualTypeOf<string>()
         expectTypeOf($errors).toEqualTypeOf<ReadableSignal<readonly 'required'[]>>()
+
+        const [$planProps] = getTextField(field<'free' | 'pro'>('free'))
+
+        expectTypeOf($planProps().value).toEqualTypeOf<'free' | 'pro'>()
 
         // @ts-expect-error a field of another value
         getTextField(field(1))

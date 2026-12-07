@@ -89,7 +89,8 @@ describe('svelte-form', () => {
         const element = container.querySelector('form')!
 
         expect(element.noValidate).toBe(true)
-        expect(element.getAttribute('aria-busy')).toBe('false')
+        // How the wait is told is up to the view
+        expect(element.hasAttribute('aria-busy')).toBe(false)
         expect(container.querySelector('output')!.textContent).toBe('0:')
       })
 
@@ -126,12 +127,11 @@ describe('svelte-form', () => {
         fields.$password('secret')
         await submit(element)
 
-        expect(element.getAttribute('aria-busy')).toBe('true')
         expect(button.disabled).toBe(true)
+        expect(element.hasAttribute('aria-busy')).toBe(false)
 
         answer()
         await settled()
-        expect(element.getAttribute('aria-busy')).toBe('false')
         expect(button.disabled).toBe(false)
       })
 
