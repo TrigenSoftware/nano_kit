@@ -11,6 +11,7 @@ import {
   type Values,
   invalid,
   reset,
+  unmark,
   validate,
   values
 } from './fields.js'
@@ -43,6 +44,11 @@ export type Form<A extends unknown[] = []> = readonly [
      * Put the fields back to their initial values, drop their errors and the error of the last attempt.
      */
     reset(): void
+    /**
+     * Drop the marks of the checks of the fields, their errors with them, and the error of the last
+     * attempt, keeping the values: the form stands as before its first check, with what was typed.
+     */
+    unmark(): void
   },
   $error: WritableSignal<string | null>,
   $submitting: ReadableSignal<boolean>,
@@ -128,6 +134,12 @@ export function form(
       reset() {
         batch(() => {
           reset(fields)
+          $error(null)
+        })
+      },
+      unmark() {
+        batch(() => {
+          unmark(fields)
           $error(null)
         })
       }

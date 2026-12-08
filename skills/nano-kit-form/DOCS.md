@@ -420,13 +420,14 @@ $changes()
 
 ## Actions
 
-| Action                    | What it does                                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------------- |
-| `validate(fields)`        | Checks the fields and marks them. Returns whether every one has passed                         |
-| `reset(fields)`           | Puts the fields back to their initial values and drops their errors                            |
-| `fill(fields, values)`    | Writes values by the structure, as an input does. A field with no value given is left as it is |
-| `commit(fields, values?)` | Makes the values the initial ones: the fields are not dirty, and a reset brings them back here |
-| `fail(fields, errors)`    | Writes errors to the fields by their paths                                                     |
+| Action                    | What it does                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `validate(fields)`        | Checks the fields and marks them. Returns whether every one has passed                                                  |
+| `reset(fields)`           | Puts the fields back to their initial values and drops their errors                                                     |
+| `unmark(fields)`          | Drops the marks of the checks, the errors with them, and keeps the values: the fields stand as before their first check |
+| `fill(fields, values)`    | Writes values by the structure, as an input does. A field with no value given is left as it is                          |
+| `commit(fields, values?)` | Makes the values the initial ones: the fields are not dirty, and a reset brings them back here                          |
+| `fail(fields, errors)`    | Writes errors to the fields by their paths                                                                              |
 
 Each of them takes any structure, so a part of a form or one field is checked, reset or filled the same way:
 
@@ -478,6 +479,7 @@ const [{ submit, reset }, $error, $submitting, $attempt] = form(fields, async (v
 
 - `submit(...args)` - runs an attempt and resolves with whether it has passed. It never rejects, so a view calls it with no `try`.
 - `reset()` - puts the fields back to their initial values, drops their errors and the error of the last attempt.
+- `unmark()` - drops the marks of the checks of the fields, their errors with them, and the error of the last attempt, keeping the values.
 - `$error` - the message of what the handler threw in the last attempt, or `null`.
 - `$submitting` - whether the handler is running.
 - `$attempt` - the count of finished attempts, a key for a view to announce the outcome again.
@@ -608,6 +610,31 @@ export function LoginForm$() {
     $email,
     $password,
     loginForm
+  }
+}
+```
+
+A draft keeps what was typed, not what the checks found. A field is checked as focus leaves it, for a link that leads away from the form too, and the next visit would open on an error nobody saw. So a form kept as a draft drops the marks of its checks and the error of its last attempt as its view goes, and keeps the values:
+
+```ts
+import { mountable, onStop } from '@nano_kit/store'
+import { field, form, required } from '@nano_kit/form'
+
+export function NewPost$() {
+  const $title = field('', required())
+  const $text = field('', required())
+  const newPostForm = form({
+    $title,
+    $text
+  }, values => api.publish(values))
+  const [{ unmark }, $error] = newPostForm
+
+  onStop(mountable($error), unmark)
+
+  return {
+    $title,
+    $text,
+    newPostForm
   }
 }
 ```
@@ -981,6 +1008,7 @@ function form<S, A extends unknown[]>(
   actions: {
     submit(...args: A): Promise<boolean>
     reset(): void
+    unmark(): void
   },
   $error: WritableSignal<string | null>,
   $submitting: ReadableSignal<boolean>,
@@ -991,6 +1019,7 @@ function form<S, A extends unknown[]>(
 - `onSubmit` - gets the values of the fields and the arguments of the submit. It tells a failure by throwing, or by writing an error to a field. The values are the same object until a field changes, so the handler does not change it.
 - `submit(...args)` - checks the fields and calls the handler when they pass. Resolves with `true` when the handler has thrown nothing and no field has errors. A call during a submit does nothing and resolves with `false`.
 - `reset()` - puts the fields back to their initial values, drops their errors and the error of the last attempt.
+- `unmark()` - drops the marks of the checks of the fields, their errors with them, and the error of the last attempt, keeping the values: the form stands as before its first check, with what was typed.
 - `$error` - the message of what the handler threw in the last attempt, or `null`. An error a [refusal](#refusedcode-error-refusedread) of a field has taken is the field's, and is not here.
 - `$submitting` - whether a submit is going: the promise of the handler is pending.
 - `$attempt` - the count of finished attempts: stopped by the fields, failed and passed. It never goes back to zero.
@@ -1120,6 +1149,10 @@ validate(steps.account)
 ### `reset(fields)`
 
 Puts the fields back to their initial values and drops their errors. A list goes back to its first rows.
+
+### `unmark(fields)`
+
+Drops the marks checks have left on the fields, their errors with them, those written from outside too, and keeps the values: the fields stand as before their first check, not dirty unless they were, and `passed` takes its answer back. A field that was never written still follows its reactive initial value.
 
 ### `fill(fields, values)`
 

@@ -27,6 +27,7 @@ import {
   invalid,
   passed,
   reset,
+  unmark,
   valid,
   validate,
   values
@@ -528,6 +529,129 @@ describe('form', () => {
         expect($rows()[1]).toBe(second)
         expect(first.$title()).toBe('Mint')
         expect($rows.$errors()).toEqual([])
+      })
+    })
+
+    describe('unmark', () => {
+      it('should drop the errors of the fields and keep their values', () => {
+        const fields = {
+          $name: field('', required),
+          $email: field('', required)
+        }
+        const $dirty = dirty(fields)
+
+        fields.$email('dan@example.com')
+        fields.$email('')
+        fields.$name('Dan')
+        fields.$name('')
+        validate(fields)
+        unmark(fields)
+
+        expect(fields.$name.$errors()).toEqual([])
+        expect(fields.$email.$errors()).toEqual([])
+        expect(values(fields)()).toEqual({
+          name: '',
+          email: ''
+        })
+
+        fields.$name('Dan')
+        validate(fields.$email)
+        unmark(fields)
+
+        expect(fields.$name()).toBe('Dan')
+        expect($dirty()).toBe(true)
+      })
+
+      it('should drop the errors written from outside', () => {
+        const fields = {
+          $email: field<string, 'taken'>('dan@example.com'),
+          $name: field<string, 'taken'>('Dan')
+        }
+
+        fields.$email.$errors(['taken'])
+        fail(fields, {
+          name: 'taken'
+        })
+        unmark(fields)
+
+        expect(fields.$email.$errors()).toEqual([])
+        expect(fields.$name.$errors()).toEqual([])
+        expect(fields.$email()).toBe('dan@example.com')
+      })
+
+      it('should take back the mark of a check that has passed', () => {
+        const $name = field('Dan', required)
+        const $passed = passed($name)
+
+        validate($name)
+        expect($passed()).toBe(true)
+
+        unmark($name)
+        expect($passed()).toBe(false)
+        expect($name()).toBe('Dan')
+      })
+
+      it('should let a field that was not written follow its initial value', () => {
+        const $known = signal('dan@example.com')
+        const fields = {
+          $email: field($known, required),
+          $name: field('', required)
+        }
+
+        fields.$name('Dan')
+        validate(fields)
+        unmark(fields)
+        $known('den@example.com')
+
+        expect(fields.$email()).toBe('den@example.com')
+        expect(fields.$name()).toBe('Dan')
+      })
+
+      it('should let the next check mark the fields again', () => {
+        const $name = field('', required)
+
+        validate($name)
+        unmark($name)
+
+        expect(validate($name)).toBe(false)
+        expect($name.$errors()).toEqual(['required'])
+      })
+
+      it('should drop the errors of a set of fields and keep its rows', () => {
+        const { fields, $rows } = order()
+        const [first] = $rows()
+
+        first.$title('')
+        $rows([first])
+        validate(fields)
+        expect($rows.$errors()).toEqual(['rowsFew'])
+        expect(first.$title.$errors()).toEqual(['required'])
+
+        unmark(fields)
+
+        expect($rows()).toEqual([first])
+        expect(first.$title()).toBe('')
+        expect($rows.$errors()).toEqual([])
+        expect(first.$title.$errors()).toEqual([])
+      })
+
+      it('should notify subscribers once', () => {
+        const fields = {
+          $name: field('', required),
+          $email: field('', required)
+        }
+        const $errors = errors(fields)
+        const fn = vi.fn()
+        const stop = effect(() => {
+          fn($errors())
+        })
+
+        validate(fields)
+        unmark(fields)
+
+        expect(fn).toHaveBeenCalledTimes(3)
+        expect(fn).toHaveBeenLastCalledWith({})
+        stop()
       })
     })
 

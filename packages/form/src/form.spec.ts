@@ -16,6 +16,7 @@ import { field } from './field.js'
 import {
   changes,
   invalid,
+  passed,
   values
 } from './fields.js'
 import { form } from './form.js'
@@ -284,6 +285,29 @@ describe('form', () => {
       expect(fields.$email.$errors()).toEqual([])
       expect($error()).toBeNull()
       // The count of attempts is not a state to reset
+      expect($attempt()).toBe(1)
+    })
+
+    it('should drop the marks of the fields and the error, keeping the values', async () => {
+      const fields = filled()
+      const [{ submit, unmark }, $error, , $attempt] = form(fields, () => {
+        fields.$email.$errors(['unknown'])
+
+        throw new Error('INVALID_CREDENTIALS')
+      })
+      const $passed = passed(fields.$password)
+
+      await submit()
+      expect($passed()).toBe(true)
+
+      unmark()
+
+      expect(fields.$email()).toBe('dan@example.com')
+      expect(fields.$password()).toBe('secret')
+      expect(fields.$email.$errors()).toEqual([])
+      expect($passed()).toBe(false)
+      expect($error()).toBeNull()
+      // The count of attempts is not a state to drop
       expect($attempt()).toBe(1)
     })
 

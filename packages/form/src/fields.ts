@@ -288,6 +288,17 @@ export const reset = /* @__PURE__ */ action((fields: unknown) => {
   }))
 })
 
+/**
+ * Drop the marks checks have left on fields, their errors with them, keeping their values:
+ * the fields stand as before their first check.
+ * @param fields - Fields structure.
+ */
+export const unmark = /* @__PURE__ */ action((fields: unknown) => {
+  batch(() => $each(fields, ($field) => {
+    $field.node.e?.(undefined)
+  }))
+})
+
 function $write(source: unknown, value: unknown): void {
   if (isFunction(source)) {
     if (leaf(source)) {

@@ -18,6 +18,7 @@ export {
   dirty,
   validate,
   reset,
+  unmark,
   fill,
   commit,
   fail

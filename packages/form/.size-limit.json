@@ -49,7 +49,7 @@
     "name": "Basic set (Brotli)",
     "path": "dist/index.js",
     "import": "{ field, form, invalid, required, email }",
-    "limit": "1 kB"
+    "limit": "1.05 kB"
   },
   {
     "name": "Refusals (Gzip)",
