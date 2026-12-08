@@ -12,6 +12,7 @@
 - **Any structure**. Objects, arrays, nested groups, conditional branches and lists of rows. Values, errors and changes come back in the same shape.
 - **Type-safe**. Values are inferred from the fields, error codes from the validators, and the arguments of a submit from its handler.
 - **Schemas**. A schema of Zod, Valibot, ArkType or any other [Standard Schema](https://standardschema.dev) library becomes a validator, with its problems handed to the fields.
+- **Errors of a server**. A refusal on a field takes what the handler of a submit throws as the error of the field, so what only a server knows is told where it belongs.
 - **Framework agnostic**. No UI inside: it works with every adapter of Nano Kit and is tested without rendering.
 
 ## Installation
@@ -214,15 +215,16 @@ $again.$errors()
 
 There is one rule: **a check marks the fields that have failed it, and a marked field tells the errors of its validators.** `$field.$errors` is a signal with a list. It is empty when there is nothing to show.
 
-| What has happened                                      | What the field tells                            |
-| ------------------------------------------------------ | ----------------------------------------------- |
-| The field was created                                  | Nothing, until a check                          |
-| A check, the field has failed                          | The errors of every failed validator            |
-| A check, the field has passed                          | Nothing                                         |
-| What the validators of a failed field read has changed | The errors follow it: they go or change         |
-| The field was changed                                  | Nothing, until the next check                   |
-| A list was written to `$errors`                        | The list, until the field is changed or checked |
-| `reset`                                                | Nothing                                         |
+| What has happened                                      | What the field tells                              |
+| ------------------------------------------------------ | ------------------------------------------------- |
+| The field was created                                  | Nothing, until a check                            |
+| A check, the field has failed                          | The errors of every failed validator              |
+| A check, the field has passed                          | Nothing                                           |
+| What the validators of a failed field read has changed | The errors follow it: they go or change           |
+| The field was changed                                  | Nothing, until the next check                     |
+| A list was written to `$errors`                        | The list, until the field is changed or checked   |
+| A refusal has taken what the handler threw             | Its errors, until the field is changed or checked |
+| `reset`                                                | Nothing                                           |
 
 ```ts
 import {
@@ -486,7 +488,7 @@ What `submit` does:
 2.  The fields are checked. When any has failed, the attempt is over and the result is `false`. It happens at once, so a view can move focus right in the handler of the click.
 3.  The handler gets the values of the fields and the arguments of the call.
 4.  While the promise of the handler is pending, `$submitting` is `true`. A handler that answers at once shows no waiting.
-5.  When the handler throws, or its promise rejects, the message of what was thrown becomes `$error`. Otherwise `$error` is `null`.
+5.  When the handler throws, or its promise rejects, the message of what was thrown becomes `$error`, unless a [refusal](#errors-of-a-server-in-a-handler) of a field takes it: then the field tells it, and `$error` is `null`. Otherwise `$error` is `null`.
 6.  The result is `true` when the handler has thrown nothing and no field has errors.
 
 The contract of the handler is one line: **a failure is told by throwing, or by an error written to a field.** What the handler returns is not kept: a store that needs the answer of the server puts it into its own signal.
@@ -546,28 +548,42 @@ const [{ submit }, $error, $submitting] = form(fields, values => unwrap(signIn(v
 
 ### Errors of a Server in a Handler
 
-An error that belongs to a field is written to the field, and that is enough: the attempt fails by the error of the field. The handler throws on only what belongs to no field, as a thrown error becomes `$error` too, and the refusal would be told twice:
+An error that only a server knows, as an address that is taken, comes as what the handler throws. A refusal on the field takes it: `refused(code)` takes a thrown error with that message, and the field tells the code. The attempt fails by the error of the field, and the form does not tell it again as `$error`. What no field takes stays the error of the form:
 
 ```ts
-const $email = field<string, 'required' | 'email' | 'taken'>('', required(), email())
+import {
+  email,
+  field,
+  form,
+  refused,
+  required
+} from '@nano_kit/form'
+
 const fields = {
-  $email,
+  /* Only the server knows that the address is taken */
+  $email: field('', required(), email(), refused('EMAIL_TAKEN', 'taken')),
   $password: field('', required())
 }
-const [{ submit }] = form(fields, async (values) => {
-  try {
-    await api.signUp(values)
-  } catch (error) {
-    /* Only the server knows that the address is taken */
-    if ((error as Error).message === 'EMAIL_TAKEN') {
-      $email.$errors(['taken'])
-      return
-    }
-
-    throw error
-  }
-})
+const [{ submit }, $error] = form(fields, values => api.signUp(values))
 ```
+
+A refusal tells nothing of the value, so it stands among the validators, and the errors it gives are in the type of the field: `$email` above is a `Field<string, 'required' | 'email' | 'taken'>`. `refused(code)` tells the code itself, `refused(code, error)` another error for it. A pattern takes every message it matches, so one refusal serves a family of codes: `refused(/^PASSWORD_/, 'policy')`, and with no error of its own the field tells the message.
+
+A function reads what was thrown in its own way, and tells what the field takes from it as a validator tells what is wrong with a value: an error, a list of errors or anything falsy. It gets what was thrown as it is, so an error of any shape fits. One error of the server with the problems of several fields marks each field that takes something from it, and several refusals of one field tell all they have found, each error once:
+
+```ts
+const $email = field(
+  '',
+  required(),
+  refused('EMAIL_TAKEN', 'taken'),
+  /* The problems the server has found, by the names of the fields */
+  refused(error => error instanceof ApiError && error.problems.email)
+)
+```
+
+A refusal on a set of fields gives the error to the set itself. The fields of a branch that is not chosen take nothing.
+
+A handler may still write an error to a field itself, with `$errors` or `fail`: the attempt fails by the error of the field as well. It throws then only what belongs to no field, as a thrown error would become `$error` too, and the refusal would be told twice.
 
 ### When the View Goes
 
@@ -975,7 +991,7 @@ function form<S, A extends unknown[]>(
 - `onSubmit` - gets the values of the fields and the arguments of the submit. It tells a failure by throwing, or by writing an error to a field. The values are the same object until a field changes, so the handler does not change it.
 - `submit(...args)` - checks the fields and calls the handler when they pass. Resolves with `true` when the handler has thrown nothing and no field has errors. A call during a submit does nothing and resolves with `false`.
 - `reset()` - puts the fields back to their initial values, drops their errors and the error of the last attempt.
-- `$error` - the message of what the handler threw in the last attempt, or `null`.
+- `$error` - the message of what the handler threw in the last attempt, or `null`. An error a [refusal](#refusedcode-error-refusedread) of a field has taken is the field's, and is not here.
 - `$submitting` - whether a submit is going: the promise of the handler is pending.
 - `$attempt` - the count of finished attempts: stopped by the fields, failed and passed. It never goes back to zero.
 
@@ -1170,6 +1186,33 @@ Creates a validator from a [Standard Schema](https://standardschema.dev) schema.
 ```ts
 function schema<I>(standard: StandardSchemaV1<I>): Validator<I, string>
 ```
+
+### `refused(code, error?)`, `refused(read)`
+
+Creates a refusal: what the handler of a form throws that a field takes as its error. It tells nothing of the value, so it stands among the validators of the field, and its errors are in the type of the field. When the handler throws, every field takes what its refusals read of it, and the form tells as `$error` only what no field has taken. See Errors of a Server in a Handler.
+
+```ts
+function refused<const C extends string>(code: C): Validator<unknown, C>
+function refused(code: RegExp): Validator<unknown, string>
+function refused<const E>(code: string | RegExp, error: E): Validator<unknown, E>
+function refused<const E>(read: (error: unknown) => E | readonly E[] | FalsyValue): Validator<unknown, E>
+```
+
+- `code` - the message of a thrown error the field takes, or a pattern it matches. The field tells the message, or `error` when it is given.
+- `read` - gets what was thrown, as it is, and tells the errors the field takes: an error, a list of errors or anything falsy.
+
+```ts
+const $email = field(
+  '',
+  required(),
+  email(),
+  refused('EMAIL_TAKEN', 'taken'),
+  refused(/^EMAIL_BLOCKED_/, 'blocked'),
+  refused(error => error instanceof ApiError && error.problems.email)
+)
+```
+
+Several refusals of one field tell all they have found, each error once. A refusal on a set of fields gives the error to the set itself.
 
 ### A Validator of One's Own
 

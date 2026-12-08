@@ -88,7 +88,7 @@ function form<S, A extends unknown[]>(
 - `onSubmit` - gets the values of the fields and the arguments of the submit. It tells a failure by throwing, or by writing an error to a field. The values are the same object until a field changes, so the handler does not change it.
 - `submit(...args)` - checks the fields and calls the handler when they pass. Resolves with `true` when the handler has thrown nothing and no field has errors. A call during a submit does nothing and resolves with `false`.
 - `reset()` - puts the fields back to their initial values, drops their errors and the error of the last attempt.
-- `$error` - the message of what the handler threw in the last attempt, or `null`.
+- `$error` - the message of what the handler threw in the last attempt, or `null`. An error a [refusal](#refusedcode-error-refusedread) of a field has taken is the field's, and is not here.
 - `$submitting` - whether a submit is going: the promise of the handler is pending.
 - `$attempt` - the count of finished attempts: stopped by the fields, failed and passed. It never goes back to zero.
 
@@ -283,6 +283,33 @@ Creates a validator from a [Standard Schema](https://standardschema.dev) schema.
 ```ts
 function schema<I>(standard: StandardSchemaV1<I>): Validator<I, string>
 ```
+
+### `refused(code, error?)`, `refused(read)`
+
+Creates a refusal: what the handler of a form throws that a field takes as its error. It tells nothing of the value, so it stands among the validators of the field, and its errors are in the type of the field. When the handler throws, every field takes what its refusals read of it, and the form tells as `$error` only what no field has taken. See [Errors of a Server in a Handler](/form/core-concepts/#errors-of-a-server-in-a-handler).
+
+```ts
+function refused<const C extends string>(code: C): Validator<unknown, C>
+function refused(code: RegExp): Validator<unknown, string>
+function refused<const E>(code: string | RegExp, error: E): Validator<unknown, E>
+function refused<const E>(read: (error: unknown) => E | readonly E[] | FalsyValue): Validator<unknown, E>
+```
+
+- `code` - the message of a thrown error the field takes, or a pattern it matches. The field tells the message, or `error` when it is given.
+- `read` - gets what was thrown, as it is, and tells the errors the field takes: an error, a list of errors or anything falsy.
+
+```ts
+const $email = field(
+  '',
+  required(),
+  email(),
+  refused('EMAIL_TAKEN', 'taken'),
+  refused(/^EMAIL_BLOCKED_/, 'blocked'),
+  refused(error => error instanceof ApiError && error.problems.email)
+)
+```
+
+Several refusals of one field tell all they have found, each error once. A refusal on a set of fields gives the error to the set itself.
 
 ### A Validator of One's Own
 

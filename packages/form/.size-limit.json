@@ -4,13 +4,13 @@
     "gzip": true,
     "path": "dist/index.js",
     "import": "*",
-    "limit": "1.9 kB"
+    "limit": "2.05 kB"
   },
   {
     "name": "All publics (Brotli)",
     "path": "dist/index.js",
     "import": "*",
-    "limit": "1.75 kB"
+    "limit": "1.9 kB"
   },
   {
     "name": "Field (Gzip)",
@@ -49,6 +49,19 @@
     "name": "Basic set (Brotli)",
     "path": "dist/index.js",
     "import": "{ field, form, invalid, required, email }",
+    "limit": "1 kB"
+  },
+  {
+    "name": "Refusals (Gzip)",
+    "gzip": true,
+    "path": "dist/index.js",
+    "import": "{ field, form, refused }",
+    "limit": "1.05 kB"
+  },
+  {
+    "name": "Refusals (Brotli)",
+    "path": "dist/index.js",
+    "import": "{ field, form, refused }",
     "limit": "1 kB"
   }
 ]
