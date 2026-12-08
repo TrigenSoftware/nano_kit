@@ -29,6 +29,7 @@ A small form library for [@nano_kit/store](../store): fields are signals, valida
 - **Any structure**. Objects, arrays, nested groups, conditional branches and lists of rows. Values, errors and changes come back in the same shape.
 - **Type-safe**. Values are inferred from the fields, error codes from the validators, and the arguments of a submit from its handler.
 - **Schemas**. A schema of Zod, Valibot, ArkType or any other [Standard Schema](https://standardschema.dev) library becomes a validator, with its problems handed to the fields.
+- **Errors of a server**. A refusal on a field takes what the handler of a submit throws as the error of the field, so what only a server knows is told where it belongs.
 - **Framework agnostic**. No UI inside: it works with every adapter of Nano Kit and is tested without rendering.
 
 ## Installation

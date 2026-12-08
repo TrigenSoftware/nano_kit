@@ -15,6 +15,18 @@ import {
   values
 } from './fields.js'
 
+// Hands what a handler has thrown to the fields that take it, and tells whether any has. It is
+// there once a refusal has been created, so a form of fields with none carries none of it
+let throwCallback: ((fields: unknown, error: unknown) => unknown) | undefined
+
+/**
+ * Let forms hand what a handler throws to the fields whose refusals take it.
+ * @param callback - Hands the error to the fields and tells whether any has taken it.
+ */
+export function onThrow(callback: (fields: unknown, error: unknown) => unknown) {
+  throwCallback = callback
+}
+
 /**
  * A form: the actions, the message of the error of the last attempt, whether a submit is going
  * and the count of attempts.
@@ -107,7 +119,8 @@ export function form(
             await result
           }
         } catch (error) {
-          return settle(true, error)
+          // An error a field has taken is the field's: told there, it is not told again by the form
+          return batch(() => settle(true, throwCallback?.(fields, error) ? undefined : error))
         }
 
         return settle()

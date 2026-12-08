@@ -1,6 +1,6 @@
 ---
 name: nano-kit-form
-description: How to build forms with @nano_kit/form, the form layer built on @nano_kit/store signals. Covers fields and their validators, when errors are shown and dropped, structures of fields with nested groups and conditional branches, sets of fields for lists of rows and rules on a group, the form and its submit, readings (values, changes, dirty, valid, passed, invalid, errors, failures), actions (validate, reset, fill, commit, fail), errors of a server, Standard Schema validators for Zod, Valibot and ArkType, and binding fields and forms to React components with the hooks of @nano_kit/react-form. Apply when adding a form, validating input, submitting data or showing errors in a Nano Kit app. For signals, stores and DI see the nano-kit-store skill, for mutations the nano-kit-query skill.
+description: How to build forms with @nano_kit/form, the form layer built on @nano_kit/store signals. Covers fields and their validators, when errors are shown and dropped, structures of fields with nested groups and conditional branches, sets of fields for lists of rows and rules on a group, the form and its submit, readings (values, changes, dirty, valid, passed, invalid, errors, failures), actions (validate, reset, fill, commit, fail), errors of a server and refusals, Standard Schema validators for Zod, Valibot and ArkType, and binding fields and forms to React components with the hooks of @nano_kit/react-form. Apply when adding a form, validating input, submitting data or showing errors in a Nano Kit app. For signals, stores and DI see the nano-kit-store skill, for mutations the nano-kit-query skill.
 license: MIT
 compatibility:
   - Claude Code
@@ -61,13 +61,14 @@ metadata:
 - Fields shown by a condition are an accessor in the structure that gives the chosen branch.
 - A wizard is one structure with a part per step: `validate` a part on "Next", `form` over the whole.
 - Rules shared with the server as a schema are `fieldset(fields, schema(Schema))`.
+- An error only a server knows, which the handler throws, is `refused(code)` on its field.
 
 ## Validation
 
-- Validators are pure and synchronous. A request does not belong in one: what only a server knows, like a taken email, is told at a submit. Write it to the field in the handler with `$field.$errors([...])` or `fail(fields, errors)` and return: the attempt fails by the error of the field. Throw on only what belongs to no field: a thrown error becomes `$error` too, and the refusal is told twice.
+- Validators are pure and synchronous. A request does not belong in one: what only a server knows, like a taken email, is told at a submit. Put a refusal on the field, `refused('EMAIL_TAKEN')`, or `refused(/^PASSWORD_/, 'policy')` for a family of codes, and let the handler throw: the field takes the error, and the form does not tell it again as `$error`. A server error of another shape, or one with the problems of several fields, is read by a function, `refused(error => ...)`. Do not catch such an error in the handler to write it to the field by hand.
 - A rule over data the client loads, such as a name that must not repeat a loaded list, reads the query's data in the validator. While the field is shown, what its validators read is in use, so the list loads with the field and needs no other reader in the view.
 - Tell errors as codes and keep the texts in the view, in a dictionary typed by the errors of the field.
-- A field that gets errors from outside names them in its type: `field<string, 'required' | 'taken'>('', required())`.
+- A refusal puts its errors into the type of the field, as a validator does. Only a field whose errors are written from outside by hand, with `$errors` or `fail`, names them in its type: `field<string, 'required' | 'taken'>('', required())`.
 - There is no validation mode to set. The binding of an input calls `validate($field)` as focus leaves the control, and a submit checks everything.
 - An empty value passes every validator of the package except `required`: add `required()` for a field that has to be filled in.
 
