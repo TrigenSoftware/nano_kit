@@ -1,6 +1,6 @@
 ---
 name: nano-kit-form
-description: How to build forms with @nano_kit/form, the form layer built on @nano_kit/store signals. Covers fields and their validators, when errors are shown and dropped, structures of fields with nested groups and conditional branches, sets of fields for lists of rows and rules on a group, the form and its submit, readings (values, changes, dirty, valid, passed, invalid, errors, failures), actions (validate, reset, fill, commit, fail), errors of a server and refusals, Standard Schema validators for Zod, Valibot and ArkType, and binding fields and forms to React components with the hooks of @nano_kit/react-form. Apply when adding a form, validating input, submitting data or showing errors in a Nano Kit app. For signals, stores and DI see the nano-kit-store skill, for mutations the nano-kit-query skill.
+description: How to build forms with @nano_kit/form, the form layer built on @nano_kit/store signals. Covers fields and their validators, when errors are shown and dropped, structures of fields with nested groups and conditional branches, sets of fields for lists of rows and rules on a group, the form and its submit, readings (values, changes, dirty, valid, passed, invalid, errors, failures), actions (validate, reset, unmark, fill, commit, fail), errors of a server and refusals, Standard Schema validators for Zod, Valibot and ArkType, and binding fields and forms to React components with the hooks of @nano_kit/react-form. Apply when adding a form, validating input, submitting data or showing errors in a Nano Kit app. For signals, stores and DI see the nano-kit-store skill, for mutations the nano-kit-query skill.
 license: MIT
 compatibility:
   - Claude Code
@@ -79,7 +79,7 @@ metadata:
 - What a handler returns is not kept. Put the answer of the server into a signal of the store when a view needs it.
 - One form with arguments of `submit` serves "save" and "publish". Do not create a form per button.
 - Call `reset()` of the form after a success when the form has to be empty again.
-- A form lives as long as its injection context, not its view: what was typed waits for the view to come back, as a draft. A form whose values must not wait, as a password, is reset as its view goes: `onStop(mountable($error), reset)` in its factory, as a view reads `$error` for as long as it shows the form.
+- A form lives as long as its injection context, not its view: what was typed waits for the view to come back, as a draft. A form whose values must not wait, as a password, is reset as its view goes: `onStop(mountable($error), reset)` in its factory, as a view reads `$error` for as long as it shows the form. A form kept as a draft drops what its checks found instead, `onStop(mountable($error), unmark)`: a field checked as focus left it on the way out would greet the next visit with its error.
 
 ## Views
 
