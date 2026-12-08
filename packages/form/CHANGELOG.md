@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.3.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.2.1...v5.3.0) (2026-12-08)
+
+### Features
+
+* add `refused` to give a field the error a submit's handler throws ([#465](https://github.com/TrigenSoftware/nano_kit/issues/465)) ([df2ba1d](https://github.com/TrigenSoftware/nano_kit/commit/df2ba1de543fa2fa053481eed8747c919f39c658))
+
 ## [5.2.1](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.0...v5.2.1) (2026-12-07)
 
 ### Bug Fixes
