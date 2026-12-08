@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.4.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.3.0...v5.4.0) (2026-12-08)
+
+### Features
+
+* add `unmark` to drop what the checks found and keep the values ([#467](https://github.com/TrigenSoftware/nano_kit/issues/467)) ([4a775f8](https://github.com/TrigenSoftware/nano_kit/commit/4a775f816aad0a3f22b6c71d8aa2eb7685935907))
+
 ## [5.3.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.2.1...v5.3.0) (2026-12-08)
 
 ### Features
