@@ -2380,8 +2380,8 @@ importers:
         specifier: 'catalog:'
         version: 5.0.0(@vitest/browser@5.0.0)(vitest@5.0.0)
       hono:
-        specifier: ^4.12.31
-        version: 4.12.31
+        specifier: ^5.0.0
+        version: 5.0.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -6791,6 +6791,10 @@ packages:
   hono@4.12.31:
     resolution: {integrity: sha512-zJIHFrl6bq3RDd2YusFNCDlM8qUprxKswyi/OPzPyzKDdyBXDqWx8bZlZ7R+saTdSTatUmb3O7K4SspGPaEOQg==}
     engines: {node: '>=16.9.0'}
+
+  hono@5.0.1:
+    resolution: {integrity: sha512-siurwv4W+0FS3eK2HSrvq01HB3HPC4dQCKtjiKVArZfCFgZldKjAqjrSJwjGTFY3oDjOrholT29hcV/VzMiiWw==}
+    engines: {node: '>=22.12.0'}
 
   hookable@6.1.1:
     resolution: {integrity: sha512-U9LYDy1CwhMCnprUfeAZWZGByVbhd54hwepegYTK7Pi5NvqEj63ifz5z+xukznehT7i6NIZRu89Ay1AZmRsLEQ==}
@@ -13271,6 +13275,8 @@ snapshots:
   he@1.2.0: {}
 
   hono@4.12.31: {}
+
+  hono@5.0.1: {}
 
   hookable@6.1.1: {}
 
