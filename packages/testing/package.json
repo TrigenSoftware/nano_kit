@@ -74,7 +74,7 @@
     "test": "run -p lint test:unit test:types"
   },
   "peerDependencies": {
-    "hono": "^4.12.0"
+    "hono": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "hono": {
@@ -83,7 +83,7 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "catalog:",
-    "hono": "^4.12.31",
+    "hono": "^5.0.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
