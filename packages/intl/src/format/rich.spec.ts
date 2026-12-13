@@ -361,6 +361,18 @@ describe('intl', () => {
         })).toBeUndefined()
       })
 
+      it('should return undefined when a param inside a tag of the fallback message is missing', () => {
+        const message = rich('By <strong>{name}</strong>', tags, params({
+          name: text()
+        }))(ctx)
+        const result = message({
+          name: undefined
+        })
+
+        expectTypeOf(result).extract<undefined>().toEqualTypeOf<undefined>()
+        expect(result).toBeUndefined()
+      })
+
       it('should choose a plural form with the preformat', () => {
         const format = rich(tags, plural('count'))
         const message = format(ctx, {
@@ -418,6 +430,21 @@ describe('intl', () => {
           },
           ' tends the garden'
         ])
+      })
+
+      it('should skip remaining fills when a param in the selected case has no value', () => {
+        const format = rich(tags, match('role', cases({
+          member: params({
+            name: text()
+          })
+        })))
+
+        expect(format(ctx, {
+          member: '<strong>{name}</strong> is a {role}'
+        })({
+          role: 'member',
+          name: undefined
+        })).toBeUndefined()
       })
 
       it('should choose nested cases and plural forms with the preformat', () => {

@@ -60,7 +60,7 @@ export function rich<T, P, I = string | undefined>(
   fallback: string,
   tags: RichTags<T, ReadValues<P>>,
   preformat: RichPreformat<P, I>
-): Format<I, (params: P) => RichChunks<T>>
+): Format<I, (params: P) => RichChunks<T> | undefined>
 
 /**
  * Creates a rich-text formatter.
@@ -98,7 +98,7 @@ export function rich<T, P, I = string | undefined>(
     if (preformat) {
       // The preformat chooses the message, while `params`, `match` and `plural` in it leave their placeholders
       // and hand over their fills: the tags are found in the text of the message alone, and the values go in after
-      const fills: ((text: string) => string)[] = []
+      const fills: ((text: string) => string | undefined)[] = []
       const message = preformat({
         ...ctx,
         d: fills
@@ -115,7 +115,7 @@ export function rich<T, P, I = string | undefined>(
             chosen,
             tags,
             read(params) as ReadValues<P>,
-            piece => callFills.reduce((filled, fill) => fill(filled), piece)
+            piece => callFills.reduce<string | undefined>((filled, fill) => filled && fill(filled), piece)
           )
       }
     }
@@ -124,7 +124,7 @@ export function rich<T, P, I = string | undefined>(
   }
 }
 
-const tagRegex = /<(\/?)([A-Za-z][\w.-]*)\s*(\/?)>/g
+const tagRegex = /<(\/?)([A-Za-z][\w.-]*)\s*(\/?)>/
 
 interface RichFrame<T> {
   tag: string
@@ -137,36 +137,45 @@ interface RichFrame<T> {
  * @param tags - Tag handlers used to map known tags.
  * @param values - Values of the call, passed to the tag handlers.
  * @param formatText - Formatter of each text piece between the tags, applied before the tag handlers get it.
- * @returns Mapped chunks.
+ * @returns Mapped chunks, or `undefined` if a text piece could not be formatted.
  */
 /* @__NO_SIDE_EFFECTS__ */
 function parseTags<T, V>(
   input: string,
   tags: RichTags<T, V>,
   values?: V,
-  formatText: (text: string) => string = String
-): RichChunks<T> {
+  formatText: (text: string) => string | undefined = String
+): RichChunks<T> | undefined {
   const root: RichFrame<T> = {
     tag: '',
     chunks: []
   }
   const stack = [root]
-  let lastIndex = 0
+  // The three captures of each tag separate the text pieces, so the last piece gets the same fills.
+  const pieces = input.split(tagRegex)
   let index = 0
-  let match: RegExpExecArray | null
 
-  // reset the shared regex state possibly clobbered by an interrupted outer call
-  tagRegex.lastIndex = 0
-
-  while (match = tagRegex.exec(input)) {
-    const [, closing, tag, selfClosing] = match
+  for (let i = 0; ;) {
     const current = stack[stack.length - 1]
+    const piece = pieces[i++]
 
-    if (match.index > lastIndex) {
-      current.chunks.push(formatText(input.slice(lastIndex, match.index)))
+    if (piece) {
+      const text = formatText(piece)
+
+      if (text === undefined) {
+        return
+      }
+
+      current.chunks.push(text)
     }
 
-    lastIndex = tagRegex.lastIndex
+    if (i === pieces.length) {
+      break
+    }
+
+    const closing = pieces[i++]
+    const tag = pieces[i++]
+    const selfClosing = pieces[i++]
 
     // An own handler only, not a method like `valueOf` that every object has
     if (Object.hasOwn(tags, tag)) {
@@ -186,13 +195,6 @@ function parseTags<T, V>(
         })
       }
     }
-
-    // restore the shared regex state possibly clobbered by a nested call in a tag handler
-    tagRegex.lastIndex = lastIndex
-  }
-
-  if (lastIndex < input.length) {
-    stack[stack.length - 1].chunks.push(formatText(input.slice(lastIndex)))
   }
 
   // The chunks of a tag left open follow the chunks of its parent, so they go to the root in one pass,
@@ -220,5 +222,5 @@ export function mapTags<T>(
   tags: RichTags<T>,
   formatText?: (text: string) => string
 ): RichChunks<T> {
-  return parseTags(input, tags, undefined, formatText)
+  return parseTags(input, tags, undefined, formatText)!
 }

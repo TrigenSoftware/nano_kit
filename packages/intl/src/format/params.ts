@@ -36,12 +36,10 @@ type PreformatOutput = string | undefined | FnWithParams<any>
 
 type ComposedParamsFn<P extends ParamsFormats, O> = FnWithParams<ParamsValues<P> & UnionToIntersection<ParamsOf<O>>>
 
-type Replace = (ctx: FormatContext, text: string, params: Record<string, Signalish<ReplacementValue>>) => string
-
 /**
  * Creates a parameter interpolation formatter.
  * @param params - Parameter formatters keyed by placeholder name.
- * @returns Formatter that replaces `{key}` placeholders using provided parameter values.
+ * @returns Formatter that replaces `{key}` placeholders. The message returns `undefined` if a placeholder's formatter returns `undefined`.
  */
 export function params<const P extends ParamsFormats>(
   params: P
@@ -51,7 +49,7 @@ export function params<const P extends ParamsFormats>(
  * Creates a parameter interpolation formatter that first applies another formatter.
  * @param params - Parameter formatters keyed by placeholder name.
  * @param preformat - Formatter applied before replacing placeholders. `match` and `plural` inside it leave the placeholders of the parameters listed here to be replaced by these formatters.
- * @returns Formatter that replaces `{key}` placeholders using provided parameter values.
+ * @returns Formatter that replaces `{key}` placeholders. The message returns `undefined` if a placeholder's formatter returns `undefined`.
  */
 export function params<
   const P extends ParamsFormats,
@@ -76,28 +74,25 @@ export function params<
   // and a value with `{key}` in it does not multiply the message. A group per key tells which key matched,
   // in any case of the placeholder
   const placeholder = new RegExp(`{(?:(${keys.join(')|(')}))}`, 'gi')
-  const fill: Replace = (ctx, text, values) => text.replace(placeholder, (_, ...groups: unknown[]) => {
-    const key = keys[groups.findIndex(Boolean)]
-    const formatted = params[key](ctx, $get(values[key]))
+  const fill = (ctx: FormatContext, text: string, values: Record<string, Signalish<ReplacementValue>>) => {
+    let missing = false
+    const result = text.replace(placeholder, (_, ...groups: unknown[]) => {
+      const key = keys[groups.findIndex(Boolean)]
+      const formatted = params[key](ctx, $get(values[key]))
 
-    if (import.meta.env.DEV && formatted === undefined) {
-      console.warn(`[nano_kit/intl] Parameter "${key}" has no value: the message renders "undefined" in its place`)
-    }
+      if (formatted === undefined) {
+        missing = true
 
-    return formatted as string
-  })
-  // Inside `rich` the values go in only after the tags of the message are found, so they are never read as tags
-  const replaceAll: Replace | undefined = keys.length
-    ? (ctx, text, values) => {
-      if (ctx.d) {
-        ctx.d.push(piece => fill(ctx, piece, values))
-
-        return text
+        if (import.meta.env.DEV) {
+          console.warn(`[nano_kit/intl] The formatter for parameter "${key}" returned undefined, so the message was skipped`)
+        }
       }
 
-      return fill(ctx, text, values)
-    }
-    : undefined
+      return formatted as string
+    })
+
+    return missing ? undefined : result
+  }
 
   return (ctx: FormatContext, input?: F) => {
     const preformatted = (
@@ -109,22 +104,21 @@ export function params<
         : input
     ) as PreformatOutput
 
-    if (isFunction(preformatted)) {
-      return (values) => {
-        const text = preformatted(values)
+    return (values) => {
+      const text = isFunction(preformatted) ? preformatted(values) : preformatted
 
-        if (text === undefined || !replaceAll) {
-          return text
-        }
-
-        return replaceAll(ctx, text, values)
+      if (!text || !keys.length) {
+        return text
       }
-    }
 
-    if (preformatted === undefined || !replaceAll) {
-      return () => preformatted
-    }
+      // Inside `rich` the values go in only after the tags of the message are found, so they are never read as tags
+      if (ctx.d) {
+        ctx.d.push(piece => fill(ctx, piece, values))
 
-    return params => replaceAll(ctx, preformatted, params)
+        return text
+      }
+
+      return fill(ctx, text, values)
+    }
   }
 }

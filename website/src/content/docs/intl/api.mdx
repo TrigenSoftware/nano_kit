@@ -114,6 +114,8 @@ $t().greeting({
 })
 ```
 
+If a placeholder's formatter returns `undefined`, the whole message returns `undefined`, including when used with `rich` or `markup`. Only placeholders in the selected translation need values. Use a fallback such as `text('Guest')` to render the greeting while the name is missing.
+
 `params` can preformat another formatter before replacing placeholders. That makes it possible to share parameters across nested formats.
 
 ```ts
