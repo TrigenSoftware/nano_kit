@@ -327,7 +327,7 @@ Formats are checked against the translation value type when translation data is 
 - **`text`** - string values and string fallbacks.
 - **`uppercase`**, **`lowercase`**, **`capitalize`** - locale-aware text transforms.
 - **`params`** - replaces `{name}` placeholders with formatted parameters.
-- **`number`**, **`datetime`**, **`relativetime`**, **`duration`**, **`list`** - wrappers around Intl formatters.
+- **`number`**, **`datetime`**, **`relativetime`**, **`duration`**, **`list`**, **`displayname`** - wrappers around Intl formatters.
 - **`range`** - range formatting for date and number formatters.
 - **`format`** - turns a format into a callable message.
 - **`plural`** - selects an LDML plural form with `Intl.PluralRules`.
@@ -679,6 +679,28 @@ const [$t] = messages('filters', {
 $t().formatTags(['react', 'ssr', 'signals'])
 // 'react, ssr, and signals'
 ```
+
+### `displayname(fallback?, options)`
+
+Looks up a name in the active locale with `Intl.DisplayNames`. The required `type` selects the kind of code to look up. It can be `'currency'`, `'region'`, `'language'`, `'script'`, `'calendar'` or `'dateTimeField'`.
+
+```ts
+const [$t] = messages('priceForm', {
+  currencyName: format(displayname({
+    type: 'currency'
+  })),
+  countryName: format(displayname('GB', {
+    type: 'region',
+    fallback: 'none'
+  }))
+})
+
+// In English
+$t().currencyName('GBP') // 'British Pound'
+$t().countryName(null) // 'United Kingdom'
+```
+
+The first argument in `displayname('GB', options)` supplies a code when the input is `null` or `undefined`. If a valid code has no name in the locale, the formatter returns the code by default. Set `options.fallback` to `'none'` to return `undefined` in that case. A malformed code throws `RangeError`. Pass `false` as the options to keep the raw code.
 
 ### `range(format, fallback?, options?)`
 

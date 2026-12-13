@@ -5,14 +5,14 @@ import { raw } from './raw.js'
 
 export type IntlFormatConstructor<F, O> = new (
   locale: string,
-  options?: O
+  options: O
 ) => F
 
-export type IntlFormatFn<F extends IntlFormat<unknown>, I, O> = (
+export type IntlFormatFn<F, I, O, R = string> = (
   fmt: F,
   value: I,
   options: O | undefined
-) => string
+) => R
 
 export function defaultFormat<F extends IntlFormat<I>, I>(
   fmt: F,
@@ -21,36 +21,23 @@ export function defaultFormat<F extends IntlFormat<I>, I>(
   return fmt.format(value)
 }
 
-export function intlformat<
-  F extends IntlFormat<unknown>,
-  I,
-  O
->(
+export function intlformat<F, I, O>(
   IntlFormat: IntlFormatConstructor<NoInfer<F>, O>,
-  format: IntlFormatFn<F, I, O>,
+  format: IntlFormatFn<F, I, O, string | undefined>,
   optionsOrFallback?: O | false | I,
   maybeOptions?: O | false
 ) {
-  let fallback: I | undefined
-  let options: O | false | undefined
-
-  if (maybeOptions !== undefined) {
-    fallback = optionsOrFallback as I
-    options = maybeOptions
-  } else {
-    options = optionsOrFallback as O | false | undefined
-  }
-
-  const rawFormat = raw(fallback)
+  const options = maybeOptions ?? optionsOrFallback as O | false
+  const fallback = maybeOptions === undefined ? undefined : optionsOrFallback as I
 
   if (options === false) {
-    return rawFormat
+    return raw(fallback)
   }
 
   const fmt = memo((locale: string) => new IntlFormat(locale, options))
 
   return (ctx: FormatContext, input?: I) => {
-    const value = rawFormat(ctx, input)
+    const value = input ?? fallback
 
     if (value === undefined) {
       return value
