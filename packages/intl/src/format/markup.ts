@@ -59,7 +59,7 @@ export function markup<P, I = string | undefined>(
   fallback: string,
   tags: MarkupTags<ReadValues<P>>,
   preformat: RichPreformat<P, I>
-): Format<I, (params: P) => string | undefined>
+): Format<I, (params: P) => string>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function markup<P, I = string | undefined>(

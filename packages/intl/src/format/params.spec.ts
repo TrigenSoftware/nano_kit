@@ -309,7 +309,7 @@ describe('intl', () => {
         })).toBe('active account')
       })
 
-      it('should return undefined when a used param has no value', () => {
+      it('should replace a missing param with an empty string and warn', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const format = params({
           name: text()
@@ -317,12 +317,12 @@ describe('intl', () => {
 
         expect(format(ctx, 'Hello {name}')({
           name: undefined
-        })).toBeUndefined()
+        })).toBe('Hello ')
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('"name"'))
         warn.mockRestore()
       })
 
-      it('should return undefined when a formatter cannot render a supplied value', () => {
+      it('should keep the other values when a formatter returns undefined', () => {
         const $name = signal('private')
         const message = params({
           name: wrap(text(), name => (name === 'private' ? undefined : name)),
@@ -333,11 +333,23 @@ describe('intl', () => {
           count: 2
         }))
 
-        expect($message()).toBeUndefined()
+        expect($message()).toBe(' has 2 items')
 
         $name('Ada')
 
         expect($message()).toBe('Ada has 2 items')
+      })
+
+      it('should keep the text and tags around a missing param', () => {
+        const message = markup({
+          strong: chunks => `<strong>${chunks}</strong>`
+        }, params({
+          name: text()
+        }))(ctx, '<strong>Hello {name}</strong>!')
+
+        expect(message({
+          name: undefined
+        })).toBe('<strong>Hello </strong>!')
       })
 
       it('should keep falsy values and the literal string "undefined"', () => {

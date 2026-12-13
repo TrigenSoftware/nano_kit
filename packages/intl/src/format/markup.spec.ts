@@ -1,7 +1,6 @@
 import {
   describe,
   expect,
-  expectTypeOf,
   it
 } from 'vitest'
 import type { FormatContext } from '../types.js'
@@ -92,18 +91,6 @@ describe('intl', () => {
         expect(format(ctx)({
           name: 'Ada'
         })).toBe('By <strong>Ada</strong>')
-      })
-
-      it('should return undefined when a param after the last tag is missing', () => {
-        const message = markup('<strong>By</strong> {name}', tags, params({
-          name: text()
-        }))(ctx)
-        const result = message({
-          name: undefined
-        })
-
-        expectTypeOf(result).toEqualTypeOf<string | undefined>()
-        expect(result).toBeUndefined()
       })
 
       it('should pass the values of the call to the tag handlers', () => {
