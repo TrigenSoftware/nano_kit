@@ -21,7 +21,7 @@ export function number(
  */
 export function number(
   options?: Intl.NumberFormatOptions
-): Format<number | bigint | string | undefined, string | undefined>
+): Format<number | bigint | string | undefined, string | undefined, Intl.NumberFormatOptions>
 
 /**
  * Creates a number formatter in raw mode with a fallback value.
@@ -43,7 +43,7 @@ export function number(
 export function number(
   fallback: number | bigint | string,
   options: Intl.NumberFormatOptions
-): Format<number | bigint | string | undefined, string | undefined>
+): Format<number | bigint | string | undefined, string | undefined, Intl.NumberFormatOptions>
 
 /**
  * Creates a locale-aware number formatter with a custom formatting function.
@@ -56,7 +56,7 @@ export function number(
   optionsOrFallback: Intl.NumberFormatOptions | false | number | bigint | string | undefined,
   maybeOptions: Intl.NumberFormatOptions | false | undefined,
   format: IntlFormatFn<Intl.NumberFormat, number | bigint | string, Intl.NumberFormatOptions>
-): Format<number | bigint | string | undefined, string | undefined>
+): Format<number | bigint | string | undefined, string | undefined, Intl.NumberFormatOptions>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function number(

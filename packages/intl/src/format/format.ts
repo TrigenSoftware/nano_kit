@@ -3,29 +3,49 @@ import {
   $get
 } from '@nano_kit/store'
 import type { FormatContext } from '../types.js'
+import { read } from '../utils.js'
 import type {
   AnyFormat,
   Format,
   FormatInput,
-  FormatOutput
+  FormatOptions,
+  FormatOutput,
+  SignalishProps
 } from './types.js'
 
-export type Formatter<F extends AnyFormat> = (
-  value: Signalish<FormatInput<F> | null>
-) => FormatOutput<F>
+type BoundFormat<I, O, Options> = [Options] extends [never]
+  ? (value: I) => O
+  : 'fallback' extends keyof Options
+    ? {
+      (value: I, options?: Options & { fallback?: Signalish<'code' | undefined> }): O
+      (value: I, options?: Options): O | undefined
+    }
+    : {
+      (value: I): O
+      (value: I, options?: Options): O
+    }
+
+export type Formatter<F extends AnyFormat> = BoundFormat<
+  Signalish<FormatInput<F> | null>,
+  FormatOutput<F>,
+  SignalishProps<FormatOptions<F>>
+>
 
 /**
  * Creates a formatter value from another format.
  * @param type - Format used to format values later.
- * @returns Format that returns a value formatter bound to the current context. The formatter reads a signal or an accessor passed as the value and takes `null` as a missing value.
+ * @returns Format that returns a value formatter bound to the current context. Intl formatters accept options that override the scheme for one call. The value and each option can be a signal or an accessor. A `null` value counts as missing.
  */
 export function format<F extends AnyFormat>(
   type: F
 ): Format<undefined, Formatter<F>>
 
 /* @__NO_SIDE_EFFECTS__ */
-export function format<F extends AnyFormat>(
-  type: F
-) {
-  return (ctx: FormatContext) => (value: Signalish<FormatInput<F> | null>) => type(ctx, $get(value))
+export function format(type: AnyFormat) {
+  return (ctx: FormatContext) => bindFormat(ctx, type)
+}
+
+/* @__NO_SIDE_EFFECTS__ */
+export function bindFormat(ctx: FormatContext, type: AnyFormat) {
+  return (value: unknown, options?: object) => type(ctx, $get(value), options && read(options))
 }

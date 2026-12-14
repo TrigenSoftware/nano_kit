@@ -31,8 +31,8 @@ const proxyHandler: ProxyHandler<AnySignalRecord> = {
       } else if (typeof key === 'string') {
         const $prop = receiver[`$${key}`]
 
-        return $signal[key] = (params: unknown) => computed(
-          () => $prop()(params)
+        return $signal[key] = (params: unknown, options?: unknown) => computed(
+          () => $prop()(params, options)
         )
       }
     }

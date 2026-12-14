@@ -1,6 +1,7 @@
 import type {
   Accessor,
-  AnyFn
+  AnyFn,
+  Signalish
 } from '@nano_kit/store'
 import type {
   FormatContext,
@@ -17,9 +18,9 @@ type ObjectParams<T> = T extends object
 
 export type ParamsOf<T> = T extends (params: infer P) => unknown ? ObjectParams<P> : {}
 
-export type Format<I, O = I> = (ctx: FormatContext, input?: I) => O
+export type Format<I, O = I, Options = never> = (ctx: FormatContext, input?: I, options?: Options) => O
 
-export type AnyFormat<O = unknown> = Format<any, O>
+export type AnyFormat<O = unknown> = Format<any, O, any>
 
 declare const message: unique symbol
 
@@ -35,6 +36,12 @@ export type MessageFormat<I, O> = Format<I, O> & {
 export type FormatInput<F> = F extends Format<infer I, unknown> ? I : never
 
 export type FormatOutput<F> = F extends Format<never, infer O> ? O : never
+
+export type FormatOptions<F extends AnyFormat> = NonNullable<Parameters<F>[2]>
+
+export type SignalishProps<T> = {
+  [K in keyof T]: Signalish<T[K]>
+}
 
 export type FormatsInput<T extends Partial<Record<PropertyKey, AnyFormat>>> = Partial<{
   [K in keyof T]: FormatInput<T[K]>

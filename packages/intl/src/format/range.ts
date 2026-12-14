@@ -39,7 +39,7 @@ export function range<F extends IntlFormatRange<I>, I, O, R>(
 export function range<F extends IntlFormatRange<I>, I, O, R>(
   format: RangeFrom<F, I, O, R>,
   options?: O
-): Format<RangeInput<I> | undefined, string | undefined>
+): Format<RangeInput<I> | undefined, string | undefined, O>
 
 /**
  * Creates a range formatter in raw mode with a fallback range.
@@ -65,7 +65,7 @@ export function range<F extends IntlFormatRange<I>, I, O, R>(
   format: RangeFrom<F, I, O, R>,
   fallback: RangeInput<I>,
   options: O
-): Format<RangeInput<I> | undefined, string | undefined>
+): Format<RangeInput<I> | undefined, string | undefined, O>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function range<F extends IntlFormatRange<I>, I, O, R>(

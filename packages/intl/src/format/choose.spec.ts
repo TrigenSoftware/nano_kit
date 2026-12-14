@@ -7,6 +7,7 @@ import { signal } from '@nano_kit/store'
 import type { FormatContext } from '../types.js'
 import { choose } from './choose.js'
 import { datetime } from './datetime.js'
+import { number } from './number.js'
 import { relativetime } from './relativetime.js'
 
 const ctx: FormatContext = {
@@ -63,6 +64,54 @@ describe('intl', () => {
 
         expect(message(Date.UTC(2020, 2, 4))).toBe('Mar 4, 2020')
         expect(message(null)).toBeUndefined()
+      })
+
+      it('should read an option signal in a chosen format', () => {
+        const $timeZone = signal('UTC')
+        const message = choose(formats, (t, date: Date) => t.year(date, {
+          timeZone: $timeZone
+        }))(ctx)
+        const date = new Date('2020-03-04T00:00:00.000Z')
+
+        expect(message(date)).toBe('Mar 4, 2020')
+
+        $timeZone('America/New_York')
+
+        expect(message(date)).toBe('Mar 3, 2020')
+      })
+
+      it('should take currency and fraction digits from each amount', () => {
+        const price = choose({
+          amount: number()
+        }, (t, { amount, decimal, currency }: {
+          amount: number
+          decimal: number
+          currency?: string
+        }) => t.amount(amount / 10 ** decimal, {
+          style: currency ? 'currency' : 'decimal',
+          currency,
+          minimumFractionDigits: decimal,
+          maximumFractionDigits: decimal
+        }))(ctx)
+        const $currency = signal('GBP')
+
+        expect(price({
+          amount: 1250,
+          decimal: 2,
+          currency: $currency
+        })).toBe('£12.50')
+
+        $currency('HUF')
+
+        expect(price({
+          amount: 1250,
+          decimal: 2,
+          currency: $currency
+        })).toBe('HUF 12.50')
+        expect(price({
+          amount: 1250,
+          decimal: 3
+        })).toBe('1.250')
       })
 
       it('should pass the active locale', () => {

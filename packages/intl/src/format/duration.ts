@@ -22,7 +22,7 @@ export function duration(
  */
 export function duration(
   options?: Intl.DurationFormatOptions
-): Format<Duration | undefined, string | undefined>
+): Format<Duration | undefined, string | undefined, Intl.DurationFormatOptions>
 
 /**
  * Creates a duration formatter in raw mode with a fallback value.
@@ -44,7 +44,7 @@ export function duration(
 export function duration(
   fallback: Duration,
   options: Intl.DurationFormatOptions
-): Format<Duration | undefined, string | undefined>
+): Format<Duration | undefined, string | undefined, Intl.DurationFormatOptions>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function duration(

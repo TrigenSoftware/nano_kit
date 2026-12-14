@@ -36,13 +36,24 @@ export function intlformat<F, I, O>(
 
   const fmt = memo((locale: string) => new IntlFormat(locale, options))
 
-  return (ctx: FormatContext, input?: I) => {
+  return (ctx: FormatContext, input?: I, overrides?: Partial<O>) => {
     const value = input ?? fallback
 
     if (value === undefined) {
       return value
     }
 
-    return format(fmt(ctx.$locale()), value, options)
+    const locale = ctx.$locale()
+
+    if (overrides) {
+      const merged = {
+        ...options,
+        ...overrides
+      }
+
+      return format(new IntlFormat(locale, merged), value, merged)
+    }
+
+    return format(fmt(locale), value, options)
   }
 }

@@ -27,7 +27,7 @@ export function datetime(
  */
 export function datetime(
   options?: Intl.DateTimeFormatOptions
-): Format<Date | number | string | undefined, string | undefined>
+): Format<Date | number | string | undefined, string | undefined, Intl.DateTimeFormatOptions>
 
 /**
  * Creates a date/time formatter in raw mode with a fallback value.
@@ -49,7 +49,7 @@ export function datetime(
 export function datetime(
   fallback: Date | number | string,
   options: Intl.DateTimeFormatOptions
-): Format<Date | number | string | undefined, string | undefined>
+): Format<Date | number | string | undefined, string | undefined, Intl.DateTimeFormatOptions>
 
 /**
  * Creates a locale-aware date/time formatter with a custom formatting function.
@@ -62,7 +62,7 @@ export function datetime<I = Date | number | string>(
   optionsOrFallback: Intl.DateTimeFormatOptions | false | I | undefined,
   maybeOptions: Intl.DateTimeFormatOptions | false | undefined,
   format: IntlFormatFn<Intl.DateTimeFormat, I, Intl.DateTimeFormatOptions>
-): Format<I | undefined, string | undefined>
+): Format<I | undefined, string | undefined, Intl.DateTimeFormatOptions>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function datetime(

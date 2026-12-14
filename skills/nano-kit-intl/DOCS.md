@@ -329,7 +329,8 @@ Formats are checked against the translation value type when translation data is 
 - **`params`** - replaces `{name}` placeholders with formatted parameters.
 - **`number`**, **`datetime`**, **`relativetime`**, **`duration`**, **`list`**, **`displayname`** - wrappers around Intl formatters.
 - **`range`** - range formatting for date and number formatters.
-- **`format`** - turns a format into a callable message.
+- **`format`** - turns a format into a callable message. A second argument can override Intl options for one call. Each option accepts a value, a signal or an accessor.
+- **`choose`** - binds a set of formats just like `format` and lets a function decide which to call for each value.
 - **`plural`** - selects an LDML plural form with `Intl.PluralRules`.
 - **`match`** - selects a case by parameter value.
 - **`rich`** and **`markup`** - map lightweight tags inside translated strings.
@@ -507,7 +508,39 @@ $t().eventDate(new Date('2024-01-02T00:00:00.000Z'))
 // 'Jan 2, 2024'
 ```
 
-This is useful for dates, numbers, and other UI values that come from app state.
+An Intl formatter accepts a second argument that overrides the scheme options for one call. Each option can be a value, a signal or an accessor. A direct call reads the current values.
+
+```ts
+$t().formatPrice(12, { currency: 'GBP' })
+// '£12.00'
+
+$t().formatPrice(12)
+// '$12.00'
+```
+
+The reactive shortcut tracks both the input and the options. When an API sends an integer amount and a decimal precision, use an accessor to scale the amount. Setting both fraction limits preserves the API's precision even when the currency changes.
+
+```ts
+const $amount = signal(1250)
+const $decimal = signal(2)
+const $currency = signal('GBP')
+const $price = $t.formatPrice(() => $amount() / 10 ** $decimal(), {
+  currency: $currency,
+  minimumFractionDigits: $decimal,
+  maximumFractionDigits: $decimal
+})
+
+$price()
+// '£12.50'
+
+$currency('JPY')
+$price()
+// '¥12.50'
+```
+
+Keep shared options in the scheme. Calls without overrides reuse the Intl instance until the locale changes. A call with overrides creates its own instance.
+
+The formats `number`, `datetime`, `relativetime`, `duration`, `list`, `displayname` and `range` accept overrides. A range takes the options of its number or date formatter. For `displayname`, the scheme supplies the required `type`, so a call can pass just `{ fallback: 'none' }`. Raw formats, including those created with `false`, take only a value.
 
 The formatter reads a signal or an accessor passed as the value, so the `$t.eventDate($startsAt)` shortcut is a computed message that follows `$startsAt`. A `null` value formats like a missing one, so data that is still loading needs no guard:
 
@@ -525,7 +558,7 @@ $eventDate()
 
 ### `choose(formats, fn)`
 
-Use `choose()` when the format of a value depends on the value itself, like a recent time shown as relative and an older one as a date. The function receives the formats bound to the active locale, the value of the call and the active locale. It calls the format it picks, with the value that format needs, or returns something else.
+Use `choose()` when the format of a value depends on the value itself, like a recent time shown as relative and an older one as a date. The function receives the formats bound to the active locale, the value of the call and the active locale. Each format accepts the same arguments as it would in `format()`, including per-call Intl options.
 
 ```ts
 const [$t] = messages('post', {

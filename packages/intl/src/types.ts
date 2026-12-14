@@ -49,8 +49,15 @@ export type MessageSignals<
   [K in MessageKeys<T, S> as `$${K}`]: ReadableSignal<Messages<T, S>[K]>
 }
 
-type MessageFunction<T> = T extends (...args: infer P) => infer R
-  ? (...args: P) => ReadableSignal<R>
+// Preserve both formatter signatures. Overriding a display name's fallback can change its return type.
+type MessageFunction<T> = T extends {
+  (...args: infer P): infer R
+  (...args: infer Q): infer S
+}
+  ? {
+    (...args: P): ReadableSignal<R>
+    (...args: Q): ReadableSignal<S>
+  }
   : never
 
 export type MessageFunctions<

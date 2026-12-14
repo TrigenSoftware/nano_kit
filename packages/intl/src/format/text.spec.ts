@@ -11,6 +11,7 @@ import {
   uppercase
 } from './text.js'
 import { number } from './number.js'
+import { format } from './format.js'
 import { params } from './params.js'
 import { plural } from './plural.js'
 
@@ -43,6 +44,17 @@ describe('intl', () => {
         const format = uppercase(text())
 
         expect(format(ctx, 'Hello')).toBe('HELLO')
+      })
+
+      it('should apply the text transform after the options of a call', () => {
+        const amount = format(lowercase(number({
+          style: 'currency',
+          currencyDisplay: 'code'
+        })))(ctx)
+
+        expect(amount(12, {
+          currency: 'GBP'
+        })).toBe('gbp\u00a012.00')
       })
 
       it('should lowercase text formatter output', () => {
