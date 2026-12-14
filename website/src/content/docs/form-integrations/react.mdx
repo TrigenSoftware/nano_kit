@@ -121,11 +121,13 @@ export function LoginForm() {
 
 ## Fields
 
-A hook of a field takes the field and returns the props for its control and the errors of the field. Every hook puts into the props:
+Each field hook returns the control props and the field errors.
 
-- the value of the field and `onChange` that writes the field;
-- `onBlur` that checks the field as focus leaves the control: focus that moves between the parts of the element the props are spread on, as from an input to its button, does not leave it;
-- `aria-invalid` that tells whether the field has errors.
+- The control receives the field value and writes changes through `onChange`.
+- `onBlur` checks the field when focus leaves the control and keeps any errors already shown.
+- `aria-invalid` indicates whether the field has errors.
+
+Moving focus between parts of the same control, such as an input and its button, skips the check. A server error stays visible on blur, so a link in the message can receive focus and clicks. Changing the value clears the error. A new submit checks every field again.
 
 The second argument is the props of your own. They get to the control as they are, and a handler among them is called after the one of the hook, so by then the field already holds the new value:
 

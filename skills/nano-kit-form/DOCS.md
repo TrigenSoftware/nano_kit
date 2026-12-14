@@ -261,13 +261,13 @@ So a person is not told about a mistake while still typing, and an error goes aw
 Two things run a check:
 
 - **A submit.** `submit` of a form checks all of its fields before the handler.
-- **A view.** The package has no DOM and does not know that a field was left. The binding of an input calls `validate($field)` on blur. With React the hooks of @nano_kit/react-form do it.
+- **A view.** The React, Preact and Svelte bindings call `validate($field, true)` when focus leaves a control. This checks fields that have no visible errors and keeps the errors already shown.
 
 There are no mode options on a field or on a form. The mode is the place where a view calls `validate`: nowhere for "on submit", on blur for "as a field is left".
 
 ### Errors of a Server
 
-`$errors` is writable, so an error that only a server knows is written from outside. It behaves as any other: it goes as the field is changed, and the next check replaces it with what the validators say. So it never blocks the next attempt.
+`$errors` is writable, so a server can report an error such as an email address already in use. Leaving the field keeps the message visible, including any link in it. Changing the value clears the error. An explicit `validate($field)` or a new submit checks the field again, so a previous refusal never blocks a retry.
 
 ```ts
 const $email = field<string, 'required' | 'taken'>('', required())
@@ -420,14 +420,14 @@ $changes()
 
 ## Actions
 
-| Action                    | What it does                                                                                                            |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `validate(fields)`        | Checks the fields and marks them. Returns whether every one has passed                                                  |
-| `reset(fields)`           | Puts the fields back to their initial values and drops their errors                                                     |
-| `unmark(fields)`          | Drops the marks of the checks, the errors with them, and keeps the values: the fields stand as before their first check |
-| `fill(fields, values)`    | Writes values by the structure, as an input does. A field with no value given is left as it is                          |
-| `commit(fields, values?)` | Makes the values the initial ones: the fields are not dirty, and a reset brings them back here                          |
-| `fail(fields, errors)`    | Writes errors to the fields by their paths                                                                              |
+| Action                          | What it does                                                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `validate(fields, keepErrors?)` | Checks the fields and returns whether every one passed. Pass `true` to keep existing errors and check the remaining fields |
+| `reset(fields)`                 | Puts the fields back to their initial values and drops their errors                                                        |
+| `unmark(fields)`                | Drops the marks of the checks, the errors with them, and keeps the values: the fields stand as before their first check    |
+| `fill(fields, values)`          | Writes values by the structure, as an input does. A field with no value given is left as it is                             |
+| `commit(fields, values?)`       | Makes the values the initial ones: the fields are not dirty, and a reset brings them back here                             |
+| `fail(fields, errors)`          | Writes errors to the fields by their paths                                                                                 |
 
 Each of them takes any structure, so a part of a form or one field is checked, reset or filled the same way:
 
@@ -1136,13 +1136,15 @@ const $unmetRules = failures($password)
 
 ## Actions
 
-### `validate(fields)`
+### `validate(fields, keepErrors?)`
 
-Checks the fields and marks them: a field that fails tells its errors until it is changed. Returns whether every field has passed.
+Checks the fields and marks each one as passed or failed. Returns `true` if every field passed.
+
+By default, a check replaces any errors written from outside with the result of the validators. With `keepErrors` set to `true`, validation skips fields already showing errors and checks the rest. This applies to each field in a set independently. The result is `false` if any field keeps an error.
 
 ```ts
 validate(fields)
-validate(fields.$email)
+validate(fields.$email, true) // Keep a server error when focus leaves the input
 validate(steps.account)
 ```
 
@@ -1378,11 +1380,13 @@ export function LoginForm() {
 
 ## Fields
 
-A hook of a field takes the field and returns the props for its control and the errors of the field. Every hook puts into the props:
+Each field hook returns the control props and the field errors.
 
-- the value of the field and `onChange` that writes the field;
-- `onBlur` that checks the field as focus leaves the control: focus that moves between the parts of the element the props are spread on, as from an input to its button, does not leave it;
-- `aria-invalid` that tells whether the field has errors.
+- The control receives the field value and writes changes through `onChange`.
+- `onBlur` checks the field when focus leaves the control and keeps any errors already shown.
+- `aria-invalid` indicates whether the field has errors.
+
+Moving focus between parts of the same control, such as an input and its button, skips the check. A server error stays visible on blur, so a link in the message can receive focus and clicks. Changing the value clears the error. A new submit checks every field again.
 
 The second argument is the props of your own. They get to the control as they are, and a handler among them is called after the one of the hook, so by then the field already holds the new value:
 

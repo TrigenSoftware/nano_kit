@@ -253,6 +253,15 @@ describe('form', () => {
         })).toBe(true)
       })
 
+      it('should check every step when passed directly to map', () => {
+        const $email = field('ada@example.com')
+
+        $email.$errors(['taken'])
+
+        expect([field('Ada'), $email].map(validate)).toEqual([true, true])
+        expect($email.$errors()).toEqual([])
+      })
+
       it('should check a single field', () => {
         const $name = field('', required)
         const $other = field('', required)
@@ -260,6 +269,31 @@ describe('form', () => {
         expect(validate($name)).toBe(false)
         expect($name.$errors()).toEqual(['required'])
         expect($other.$errors()).toEqual([])
+      })
+
+      it('should keep errors on individual fields and check the rest of a set', () => {
+        const $email = field('ada@example.com')
+        const $name = field('', required)
+        const $account = fieldset({
+          $email,
+          $name
+        })
+
+        fail($account, {
+          email: 'taken'
+        })
+
+        expect(validate($account, true)).toBe(false)
+        expect($email.$errors()).toEqual(['taken'])
+        expect($name.$errors()).toEqual(['required'])
+
+        $name('Ada')
+
+        expect(validate($account, true)).toBe(false)
+        expect(passed($name)()).toBe(true)
+        expect(passed($email)()).toBe(false)
+        expect(validate($account)).toBe(true)
+        expect($email.$errors()).toEqual([])
       })
 
       it('should check the fields of the branch an accessor returns', () => {

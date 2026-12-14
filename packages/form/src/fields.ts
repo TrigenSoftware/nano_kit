@@ -260,16 +260,21 @@ export function passed(fields: unknown): ReadableSignal<boolean> {
 }
 
 /**
- * Check fields: a field that fails tells its errors until it is changed
- * or until what its validators read makes it valid.
+ * Check fields. A failed field shows its errors until its value changes
+ * or its validators pass.
  * @param fields - Fields structure.
- * @returns Whether no validator has failed.
+ * @param keepErrors - Skip fields already showing errors and check the rest, including fields in a set.
+ * @returns Whether all fields passed. A kept error counts as a failure.
  */
-export const validate = /* @__PURE__ */ action((fields: unknown) => {
+export const validate: {
+  // A callback such as steps.map(validate) also receives the index.
+  (fields: unknown): boolean
+  (fields: unknown, keepErrors?: boolean): boolean
+} = /* @__PURE__ */ action((fields: unknown, keepErrors?: boolean) => {
   let passed = true
 
   batch(() => $each(fields, ($field) => {
-    if ($check($field)) {
+    if ((keepErrors === true && $field.$errors().length) || $check($field)) {
       passed = false
     }
   }))

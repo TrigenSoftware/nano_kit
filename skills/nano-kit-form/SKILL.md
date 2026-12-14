@@ -69,7 +69,7 @@ metadata:
 - A rule over data the client loads, such as a name that must not repeat a loaded list, reads the query's data in the validator. While the field is shown, what its validators read is in use, so the list loads with the field and needs no other reader in the view.
 - Tell errors as codes and keep the texts in the view, in a dictionary typed by the errors of the field.
 - A refusal puts its errors into the type of the field, as a validator does. Only a field whose errors are written from outside by hand, with `$errors` or `fail`, names them in its type: `field<string, 'required' | 'taken'>('', required())`.
-- There is no validation mode to set. The binding of an input calls `validate($field)` as focus leaves the control, and a submit checks everything.
+- On blur, call `validate($field, true)` to preserve visible errors and check the remaining fields, including those inside a set. A submit calls `validate(fields)` and checks everything again.
 - An empty value passes every validator of the package except `required`: add `required()` for a field that has to be filled in.
 
 ## Submit
@@ -91,7 +91,7 @@ metadata:
 - The hooks leave the wait to the view and do not mark the form element `aria-busy`: some screen readers do not announce what changes inside a busy element, the alert of an attempt too.
 - Return the form as `form()` gives it from the store and hand it to `useForm` whole. Focus after a failed attempt is moved by `useForm`, to the first control with `aria-invalid`.
 - Use `attempt` as the `key` of the message with `role='alert'`, so the same refusal is announced again.
-- With a framework that has no adapter write the binding once per app as a function of a field that gives the props of a control: the value, a write by calling the field, `validate($field)` on a blur whose `relatedTarget` is outside the control, `aria-invalid` from `$field.$errors`.
+- For a framework without an adapter, write one binding that reads and writes the field, sets `aria-invalid` from `$field.$errors` and calls `validate($field, true)` when focus leaves the whole control.
 
 ## Pitfalls
 

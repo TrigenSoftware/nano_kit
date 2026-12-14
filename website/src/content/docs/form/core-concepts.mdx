@@ -192,13 +192,13 @@ So a person is not told about a mistake while still typing, and an error goes aw
 Two things run a check:
 
 - **A submit.** `submit` of a form checks all of its fields before the handler.
-- **A view.** The package has no DOM and does not know that a field was left. The binding of an input calls `validate($field)` on blur. With React the hooks of [@nano_kit/react-form](/form-integrations/react) do it.
+- **A view.** The [React](/form-integrations/react), [Preact](/form-integrations/preact) and [Svelte](/form-integrations/svelte) bindings call `validate($field, true)` when focus leaves a control. This checks fields that have no visible errors and keeps the errors already shown.
 
 There are no mode options on a field or on a form. The mode is the place where a view calls `validate`: nowhere for "on submit", on blur for "as a field is left".
 
 ### Errors of a Server
 
-`$errors` is writable, so an error that only a server knows is written from outside. It behaves as any other: it goes as the field is changed, and the next check replaces it with what the validators say. So it never blocks the next attempt.
+`$errors` is writable, so a server can report an error such as an email address already in use. Leaving the field keeps the message visible, including any link in it. Changing the value clears the error. An explicit `validate($field)` or a new submit checks the field again, so a previous refusal never blocks a retry.
 
 ```ts
 const $email = field<string, 'required' | 'taken'>('', required())
@@ -353,7 +353,7 @@ $changes()
 
 | Action | What it does |
 |--------|--------------|
-| `validate(fields)` | Checks the fields and marks them. Returns whether every one has passed |
+| `validate(fields, keepErrors?)` | Checks the fields and returns whether every one passed. Pass `true` to keep existing errors and check the remaining fields |
 | `reset(fields)` | Puts the fields back to their initial values and drops their errors |
 | `unmark(fields)` | Drops the marks of the checks, the errors with them, and keeps the values: the fields stand as before their first check |
 | `fill(fields, values)` | Writes values by the structure, as an input does. A field with no value given is left as it is |
