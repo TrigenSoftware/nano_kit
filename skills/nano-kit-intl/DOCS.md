@@ -452,6 +452,8 @@ $t().greeting({
 })
 ```
 
+If a formatter returns `undefined`, `params` replaces just that placeholder with an empty string. For example, `Hello {name}!` becomes `Hello !` when the name is missing. Use `text('Guest')` to show `Hello Guest!` instead.
+
 `params` can preformat another formatter before replacing placeholders. That makes it possible to share parameters across nested formats.
 
 ```ts

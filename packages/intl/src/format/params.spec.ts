@@ -4,6 +4,10 @@ import {
   expect,
   it
 } from 'vitest'
+import {
+  computed,
+  signal
+} from '@nano_kit/store'
 import type { FormatContext } from '../types.js'
 import {
   cases,
@@ -21,6 +25,7 @@ import {
 } from './text.js'
 import { markup } from './markup.js'
 import { params } from './params.js'
+import { raw } from './raw.js'
 import { wrap } from './wrap.js'
 
 const ctx: FormatContext = {
@@ -304,7 +309,7 @@ describe('intl', () => {
         })).toBe('active account')
       })
 
-      it('should warn about a param without a value', () => {
+      it('should replace a missing param with an empty string and warn', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const format = params({
           name: text()
@@ -312,18 +317,68 @@ describe('intl', () => {
 
         expect(format(ctx, 'Hello {name}')({
           name: undefined
-        })).toBe('Hello undefined')
+        })).toBe('Hello ')
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('"name"'))
         warn.mockRestore()
       })
 
-      it('should not warn about a param without a placeholder', () => {
+      it('should keep the other values when a formatter returns undefined', () => {
+        const $name = signal('private')
+        const message = params({
+          name: wrap(text(), name => (name === 'private' ? undefined : name)),
+          count: number()
+        })(ctx, '{name} has {count} items')
+        const $message = computed(() => message({
+          name: $name,
+          count: 2
+        }))
+
+        expect($message()).toBe(' has 2 items')
+
+        $name('Ada')
+
+        expect($message()).toBe('Ada has 2 items')
+      })
+
+      it('should keep the text and tags around a missing param', () => {
+        const message = markup({
+          strong: chunks => `<strong>${chunks}</strong>`
+        }, params({
+          name: text()
+        }))(ctx, '<strong>Hello {name}</strong>!')
+
+        expect(message({
+          name: undefined
+        })).toBe('<strong>Hello </strong>!')
+      })
+
+      it('should keep falsy values and the literal string "undefined"', () => {
+        const message = params({
+          count: raw<number>(),
+          enabled: raw<boolean>(),
+          name: text(),
+          word: text()
+        })(ctx, '{count}/{enabled}/{name}/{word}')
+
+        expect(message({
+          count: 0,
+          enabled: false,
+          name: '',
+          word: 'undefined'
+        })).toBe('0/false//undefined')
+      })
+
+      it('should ignore a missing param without a placeholder in the selected case', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const format = params({
           name: text()
-        })
+        }, match('role'))
 
-        expect(format(ctx, 'Hello')({
+        expect(format(ctx, {
+          member: 'Hello {name}',
+          guest: 'Hello'
+        })({
+          role: 'guest',
           name: undefined
         })).toBe('Hello')
         expect(warn).not.toHaveBeenCalled()

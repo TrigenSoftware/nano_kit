@@ -41,7 +41,7 @@ type Replace = (ctx: FormatContext, text: string, params: Record<string, Signali
 /**
  * Creates a parameter interpolation formatter.
  * @param params - Parameter formatters keyed by placeholder name.
- * @returns Formatter that replaces `{key}` placeholders using provided parameter values.
+ * @returns Formatter that replaces `{key}` placeholders with formatted values, using an empty string for `undefined`.
  */
 export function params<const P extends ParamsFormats>(
   params: P
@@ -51,7 +51,7 @@ export function params<const P extends ParamsFormats>(
  * Creates a parameter interpolation formatter that first applies another formatter.
  * @param params - Parameter formatters keyed by placeholder name.
  * @param preformat - Formatter applied before replacing placeholders. `match` and `plural` inside it leave the placeholders of the parameters listed here to be replaced by these formatters.
- * @returns Formatter that replaces `{key}` placeholders using provided parameter values.
+ * @returns Formatter that replaces `{key}` placeholders with formatted values, using an empty string for `undefined`.
  */
 export function params<
   const P extends ParamsFormats,
@@ -81,23 +81,11 @@ export function params<
     const formatted = params[key](ctx, $get(values[key]))
 
     if (import.meta.env.DEV && formatted === undefined) {
-      console.warn(`[nano_kit/intl] Parameter "${key}" has no value: the message renders "undefined" in its place`)
+      console.warn(`[nano_kit/intl] Parameter "${key}" has no value, so its placeholder renders as an empty string`)
     }
 
-    return formatted as string
+    return (formatted ?? '') as string
   })
-  // Inside `rich` the values go in only after the tags of the message are found, so they are never read as tags
-  const replaceAll: Replace | undefined = keys.length
-    ? (ctx, text, values) => {
-      if (ctx.d) {
-        ctx.d.push(piece => fill(ctx, piece, values))
-
-        return text
-      }
-
-      return fill(ctx, text, values)
-    }
-    : undefined
 
   return (ctx: FormatContext, input?: F) => {
     const preformatted = (
@@ -109,22 +97,21 @@ export function params<
         : input
     ) as PreformatOutput
 
-    if (isFunction(preformatted)) {
-      return (values) => {
-        const text = preformatted(values)
+    return (values) => {
+      const text = isFunction(preformatted) ? preformatted(values) : preformatted
 
-        if (text === undefined || !replaceAll) {
-          return text
-        }
-
-        return replaceAll(ctx, text, values)
+      if (!text || !keys.length) {
+        return text
       }
-    }
 
-    if (preformatted === undefined || !replaceAll) {
-      return () => preformatted
-    }
+      // Inside `rich` the values go in only after the tags of the message are found, so they are never read as tags
+      if (ctx.d) {
+        ctx.d.push(piece => fill(ctx, piece, values))
 
-    return params => replaceAll(ctx, preformatted, params)
+        return text
+      }
+
+      return fill(ctx, text, values)
+    }
   }
 }
