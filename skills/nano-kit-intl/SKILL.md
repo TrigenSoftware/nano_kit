@@ -69,5 +69,6 @@ metadata:
 ## Pitfalls
 
 - A scheme key missing from the loaded data receives `undefined`; `text()` then yields `undefined` and `text('x')` the fallback.
+- Use `displayname({ type: 'currency' })` for a localized currency name. In `displayname('GBP', options)`, the first argument supplies a missing code. Set `options.fallback` to `'none'` to get `undefined` for a valid code with no name.
 - Read `$t` reactively (effects, hooks, `$t.$key`); a value cached in module scope misses locale and data changes.
 - `Intl.DurationFormat` and `Intl.ListFormat` depend on the runtime; check Node and browser support before relying on `duration` and `list`.
