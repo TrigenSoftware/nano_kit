@@ -70,7 +70,7 @@ export function relativetime(
  */
 export function relativetime(
   options?: RelativeTimeOptions
-): Format<Date | number | string | undefined, string | undefined>
+): Format<Date | number | string | undefined, string | undefined, RelativeTimeOptions>
 
 /**
  * Creates a relative time formatter in raw mode with a fallback value.
@@ -92,7 +92,7 @@ export function relativetime(
 export function relativetime(
   fallback: Date | number | string,
   options: RelativeTimeOptions
-): Format<Date | number | string | undefined, string | undefined>
+): Format<Date | number | string | undefined, string | undefined, RelativeTimeOptions>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function relativetime(

@@ -5,17 +5,19 @@ import type {
   AnyFormat,
   Format,
   FormatInput,
-  FormatOutput
+  SignalishProps
 } from './types.js'
+import {
+  type Formatter,
+  bindFormat
+} from './format.js'
 
 export type ChooseFormats<F extends Record<string, AnyFormat>> = {
-  [K in keyof F]: (value: FormatInput<F[K]> | null) => FormatOutput<F[K]>
+  [K in keyof F]: Formatter<F[K]>
 }
 
 export type ChooseArg<V> = [V] extends [Record<string, unknown>]
-  ? {
-    [K in keyof V]: Signalish<V[K]>
-  }
+  ? SignalishProps<V>
   : Signalish<V>
 
 /**
@@ -43,7 +45,7 @@ export function choose(
     const locale = ctx.$locale()
 
     for (const key in formats) {
-      bound[key] = value => formats[key](ctx, value)
+      bound[key] = bindFormat(ctx, formats[key])
     }
 
     return (value: unknown) => fn(bound, read(value), locale)

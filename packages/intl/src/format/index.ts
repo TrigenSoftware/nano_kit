@@ -17,7 +17,10 @@ export * from './list.js'
 export * from './displayname.js'
 export * from './rich.js'
 export * from './markup.js'
-export * from './format.js'
+export {
+  type Formatter,
+  format
+} from './format.js'
 export * from './params.js'
 export * from './wrap.js'
 export * from './choose.js'

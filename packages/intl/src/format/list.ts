@@ -20,7 +20,7 @@ export function list(
  */
 export function list(
   options?: Intl.ListFormatOptions
-): Format<Iterable<string> | undefined, string | undefined>
+): Format<Iterable<string> | undefined, string | undefined, Intl.ListFormatOptions>
 
 /**
  * Creates a list formatter in raw mode with a fallback value.
@@ -42,7 +42,7 @@ export function list(
 export function list(
   fallback: Iterable<string>,
   options: Intl.ListFormatOptions
-): Format<Iterable<string> | undefined, string | undefined>
+): Format<Iterable<string> | undefined, string | undefined, Intl.ListFormatOptions>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function list(

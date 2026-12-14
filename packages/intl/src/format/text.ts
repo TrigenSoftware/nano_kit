@@ -32,12 +32,12 @@ type Transform = (message: string | undefined, locale: string) => string | undef
  * @returns Formatter with transformed output.
  */
 /* @__NO_SIDE_EFFECTS__ */
-function transform<T>(
-  format: Format<T, string | undefined | FnWithParams<unknown>>,
+function transform<T, Options>(
+  format: Format<T, string | undefined | FnWithParams<unknown>, Options>,
   fn: Transform
-): Format<T, string | undefined | FnWithParams<unknown>> {
-  return (ctx, input) => {
-    const message = format(ctx, input)
+): Format<T, string | undefined | FnWithParams<unknown>, Options> {
+  return (ctx, input, options) => {
+    const message = format(ctx, input, options)
     const locale = ctx.$locale()
 
     return isFunction(message)
@@ -51,13 +51,13 @@ function transform<T>(
  * @param format - Formatter of a text, or of a message function like `params` or `plural`.
  * @returns Formatter with uppercased output.
  */
-export function uppercase<T>(
-  format: Format<T, string | undefined>
-): Format<T, string | undefined>
+export function uppercase<T, Options = never>(
+  format: Format<T, string | undefined, Options>
+): Format<T, string | undefined, Options>
 
-export function uppercase<T>(
-  format: Format<T, string>
-): Format<T, string>
+export function uppercase<T, Options = never>(
+  format: Format<T, string, Options>
+): Format<T, string, Options>
 
 export function uppercase<T, P>(
   format: Format<T, FnWithParams<P>>
@@ -75,13 +75,13 @@ export function uppercase<T>(
  * @param format - Formatter of a text, or of a message function like `params` or `plural`.
  * @returns Formatter with lowercased output.
  */
-export function lowercase<T>(
-  format: Format<T, string | undefined>
-): Format<T, string | undefined>
+export function lowercase<T, Options = never>(
+  format: Format<T, string | undefined, Options>
+): Format<T, string | undefined, Options>
 
-export function lowercase<T>(
-  format: Format<T, string>
-): Format<T, string>
+export function lowercase<T, Options = never>(
+  format: Format<T, string, Options>
+): Format<T, string, Options>
 
 export function lowercase<T, P>(
   format: Format<T, FnWithParams<P>>
@@ -99,13 +99,13 @@ export function lowercase<T>(
  * @param format - Formatter of a text, or of a message function like `params` or `plural`.
  * @returns Formatter with the first character uppercased.
  */
-export function capitalize<T>(
-  format: Format<T, string | undefined>
-): Format<T, string | undefined>
+export function capitalize<T, Options = never>(
+  format: Format<T, string | undefined, Options>
+): Format<T, string | undefined, Options>
 
-export function capitalize<T>(
-  format: Format<T, string>
-): Format<T, string>
+export function capitalize<T, Options = never>(
+  format: Format<T, string, Options>
+): Format<T, string, Options>
 
 export function capitalize<T, P>(
   format: Format<T, FnWithParams<P>>

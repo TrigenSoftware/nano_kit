@@ -146,6 +146,17 @@ describe('intl', () => {
       })
 
       describe('value', () => {
+        it('should forward the options of a call to a wrapped format', () => {
+          const amount = format(wrap(number({
+            style: 'currency',
+            currency: 'USD'
+          }), price => `Total ${price}`))(ctx)
+
+          expect(amount(12, {
+            currency: 'GBP'
+          })).toBe('Total £12.00')
+        })
+
         it('should pass the formatted value as is with the active locale', () => {
           const format = wrap(text(), (message, locale) => message?.toLocaleUpperCase(locale))
 

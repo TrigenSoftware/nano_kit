@@ -67,7 +67,7 @@ describe('intl', () => {
           type: 'region'
         }))(ctx)
 
-        expectTypeOf(name).returns.toEqualTypeOf<string>()
+        expectTypeOf(name(null)).toEqualTypeOf<string>()
         expect(name(null)).toBe('United Kingdom')
       })
 
@@ -75,6 +75,50 @@ describe('intl', () => {
         const name = displayname(currency)
 
         expect(name(ctx, 'QZZ')).toBe('QZZ')
+      })
+
+      it('should reflect a fallback override in the result of a direct call', () => {
+        const name = displayname('GBP', currency)
+        const missing = name(ctx, 'QZZ', {
+          fallback: 'none'
+        })
+
+        expectTypeOf(missing).toEqualTypeOf<string | undefined>()
+        expect(missing).toBeUndefined()
+        expectTypeOf(name(ctx, 'QZZ')).toEqualTypeOf<string>()
+        expect(name(ctx, 'QZZ')).toBe('QZZ')
+      })
+
+      it('should allow one call to disable the code fallback without repeating the type', () => {
+        const { messages } = intl(signal('en'), resolved({
+          priceForm: {}
+        }))
+        const [$t] = messages('priceForm', {
+          currencyName: format(displayname('GBP', currency))
+        })
+        const options = {
+          fallback: 'none'
+        } as const
+        const $fallback = signal<'code' | 'none'>('none')
+        const $name = $t.currencyName('QZZ', {
+          fallback: $fallback
+        })
+
+        expectTypeOf($name()).toEqualTypeOf<string | undefined>()
+        expect($name()).toBeUndefined()
+
+        $fallback('code')
+
+        expect($name()).toBe('QZZ')
+        expectTypeOf($t.currencyName('QZZ', {
+          fallback: signal<'code'>('code')
+        })()).toEqualTypeOf<string>()
+        expectTypeOf($t().currencyName('QZZ', options)).toEqualTypeOf<string | undefined>()
+        expectTypeOf($t.currencyName('QZZ')()).toEqualTypeOf<string>()
+        expectTypeOf($t().currencyName('GBP', {
+          style: 'short'
+        })).toEqualTypeOf<string>()
+        expect($t().currencyName('QZZ')).toBe('QZZ')
       })
 
       it('should distinguish a missing code from a code without a name', () => {

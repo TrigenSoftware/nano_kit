@@ -509,6 +509,63 @@ describe('intl', () => {
         expect($number()).toBe('42')
       })
 
+      it('should keep call options as the value and locale of a shortcut change', () => {
+        const $locale = signal('en-US')
+        const ctx = new IntlContext($locale, resolved(staticTranslations))
+        const [$t] = ctx.messages('settings', {
+          amount: format(number({
+            minimumFractionDigits: 1
+          }))
+        })
+        const $value = signal(12)
+        const $amount = $t.amount($value, {
+          minimumFractionDigits: 2
+        })
+
+        expect($amount()).toBe('12.00')
+        expect($t().amount(12)).toBe('12.0')
+
+        $value(34)
+
+        expect($amount()).toBe('34.00')
+
+        $locale('de-DE')
+
+        expect($amount()).toBe('34,00')
+        expect($t().amount(34, {
+          minimumFractionDigits: 2
+        })).toBe('34,00')
+      })
+
+      it('should follow signals and accessors in the options of a formatter shortcut', () => {
+        const ctx = new IntlContext(() => 'en-US', resolved(staticTranslations))
+        const [$t] = ctx.messages('settings', {
+          amount: format(number({
+            style: 'currency',
+            currency: 'USD'
+          }))
+        })
+        const $currency = signal('GBP')
+        const $digits = signal(2)
+        const options = {
+          currency: $currency,
+          minimumFractionDigits: () => $digits()
+        }
+        const $amount = $t.amount(12, options)
+
+        expect($amount()).toBe('£12.00')
+
+        $currency('EUR')
+
+        expect($amount()).toBe('€12.00')
+
+        $digits(0)
+
+        expect($amount()).toBe('€12')
+        expect($t().amount(12, options)).toBe('€12')
+        expect($t().amount(12)).toBe('$12.00')
+      })
+
       it('should react to locale changes in message formats', () => {
         const $locale = signal('en-US')
         const ctx = new IntlContext(
