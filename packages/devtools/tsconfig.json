@@ -1,9 +1,8 @@
 {
-  "extends": "./tsconfig.build.json",
-  "compilerOptions": {
-    "rootDir": "../../",
-    "allowJs": true
-  },
+  "extends": [
+    "./tsconfig.build.json",
+    "../../tsconfig.dev.json"
+  ],
   "include": [
     "src",
     ".storybook/**/*.ts",
@@ -11,5 +10,8 @@
     "*.js",
     "*.ts"
   ],
-  "exclude": []
+  "references": [
+    { "path": "../platform-web" },
+    { "path": "../store" }
+  ]
 }

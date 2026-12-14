@@ -1,17 +1,7 @@
 {
-  "extends": "../../tsconfig.json",
+  "extends": "../../tsconfig.build.json",
   "compilerOptions": {
-    "rootDir": "./src",
-    "outDir": "dist",
     "jsx": "react-jsx",
     "jsxImportSource": "preact"
-  },
-  "include": [
-    "src"
-  ],
-  "exclude": [
-    "**/*.config.ts",
-    "**/*.spec.ts",
-    "**/*.spec.tsx"
-  ]
+  }
 }

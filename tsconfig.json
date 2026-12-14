@@ -15,6 +15,7 @@
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     /* Emit */
+    "outDir": "./node_modules/.cache/tsc",
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
@@ -34,5 +35,33 @@
   },
   "files": [
     "vite-env.d.ts"
+  ],
+  "references": [
+    { "path": "./packages/agera" },
+    { "path": "./packages/devtools" },
+    { "path": "./packages/form" },
+    { "path": "./packages/intl" },
+    { "path": "./packages/kida" },
+    { "path": "./packages/next-router" },
+    { "path": "./packages/oxlint-plugin" },
+    { "path": "./packages/platform-web" },
+    { "path": "./packages/preact" },
+    { "path": "./packages/preact-form" },
+    { "path": "./packages/preact-router" },
+    { "path": "./packages/preact-ssr" },
+    { "path": "./packages/query" },
+    { "path": "./packages/react" },
+    { "path": "./packages/react-form" },
+    { "path": "./packages/react-router" },
+    { "path": "./packages/react-ssr" },
+    { "path": "./packages/router" },
+    { "path": "./packages/ssr" },
+    { "path": "./packages/store" },
+    { "path": "./packages/svelte" },
+    { "path": "./packages/svelte-form" },
+    { "path": "./packages/svelte-kit" },
+    { "path": "./packages/svelte-router" },
+    { "path": "./packages/svelte-ssr" },
+    { "path": "./packages/testing" }
   ]
 }

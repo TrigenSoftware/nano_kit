@@ -2359,12 +2359,9 @@ importers:
       svelte:
         specifier: 'catalog:'
         version: 5.57.2(@typescript-eslint/types@8.46.4)
-      svelte-check:
-        specifier: 'catalog:'
-        version: 4.7.7(picomatch@4.0.7)(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)
       typescript:
-        specifier: ^6.0.0
-        version: 6.0.3
+        specifier: 'catalog:'
+        version: 7.0.2
       vite:
         specifier: 'catalog:'
         version: 8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)

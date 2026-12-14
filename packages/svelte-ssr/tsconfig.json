@@ -1,13 +1,13 @@
 {
-  "extends": "./tsconfig.build.json",
-  "compilerOptions": {
-    "rootDir": "../../"
-  },
-  "include": [
-    "src",
-    "test",
-    "*.js",
-    "*.ts"
+  "extends": [
+    "./tsconfig.build.json",
+    "../../tsconfig.dev.json"
   ],
-  "exclude": []
+  "references": [
+    { "path": "../router" },
+    { "path": "../ssr" },
+    { "path": "../store" },
+    { "path": "../svelte" },
+    { "path": "../svelte-router" }
+  ]
 }

@@ -1,12 +1,11 @@
 {
-  "extends": "./tsconfig.build.json",
-  "compilerOptions": {
-    "rootDir": "../../"
-  },
-  "include": [
-    "src",
-    "*.js",
-    "*.ts"
+  "extends": [
+    "./tsconfig.build.json",
+    "../../tsconfig.dev.json"
   ],
-  "exclude": []
+  "references": [
+    { "path": "../platform-web" },
+    { "path": "../router" },
+    { "path": "../store" }
+  ]
 }

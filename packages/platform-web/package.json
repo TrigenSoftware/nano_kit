@@ -62,7 +62,7 @@
     "test:unit": "vitest run --coverage",
     "test:unit:watch": "vitest watch",
     "test:size": "size-limit",
-    "test:types": "tsc --noEmit",
+    "test:types": "tsc -b",
     "test": "run -p lint test:unit test:types"
   },
   "peerDependencies": {

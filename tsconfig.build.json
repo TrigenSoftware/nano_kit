@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist"
+  },
+  "include": [
+    "${configDir}/src"
+  ],
+  "exclude": [
+    "${configDir}/**/*.config.ts",
+    "${configDir}/**/*.spec.ts",
+    "${configDir}/**/*.spec.tsx"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": ".",
+    "outDir": "./node_modules/.cache/tsc",
+    "allowJs": true,
+    "emitDeclarationOnly": true
+  },
+  "files": [
+    "vite-env.d.ts",
+    "oxlint.config.ts"
+  ],
+  "include": [
+    "${configDir}/src",
+    "${configDir}/test",
+    "${configDir}/*.js",
+    "${configDir}/*.ts"
+  ],
+  "exclude": []
+}

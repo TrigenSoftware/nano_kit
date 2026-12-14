@@ -1,19 +1,8 @@
 {
-  "extends": "../../tsconfig.json",
+  "extends": "../../tsconfig.build.json",
   "compilerOptions": {
-    "rootDir": "./src",
-    "outDir": "dist",
     "jsx": "preserve",
     "module": "preserve",
     "moduleResolution": "bundler"
-  },
-  "include": [
-    "src"
-  ],
-  "exclude": [
-    "**/*.config.ts",
-    "**/*.spec.ts",
-    "**/*.spec.tsx",
-    "test"
-  ]
+  }
 }

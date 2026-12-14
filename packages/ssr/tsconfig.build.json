@@ -1,15 +1,6 @@
 {
-  "extends": "../../tsconfig.json",
+  "extends": "../../tsconfig.build.json",
   "compilerOptions": {
-    "allowJs": true,
-    "rootDir": "./src",
-    "outDir": "dist"
-  },
-  "include": [
-    "src"
-  ],
-  "exclude": [
-    "**/*.config.ts",
-    "**/*.spec.ts"
-  ]
+    "allowJs": true
+  }
 }
