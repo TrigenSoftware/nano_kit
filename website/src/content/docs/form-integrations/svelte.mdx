@@ -117,11 +117,13 @@ The component of the form calls a function for the form and a function for every
 
 ## Fields
 
-A function of a field takes the field and returns a signal with the props for its control and the signal with the errors of the field. Every function puts into the props:
+Each field binding returns a signal with the control props and a signal with the field errors.
 
-- the value of the field and `oninput` that writes the field;
-- `onblur` that checks the field as the control is left;
-- `aria-invalid` that tells whether the field has errors.
+- The control receives the field value and writes changes through `oninput`.
+- `onblur` checks the field when focus leaves the control and keeps any errors already shown.
+- `aria-invalid` indicates whether the field has errors.
+
+A server error stays visible on blur, so a link in the message can receive focus and clicks. Changing the value clears the error. A new submit checks every field again.
 
 The second argument is the props of your own. They get to the control as they are, and a handler among them is called after the one of the binding, so by then the field already holds the new value:
 

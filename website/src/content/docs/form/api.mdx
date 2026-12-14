@@ -206,13 +206,15 @@ const $unmetRules = failures($password)
 
 ## Actions
 
-### `validate(fields)`
+### `validate(fields, keepErrors?)`
 
-Checks the fields and marks them: a field that fails tells its errors until it is changed. Returns whether every field has passed.
+Checks the fields and marks each one as passed or failed. Returns `true` if every field passed.
+
+By default, a check replaces any errors written from outside with the result of the validators. With `keepErrors` set to `true`, validation skips fields already showing errors and checks the rest. This applies to each field in a set independently. The result is `false` if any field keeps an error.
 
 ```ts
 validate(fields)
-validate(fields.$email)
+validate(fields.$email, true) // Keep a server error when focus leaves the input
 validate(steps.account)
 ```
 

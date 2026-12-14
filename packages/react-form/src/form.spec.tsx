@@ -246,7 +246,7 @@ describe('react-form', () => {
         expect(document.activeElement).toBe(container.querySelector('input[name=email]'))
       })
 
-      it('should move focus to a field its handler has given an error', async () => {
+      it('should focus the field with a server error and keep the error when focus leaves', async () => {
         const store = login()
         const taken = form(store.fields, () => {
           store.fields.$password.$errors(['required'])
@@ -264,7 +264,14 @@ describe('react-form', () => {
         store.fields.$password('secret')
         await submit(container.querySelector('form')!)
 
-        expect(document.activeElement).toBe(container.querySelector('input[name=password]'))
+        const password = container.querySelector('input[name=password]')!
+
+        expect(document.activeElement).toBe(password)
+
+        act(() => container.querySelector('button')!.focus())
+
+        expect(password.getAttribute('aria-invalid')).toBe('true')
+        expect(store.fields.$password.$errors()).toEqual(['required'])
       })
 
       it('should leave focus where it is after an attempt that has passed', async () => {

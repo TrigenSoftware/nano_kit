@@ -16,7 +16,8 @@ import {
 } from './field.js'
 import {
   invalid,
-  valid
+  valid,
+  validate
 } from './fields.js'
 import { fieldset } from './fieldset.js'
 import { form } from './form.js'
@@ -244,7 +245,7 @@ describe('form', () => {
       expect(fields.$email.$errors()).toEqual([])
     })
 
-    it('should let the next attempt through', async () => {
+    it('should keep a refusal on blur and let the next attempt through', async () => {
       const fields = signUp()
       const onSubmit = vi.fn((): void => {
         throw new Error('EMAIL_TAKEN')
@@ -252,6 +253,9 @@ describe('form', () => {
       const [{ submit }] = form(fields, onSubmit)
 
       await submit()
+      expect(validate(fields.$email, true)).toBe(false)
+      expect(fields.$email.$errors()).toEqual(['EMAIL_TAKEN'])
+
       onSubmit.mockImplementation(() => {})
 
       expect(await submit()).toBe(true)

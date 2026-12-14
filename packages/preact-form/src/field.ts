@@ -40,8 +40,8 @@ function input<T>(
 }
 
 /**
- * Bind a field to a control: the control tells whether the field has errors, and the field is checked
- * as the control is left. The value and what changes it are up to the control.
+ * Bind a field to a control. Leaving the control checks the field and keeps any errors already shown.
+ * The value and what changes it are up to the control.
  * @param $field - The field.
  * @param props - Props to pass to the control. A handler among them is called after the one of the hook.
  * @returns A tuple of the props of the control and the errors of the field.
@@ -59,7 +59,7 @@ export function useFormField<T, E, P extends object = object>(
       onBlur: chain<Parameters<FocusEventHandler<EventTarget>>>((event) => {
         // Focus that moves between the parts of a control does not leave it
         if (!(event.currentTarget as Node).contains(event.relatedTarget as Node | null)) {
-          validate($field)
+          validate($field, true)
         }
       }, props?.onBlur)
     } as P & FormFieldProps,
