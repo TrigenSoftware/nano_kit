@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.5.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.4.0...v5.5.0) (2026-12-15)
+
+### Bug Fixes
+
+* keep server errors when focus leaves a field ([#476](https://github.com/TrigenSoftware/nano_kit/issues/476)) ([19699ab](https://github.com/TrigenSoftware/nano_kit/commit/19699abc728c42246cfb3c3e02318aecbc5ebf51)), closes [#472](https://github.com/TrigenSoftware/nano_kit/issues/472)
+
 ## [5.4.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.3.0...v5.4.0) (2026-12-08)
 
 ### Features

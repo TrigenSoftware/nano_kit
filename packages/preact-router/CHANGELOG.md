@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.5.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.0...v5.5.0) (2026-12-15)
+
+### Features
+
+* add `blocker` and `useBlocker` to ask about unsaved changes before leaving a page ([#478](https://github.com/TrigenSoftware/nano_kit/issues/478)) ([0102075](https://github.com/TrigenSoftware/nano_kit/commit/0102075de223b7594633f77c21f9892228d07531))
+
 ## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-06)
 
 ### Features

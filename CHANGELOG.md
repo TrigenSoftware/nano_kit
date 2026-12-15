@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.5.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.4.0...v5.5.0) (2026-12-15)
+
+### Features
+
+* **intl:** accept per-call options in `format` and `choose` ([#474](https://github.com/TrigenSoftware/nano_kit/issues/474)) ([0935db0](https://github.com/TrigenSoftware/nano_kit/commit/0935db0c6579fb77a30e490aaa893d451e9f3fa4)), closes [#469](https://github.com/TrigenSoftware/nano_kit/issues/469)
+* **intl:** add `displayname` for localized names of currencies, regions, languages and scripts ([#473](https://github.com/TrigenSoftware/nano_kit/issues/473)) ([12fcf11](https://github.com/TrigenSoftware/nano_kit/commit/12fcf11adc29f716e464a113e7c42629b1b5585e)), closes [#470](https://github.com/TrigenSoftware/nano_kit/issues/470)
+* **router,react-router,preact-router,svelte-router:** add `blocker` and `useBlocker` to ask about unsaved changes before leaving a page ([#478](https://github.com/TrigenSoftware/nano_kit/issues/478)) ([0102075](https://github.com/TrigenSoftware/nano_kit/commit/0102075de223b7594633f77c21f9892228d07531))
+
+### Bug Fixes
+
+* **form,react-form,preact-form,svelte-form:** keep server errors when focus leaves a field ([#476](https://github.com/TrigenSoftware/nano_kit/issues/476)) ([19699ab](https://github.com/TrigenSoftware/nano_kit/commit/19699abc728c42246cfb3c3e02318aecbc5ebf51)), closes [#472](https://github.com/TrigenSoftware/nano_kit/issues/472)
+* **intl:** replace missing values in `params` with an empty string ([#471](https://github.com/TrigenSoftware/nano_kit/issues/471)) ([f4f0e61](https://github.com/TrigenSoftware/nano_kit/commit/f4f0e612a20df3ecac93bd0fee9091bbdf5c15f8)), references [#470](https://github.com/TrigenSoftware/nano_kit/issues/470)
+
 ## [5.4.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.3.0...v5.4.0) (2026-12-08)
 
 ### Features
