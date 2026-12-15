@@ -1,6 +1,6 @@
 ---
 name: nano-kit-store
-description: How to use @nano_kit/store, the signals-based state management core of Nano Kit. Covers signals, computed values, effects, mountable stores with lifecycle hooks, dependency injection with injectable store factories, async tasks, SSR hydration, storage-backed and external signals, structured state helpers, functional operators, testing and the DevTools panel. Apply when writing, reviewing or testing stores and business logic built on @nano_kit/store. Every other nano_kit skill refers here for the reactive core instead of repeating it.
+description: Signals-based state management with @nano_kit/store, the core of Nano Kit. Apply when writing, reviewing or testing stores and business logic, signals, computed values, effects, async state, dependency injection or SSR hydration on any @nano_kit package, and when inspecting stores with the DevTools.
 license: MIT
 compatibility:
   - Claude Code
@@ -32,16 +32,16 @@ metadata:
 
 # @nano_kit/store
 
-`@nano_kit/store` is the signals core of Nano Kit: signals, computeds, effects, mountable stores with lifecycle hooks, dependency injection, async helpers and SSR hydration. Every other nano_kit package builds on it, and their skills point here instead of repeating it.
+The signals core of Nano Kit: signals, computeds, effects, mountable stores with lifecycle hooks, dependency injection, async helpers and SSR hydration.
 
 ## Reference
 
-`DOCS.md` next to this file is the documentation of the released package as published on https://nano-kit.js.org, generated from the site sources. Read its relevant sections for exact signatures, options and examples before writing code. This skill adds only what the documentation leaves open: conventions, which tool to pick for which job, and pitfalls.
+`DOCS.md` next to this file is the documentation of the released package from https://nano-kit.js.org. Read its relevant sections for exact signatures, options and examples before writing code.
 
 ## Mental model
 
-- State is many small signals, not one object: one signal per independent piece of state. A cohesive entity (a user, a list) in one signal is fine.
-- A store is a factory named `Something$`: usually a function that creates signals and actions and returns them as an object, sometimes a class extending `Injectable$` whose fields hold them. Stores get their dependencies through `inject()` so that tests, SSR requests and platforms can swap them.
+- One signal per independent piece of state, not one object for all of it. A cohesive entity (a user, a list) in one signal is fine.
+- A store is a factory named `Something$`: usually a function that returns its signals and actions as an object, sometimes a class extending `Injectable$` whose fields hold them. Stores get their dependencies through `inject()`, so tests, SSR requests and platforms can swap them.
 - Resources (timers, sockets, requests) live in the lifecycle of a mountable signal, not in components: `onMount` opens them when the first consumer appears and its cleanup closes them after the last one leaves.
 - Components only read signals and call actions. Derived values, validation and requests are computeds and actions in a store.
 
@@ -71,8 +71,8 @@ export class Api$ extends Injectable$ {
 
 ## Which tool for which job
 
-- React to state with `effect` in stores and with the framework hooks in components. The callback subscriptions (`subscribe`, `subscribeAny`, `listen`, `observe`) exist for adapters and bindings; in app code `effect` and `onMountEffect` track and clean up for you.
-- Wrap every store action in `action`, including one that only writes today. An effect that calls the action then never subscribes to what the action reads, now or after the next refactor.
+- React to state with `effect` and `onMountEffect` in stores and with the framework hooks in components: they track and clean up for you, callback subscriptions do not.
+- Wrap every store action in `action`, including one that only writes today: an effect that calls it then never subscribes to what it reads, now or later.
 - "Fetch when the parameters change while someone is looking" is `onMountEffect` on a mountable result signal: read the parameters inside the effect, do the request in an `action`, and attach it to the result signal with `task`, so SSR and tests wait for it.
 - `computed` for anything derived, and keep it pure; side effects belong in `effect` or `onMount`.
 - One-off async values: `resolved`. Remote data that needs caching, deduplication and invalidation: `@nano_kit/query` (skill `nano-kit-query`).
@@ -80,8 +80,8 @@ export class Api$ extends Injectable$ {
 - A local value that must also follow a read-only source (a search field that starts from the URL): `latest` over both, so typing wins over the URL and navigation wins over typing.
 - Many consumers asking the same question about one value (which row is selected): `selector` instead of a computed per consumer.
 - Rate limiting: `paced` when the signal itself should be written at a limited rate, `pace` inside a `computed` for a limited read of another signal.
-- What has to happen at once as a signal comes into use or goes out of it, with no delay to wait out, such as a form reset as its view goes: `onStart` and `onStop`. `onMount` delays the unmount, which suits work a quick remount should not restart.
-- The low-level exports (the raw lifecycle hook `onMounted`; `subscribe`, `subscribeAny`, `listen`, `observe`; `start`, `exec`; `readonly`; `getContext`; `external` and `stored`) are for adapters, framework bindings and tests. Reaching for them inside an app store is a sign that the design is off. `start` and `exec` are how a test mounts a store.
+- What has to happen at once as a signal comes into use or goes out of it, such as a form reset as its view goes: `onStart` and `onStop`. `onMount` delays the unmount, which suits work a quick remount should not restart.
+- The low-level exports (the raw lifecycle hook `onMounted`; `subscribe`, `subscribeAny`, `listen`, `observe`; `start`, `exec`; `readonly`; `getContext`; `external` and `stored`) are for adapters, framework bindings and tests. Needing one inside an app store is a sign that the design is off. `start` and `exec` are how a test mounts a store.
 
 ## Dependency injection
 
@@ -89,8 +89,8 @@ export class Api$ extends Injectable$ {
 - Inject stores into stores and components; provide services (transport, cookies, navigation) at the root, so a test replaces them with `provide(Token$, mock)` instead of module mocking.
 - Swap an implementation for stories and tests with `provideAs(Api$, MockApi$)`: the mock is an injectable like any store and injects what it needs.
 - A store nobody provides is shared as widely as its inputs allow: it lives in the deepest context that provides something it reads. For an instance per subtree (an editor per list item), provide the item's token in a nested context: the stores that read it get their own instance there, everything else stays shared.
-- A token is one instance in its context. A second view of the same data with state of its own in the same context, such as a dialog's list with a search apart from the page's list under it, is a second factory, a token of its own, that builds the store the same way, through a builder both call. Its queries meet the first view's in the query cache by key, so neither copies the other's data.
-- A token without a sensible default should throw `DependencyNotFound`, so misconfiguration is loud.
+- A token is one instance in its context. A second view of the same data with state of its own in the same context, such as a dialog's list with a search apart from the page's list, is a second factory, a token of its own, that builds the store through a builder both call. Their queries meet in the query cache by key, so neither copies the other's data.
+- A token without a sensible default should throw `DependencyNotFound`.
 - Keep `inject()` inside factories, `run(context, fn)` or framework hooks; outside a context it throws.
 
 ## SSR
@@ -98,7 +98,7 @@ export class Api$ extends Injectable$ {
 - Register the signals the server must ship with `hydratable`; pass a codec only for values that do not survive JSON.
 - The server waits for the tasks of the signals a page returns and of everything they depend on, and for nothing else: a request that no returned signal leads to is not started at all, and renders as before any request, with no data and nothing loading.
 - `isHydrated` is cleared by the signal's own next change and knows nothing about parameters. A guard that skips a fetch after hydration must remember which input the hydrated value belongs to, otherwise the first parameter change after hydration fetches nothing.
-- Hydration ids are global to the snapshot, not per store: prefix them with the store name (`user.profile`), two signals with one id overwrite each other.
+- Hydration ids are global to the snapshot, not per store: prefix them with the store name (`user.profile`), as two signals with one id overwrite each other.
 
 ## Testing
 
@@ -107,12 +107,12 @@ export class Api$ extends Injectable$ {
 
 ## DevTools
 
-`@nano_kit/devtools` is the way to look into the stores of a running app: its signals with their values and links, their lifecycle, and a log of every transaction. Install it as a dev dependency and call `devtools()` once behind the development flag of the bundler, imported before the modules that create stores so their signals are named from the start; the guarded call folds away in production. Stores need nothing for it, and there is no API to name a signal: the panel names each one after the store factory, component or file it was created in, one more reason to keep factories named `Something$`.
+`@nano_kit/devtools` shows the signals of a running app with their values, links and lifecycle, and a log of every transaction. Install it as a dev dependency and call `devtools()` once behind the development flag of the bundler, imported before the modules that create stores, so their signals are named from the start; the guarded call folds away in production. There is no API to name a signal: the panel names each one after the store factory, component or file it was created in.
 
 ## Pitfalls
 
 - Effects and the callback of `resolved` track only synchronous reads: a signal read after an `await` or inside a timer callback is not a dependency. Read what you need first or pass it as an argument.
 - Writing the same value does not notify, and mutating an object in place keeps the same reference: replace the value, or notify with `trigger` when mutation is deliberate.
-- Creating signals inside a render function creates a new store on every render. Create them in factories and read them through the framework hook.
-- Forgetting `mountable()` means `onMount` and `onMountEffect` never fire.
+- Create signals in factories and read them through the framework hook: one created inside a render function is new on every render.
+- Without `mountable()`, `onMount` and `onMountEffect` never fire.
 - Reading `window`, `document` or storage while creating a store or in `onMount` breaks SSR, because the server mounts the stores it awaits. Use `@nano_kit/platform-web` signals, they have server fallbacks.

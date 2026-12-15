@@ -1,6 +1,6 @@
 ---
 name: nano-kit-react-ssr
-description: How to server-render a React + Nano Kit app with @nano_kit/react-ssr on Vite. Covers the app index file with routes and pages, the Vite plugin and its options, the renderer and production HTTP server, page-level Stores$ and Head$ exports, request-bound cookies, locale, user agent and forwarded headers, redirects and status codes, query cache dehydration, custom renderer and client entries, and what the client build strips. Apply when adding SSR to a React app that uses @nano_kit/react-router, or when changing an existing @nano_kit/react-ssr setup. For signals, DI and hydratable see nano-kit-store; for routing see nano-kit-react-router.
+description: Server rendering of a React app on Nano Kit with @nano_kit/react-ssr and Vite. Apply when adding SSR to an app with @nano_kit/react-router, changing its setup or its server, or working with its redirects, status codes, cookies, error page, forwarded headers or hydration mismatches.
 license: MIT
 compatibility:
   - Claude Code
@@ -38,17 +38,17 @@ metadata:
 
 # @nano_kit/react-ssr
 
-`@nano_kit/react-ssr` renders a React app built on `@nano_kit/react-router` on the server with Vite: a plugin that builds client, renderer and server entries, a renderer that awaits page stores, collects head tags and cookies, and a client entry that hydrates. Routing is described in the `nano-kit-react-router` skill, stores and hydration in `nano-kit-store`.
+Server rendering of an app on `@nano_kit/react-router` with Vite: a plugin that builds client, renderer and server entries, a renderer that awaits page stores, collects head tags and cookies, and a client entry that hydrates. For routing see the `nano-kit-react-router` skill, for stores, DI and hydration `nano-kit-store`.
 
 ## Reference
 
-`DOCS.md` next to this file is the documentation of the released packages as published on https://nano-kit.js.org, generated from the site sources. Read it for the plugin options, the renderer API, the client entry and the request-bound tokens before writing code. This skill adds only conventions, choices and pitfalls.
+`DOCS.md` next to this file is the documentation of the released packages from https://nano-kit.js.org. Read it for the plugin options, the renderer API, the client entry and the request-bound tokens before writing code.
 
 ## App shape
 
 - One index file exports `routes` and `pages`; the plugin, the renderer and the client entry all read it.
 - Every store is an injectable factory, never a module-level signal: one process serves many requests and each request gets its own `InjectionContext`.
-- Page and layout modules export `Stores$` (the accessors the server must await and dehydrate) and `Head$` next to the default component; layout and page factories are merged, and a page's `title`, `lang`, `dir` and `meta` (told apart by `name` or `property`) replace the layout's, so the server never sends a default tag next to the page's one.
+- Page and layout modules export `Stores$` (the accessors the server must await and dehydrate) and `Head$` next to the default component; layout and page factories are merged, head tags by the rules of the `nano-kit-react-router` skill.
 - Select services that differ between browser and server with `import.meta.env.SSR`, and keep server-only code behind it.
 - `Stores$` and `StatusCode$` are server-only: the plugin removes them from the client build, but only from a module with a default export. Keep a page's default export in the same file as its `Stores$`; an index file that adds the default export over `export *` leaves them in the client build.
 

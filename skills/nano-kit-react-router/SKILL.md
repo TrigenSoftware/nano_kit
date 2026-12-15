@@ -1,6 +1,6 @@
 ---
 name: nano-kit-react-router
-description: How to route a React app with @nano_kit/react-router and the @nano_kit/router core it re-exports. Covers route tables, browser and virtual navigation, location and parameter signals, pages, layouts, code splitting, the DI tokens and hooks, typed Link components with preloading and aria-current, document head management, page title announcements for screen readers, scroll utilities, page-level Stores$ and Head$ exports for SSR, and testing with virtual navigation. Apply when adding or changing routing, links or URL-derived state in a React app built on Nano Kit. For signals, stores and DI see the nano-kit-store skill.
+description: Routing in a React app with @nano_kit/react-router. Apply when adding, changing or testing routes, links, layouts, lazy pages, a 404 or an error page, navigation, state kept in the URL, page titles, head tags or scroll in an app on Nano Kit.
 license: MIT
 compatibility:
   - Claude Code
@@ -36,11 +36,11 @@ metadata:
 
 # @nano_kit/react-router
 
-`@nano_kit/router` is a small signal-based router: the current location is a signal, routes are a typed table, pages and layouts are matched into a page signal, and links, head tags and scroll are utilities on top. `@nano_kit/react-router` re-exports it and adds the React pieces. Signals, stores and DI are described in the `nano-kit-store` skill, component bindings in `nano-kit-react`.
+`@nano_kit/router` is a signal-based router: the current location is a signal, routes are a typed table, pages and layouts are matched into a page signal, and links, head tags and scroll are utilities on top. `@nano_kit/react-router` re-exports it and adds the React pieces. For signals, stores and DI see the `nano-kit-store` skill, for component bindings `nano-kit-react`.
 
 ## Reference
 
-`DOCS.md` next to this file is the documentation of the released packages as published on https://nano-kit.js.org, generated from the site sources. Read it for the route syntax, tokens, hooks, components and descriptors before writing code. This skill adds only conventions, choices and pitfalls.
+`DOCS.md` next to this file is the documentation of the released packages from https://nano-kit.js.org. Read it for the route syntax, tokens, hooks, components and descriptors before writing code.
 
 ## Setup contract
 
@@ -71,9 +71,8 @@ metadata:
 
 ## Pitfalls
 
-- Forgetting `as const` on the route table loses parameter typing for `params`, `paths` and `Link`.
+- Without `as const`, the route table loses parameter typing for `params`, `paths` and `Link`.
 - `App`, `usePage`, `useSyncHead`, `useTitle` and `useTitleAnnouncer` need `Page$`; `useLinkComponentPreload` needs `Pages$`.
 - Next.js announces route changes itself: with `@nano_kit/next-router`, do not add `useTitleAnnouncer`.
 - The `Link` built with `linkComponent` and the DI `Link` are different components; do not mix the hooks of one with the settings of the other.
-- `useSyncHead` belongs in the outermost layout, once; calling it per page re-syncs the same descriptors repeatedly.
 - Splat values are not encoded by the path builders; encode user input before building a splat path.

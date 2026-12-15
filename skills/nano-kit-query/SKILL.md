@@ -1,6 +1,6 @@
 ---
 name: nano-kit-query
-description: How to fetch, cache and mutate remote data with @nano_kit/query, the data layer built on @nano_kit/store signals. Covers the client and its settings, typed cache keys, reactive queries, mutations, operations and infinite queries, request context hooks, cache reads and optimistic updates, revalidate versus invalidate, entities, retries, cancellation, revalidation triggers, persistence, SSR dehydration and testing. Apply when loading server data, submitting changes or managing cached state in a Nano Kit app. For signals, stores, DI and hydration internals see the nano-kit-store skill.
+description: Loading, caching and changing remote data with @nano_kit/query. Apply when fetching server data, also in SSR, submitting changes, paginating, retrying or cancelling requests, refreshing, persisting or normalizing cached data, making optimistic updates or testing any of it in a Nano Kit app.
 license: MIT
 compatibility:
   - Claude Code
@@ -32,11 +32,11 @@ metadata:
 
 # @nano_kit/query
 
-`@nano_kit/query` is the data layer on top of `@nano_kit/store`: cached, deduplicated queries bound to reactive parameters, mutations, operations, infinite queries and SSR hydration of the cache. Signals, effects, stores and DI are described in the `nano-kit-store` skill.
+The data layer on top of `@nano_kit/store`: cached, deduplicated queries bound to reactive parameters, mutations, operations, infinite queries and SSR hydration of the cache. For signals, effects, stores and DI see the `nano-kit-store` skill.
 
 ## Reference
 
-`DOCS.md` next to this file is the documentation of the released package as published on https://nano-kit.js.org, generated from the site sources. Read its relevant sections for exact signatures, settings and examples before writing code. This skill adds only conventions, choices and pitfalls.
+`DOCS.md` next to this file is the documentation of the released package from https://nano-kit.js.org. Read its relevant sections for exact signatures, settings and examples before writing code.
 
 ## Which primitive for which job
 
@@ -46,6 +46,7 @@ metadata:
 - `infinite`: pages behind a cursor; a parameter change restarts from the first page, while revalidation refetches every loaded page, so it is safe on a long list.
 - `preserve`: search results or a filtered list that must stay on screen while the next key loads. Take what the shown data was found by from the parameters of its key, not from the input, which runs ahead. Give it a predicate when preserved data must not cross a scope, such as another account, or should give way to an error: by default it stays after a failed request.
 - Create the client once per app as an injectable `Client$()` factory with the extensions the app needs (`mutations()`, `infinites()`, `operations()`, `keys()`) and `hydratable()` when the app renders on the server.
+- `revalidateOn` with the visibility, network and interval signals keeps data fresh; `retryOnError` and `abortable` handle flaky and superseded requests.
 
 ## Keys and parameters
 
@@ -57,22 +58,18 @@ metadata:
 
 ## Cache updates
 
-- After a mutation, `revalidate` the affected keys: cached data stays visible while the refetch runs. `invalidate` blanks the entries and causes loading flashes; use it for session changes and hard resets.
+- After a mutation, `revalidate` the affected keys: cached data stays visible while the refetch runs. `invalidate` blanks the entries: use it for session changes and hard resets.
 - After a create, write the new item under its own key with `$data`: the page that opens on it shows it at once while its own request confirms it.
 - With entities, give the query of one item the entity id from its parameters, `entities(XEntity, ([id]) => id)`: until its own data comes, it shows the entity, so an item opened from a list shows at once. A create then needs no write to the key: write the entity, or give the create mutation `entities(XEntity)`, which writes it.
 - Optimistic update: write the cache first, register the revert with the error callback of the request context, then send the request.
 - A plain revert puts back the whole value and drops what was written since. When other writes can reach the entry while the request is in flight, such as a second press or a change to another field, give `$data` the function that undoes only this change.
-- The function that undoes a `drop` is ready-made: `restore` for arrays, `restorePages` for infinite pages. They put items back at their previous index in the data as it is by now, and leave it alone when a refetch has already brought them back.
+- The undo of a `drop` is ready-made, `restore` for arrays and `restorePages` for infinite pages. They put items back at their previous index in the data as it is by now, and leave it alone when a refetch has already brought them back.
 - `eachKeyBuilder(...)` sweeps every registered builder at once; on login, logout or locale change invalidate everything except keys that must survive, such as translations.
 - A builder passed to `revalidate`, `invalidate` or `$data` reaches its whole shard. To reach only the entries with some parameters, add the `keys()` extension and pick them by `key.params` in `eachKey(Key, key => ...)`.
 
-## Settings that matter
-
-- `revalidateOn` with the visibility, network and interval signals keeps data fresh; `retryOnError` and `abortable` handle flaky and superseded requests.
-
 ## SSR
 
-- `hydratable()` is the whole SSR setup of the client: it dehydrates the cache on the server and restores it in the browser. Waiting needs no setup, every query attaches its request to its data signal.
+- `hydratable()` is the whole SSR setup of the client: it dehydrates the cache on the server and restores it in the browser. Waiting needs no setup: every query attaches its request to its data signal.
 - Return the query data signals, or computeds over them, from page-level `Stores$` factories (see the `nano-kit-react-ssr` skill): the renderer waits only for what the returned signals depend on.
 
 ## Testing
@@ -82,7 +79,7 @@ metadata:
 
 ## Pitfalls
 
-- A query without an observer never fetches. Return its data signal to the UI or `start` it; `await` on it does nothing.
+- `await` on a query does nothing, and without an observer it never fetches: return its data signal to the UI or `start` it.
 - `mutate` resolves to `undefined` when the call was muted (a call still loading, or the mutation disabled). Destructure with a fallback or check the loading state first.
 - `mutate` never rejects: a failure comes back in the `[data, error]` pair. Where the caller expects a throw, like the handler of a form of `@nano_kit/form`, wrap the call in `unwrap`. Without it a failed request looks like a passed one there.
 - To run calls one after another, `await previous(ctx)` in the fetcher and give mutations and operations `dedupe(false)`: otherwise a call made while one is in flight is dropped before it can wait.

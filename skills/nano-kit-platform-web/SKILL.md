@@ -1,6 +1,6 @@
 ---
 name: nano-kit-platform-web
-description: How to use @nano_kit/platform-web, the reactive browser API helpers for Nano Kit. Covers localStorage, sessionStorage, cookie and BroadcastChannel backed signals, media queries, window and document state signals (size, scroll, online, visibility, orientation, fullscreen, pixel ratio), permissions and geolocation, and the universal tokens CookieStore$, Locales$, UserAgent$ and ForwardedHeaders$ with their server implementations (VirtualCookieStore, parseLocales, serializeCookies) for SSR and tests. Apply when a store needs browser state, persisted settings, cookies or locale detection that must also work during server rendering. For signals, stored signals, codecs and DI see the nano-kit-store skill.
+description: Browser APIs as signals with @nano_kit/platform-web. Apply when a store needs persisted settings, localStorage, sessionStorage, cookies, media queries, window or document state, permissions, geolocation, messages between tabs, the user agent, the locale or forwarded headers, also in SSR and tests.
 license: MIT
 compatibility:
   - Claude Code
@@ -33,11 +33,11 @@ metadata:
 
 # @nano_kit/platform-web
 
-`@nano_kit/platform-web` wraps browser APIs in `@nano_kit/store` signals: storage-backed settings, media queries, window and document state, permissions, geolocation, cookies, cross-tab messages, locale and user agent. Signals, stores and DI are described in the `nano-kit-store` skill.
+Browser APIs as `@nano_kit/store` signals: storage-backed settings, media queries, window and document state, permissions, geolocation, cookies, cross-tab messages, locale and user agent. For signals, stored signals, codecs and DI see the `nano-kit-store` skill.
 
 ## Reference
 
-`DOCS.md` next to this file is the documentation of the released package as published on https://nano-kit.js.org, generated from the site sources. Read it for the helpers, their overloads and examples before writing code. This skill adds only conventions, choices and pitfalls.
+`DOCS.md` next to this file is the documentation of the released package from https://nano-kit.js.org. Read it for the helpers, their overloads and examples before writing code.
 
 ## Which helper for which job
 
@@ -54,7 +54,7 @@ metadata:
 - Stores inject the tokens (`CookieStore$`, `Locales$`, `UserAgent$`) instead of reading globals, so the same store runs in the browser, on the server and in tests.
 - A service that calls an API on behalf of the reader sends `ForwardedHeaders$` with every request, without checking where it runs: it holds none in the browser and, during SSR, what the server chose to forward, such as `X-Forwarded-For` built with `forwardedFor` of the SSR renderer. Keep `Cookie` and `Authorization` out of it: the token reaches every store.
 - On the server the SSR layers provide the tokens per request (the `inject` options of the Vite plugins, the SvelteKit adapter); provide `VirtualCookieStore` and `parseLocales(header)` yourself in custom setups and tests. Without a provider `CookieStore$` resolves to the missing global and the first read throws.
-- Storage helpers, media queries and the singletons have server fallbacks (inert storage, the `fallback` argument, `NaN`, `true`, `false` or `undefined`), so reading them during SSR is safe; the values just are not the browser's.
+- Storage helpers, media queries and the singletons have server fallbacks (inert storage, the `fallback` argument, `NaN`, `true`, `false` or `undefined`), so reading them during SSR is safe, but the values are not the browser's.
 
 ## Testing
 
