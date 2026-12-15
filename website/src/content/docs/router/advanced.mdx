@@ -323,11 +323,52 @@ if (!restored) {
 }
 ```
 
+## Unsaved Changes
+
+### `blocker`
+
+`blocker` keeps a user from losing unsaved changes: while its condition is met, a transition to another page is held until the user answers whether to leave. The integrations wrap it in a hook that lives as long as the component with the form: [`useBlocker`](/router-integrations/react#usenavigationblocker--useblocker) for React and Preact, [`getBlocker`](/router-integrations/svelte#getnavigationblocker--getblocker) for Svelte.
+
+```ts
+import { signal } from '@nano_kit/store'
+import { blocker, browserNavigation } from '@nano_kit/router'
+
+const [$location, navigation] = browserNavigation(routes)
+const $dirty = signal(false)
+const [$blocked, proceed, cancel, listen] = blocker(navigation, $dirty)
+
+/* Start holding transitions */
+const stop = listen()
+
+$dirty(true)
+navigation.push('/')
+
+$blocked() // true, the page is still the same
+
+/* Go on with the held transition, or stay with cancel() */
+proceed()
+
+/* Stop holding transitions */
+stop()
+```
+
+The condition is a signal or any other accessor, read on every transition. [`dirty(fields)`](/form/api#dirtyfields) of `@nano_kit/form` is such a signal, ready to pass.
+
+Once the signal turns false, the held transition goes on by itself. So a "Save and leave" button in the dialog only has to save.
+
+What is held depends on how the user leaves:
+
+- **Navigation methods and links of the router** are held, except for a change of the search params or the hash within the same path.
+- **The back and forward buttons of the browser** are held through the Navigation API. Where the API is missing, they are not. A browser may also let them through when the user has not interacted with the page since the last time.
+- **Closing or reloading the tab** is asked about by the browser in a dialog of its own.
+
+With several blockers on a page, the user is asked once.
+
 ## Transitions
 
 <Aside type='caution'>This is a raw API that exposes the internal transition mechanism. It might change in future versions or be replaced by higher-level abstractions. Use it with caution.</Aside>
 
-The `transition` method on the `navigation` object allows you to intercept and control the navigation process. This is powerful for implementing global behaviors like scroll restoration, page transitions, or navigation guards (confirmation dialogs).
+The `transition` method on the `navigation` object allows you to intercept and control the navigation process. This is powerful for implementing global behaviors like scroll restoration or page transitions. To ask about unsaved changes, use [`blocker`](#blocker).
 
 By default, it simply executes the transition. You can override it to add custom logic.
 
@@ -336,7 +377,7 @@ import { browserNavigation } from '@nano_kit/router'
 
 const [$location, navigation] = browserNavigation(routes)
 
-/* Example 1: Scroll Restoration */
+/* Scroll restoration */
 navigation.transition = (proceed, nextLocation, prevLocation) => {
   /* Save scroll position for the page we are leaving */
   scrollRestorator.save(prevLocation)
@@ -347,15 +388,6 @@ navigation.transition = (proceed, nextLocation, prevLocation) => {
   /* Restore scroll position for the new page */
   scrollRestorator.restore(nextLocation)
 }
-
-/* Example 2: Navigation Guard / Confirmation */
-navigation.transition = (proceed, nextLocation, prevLocation) => {
-  const isDirty = formIsDirty()
-
-  if (!isDirty || confirm('Are you sure you want to leave? Unsaved changes will be lost.')) {
-    proceed(nextLocation)
-  }
-}
 ```
 
 The arguments are:
@@ -363,6 +395,8 @@ The arguments are:
 1. `proceed`: A function that must be called to complete the navigation. Pass `nextLocation` to it.
 2. `nextLocation`: The target location object (or `null` if unknown).
 3. `prevLocation`: The current location object before navigation.
+
+The back and forward buttons of the browser do not go through `transition`.
 
 ## Utils
 

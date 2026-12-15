@@ -55,7 +55,8 @@ metadata:
 - Derive signals from `Location$` in an injectable `Params$` factory with `param`, `searchParams` and `searchParam`, and let stores and queries read those instead of parsing the URL in components.
 - Scope a parameter to its route with `forRoute` when several pages share a parameter name; otherwise a query keyed by that parameter, still observed on the page being left, receives the destination page's value during navigation.
 - Update search parameters with `navigation.replace` while the user types into a filter, so Back leaves the page instead of replaying keystrokes.
-- Use `navigation.transition` for confirmation dialogs and scroll bookkeeping around programmatic navigation.
+- Ask about unsaved changes with `useBlocker` in the component that holds the form, not by overriding `navigation.transition`: the override misses the browser's Back button and closing the tab. Keep `transition` for scroll bookkeeping around programmatic navigation.
+- Mark a form as saved before navigating away from it, in the same handler: navigation from inside the mutation still meets unsaved changes and is held.
 
 ## Pages and head
 

@@ -41,7 +41,7 @@ export const [
   upsertApplication,,
   $upsertApplicationError,
   $upsertApplicationLoading
-] = mutation<[draft: ApplicationDraft], void>(async (draft, ctx) => {
+] = mutation<[draft: ApplicationDraft], Application>(async (draft, ctx) => {
   const letter = await ApplicationService.createLetter(draft, abortSignal(ctx))
   const application = await ApplicationService.createOrUpdateApplication({
     ...draft,
@@ -61,11 +61,7 @@ export const [
     return apps
   })
 
-  if (!draft.id) {
-    navigation.replace(paths.application({
-      id: application.id
-    }))
-  }
+  return application
 }, [
   abortable()
 ])

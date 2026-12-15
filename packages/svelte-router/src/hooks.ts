@@ -1,14 +1,19 @@
 import { onMount } from 'svelte'
 import {
+  type Accessor,
+  type ReadableSignal,
   computed,
   signal
 } from '@nano_kit/store'
 import { getInject } from '@nano_kit/svelte'
 import {
+  type Navigation,
+  type Routes,
   Location$,
   Navigation$,
   Paths$,
-  Title$
+  Title$,
+  blocker
 } from '@nano_kit/router'
 
 /**
@@ -55,4 +60,37 @@ export function getCanGoBack() {
  */
 export function getTitle() {
   return getInject(Title$)
+}
+
+/**
+ * Block leaving the page: while the condition is met, a transition to another page is held until it is answered.
+ * A transition within the same path, such as a change of the search params or the hash, is not held.
+ * A held transition goes on by itself once the condition, a signal, is not met anymore, so a form can be saved and left in one handler.
+ * @param navigation - Router navigation object.
+ * @param $when - Condition to hold transitions, a signal or a getter of a rune.
+ * @returns Tuple of the signal whether a transition is held, a function to go on with it and a function to stay on the page.
+ */
+export function getNavigationBlocker<R extends Routes = Routes>(
+  navigation: Navigation<R>,
+  $when: Accessor<boolean>
+): [
+  $blocked: ReadableSignal<boolean>,
+  proceed: () => void,
+  cancel: () => void
+] {
+  const [$blocked, proceed, cancel, listen] = blocker(navigation, $when)
+
+  onMount(listen)
+
+  return [$blocked, proceed, cancel]
+}
+
+/**
+ * Block leaving the page, see `getNavigationBlocker`.
+ * Should be used inside injection context with navigation provided.
+ * @param $when - Condition to hold transitions, a signal or a getter of a rune.
+ * @returns Tuple of the signal whether a transition is held, a function to go on with it and a function to stay on the page.
+ */
+export function getBlocker($when: Accessor<boolean>) {
+  return getNavigationBlocker(getNavigation(), $when)
 }

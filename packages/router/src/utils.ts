@@ -17,6 +17,17 @@ export function removeTrailingSlash(path: string) {
 }
 
 /**
+ * Checks whether two paths are the same up to a trailing slash.
+ * @param a - The path to compare.
+ * @param b - The path to compare with.
+ * @returns Whether the paths are the same.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export function isSamePath(a: string, b: string) {
+  return removeTrailingSlash(a) === removeTrailingSlash(b)
+}
+
+/**
  * Parses a href string into a URL object.
  * @param href - The href string to parse.
  * @returns URL object representing the parsed href.
