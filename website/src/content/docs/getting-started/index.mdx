@@ -1,6 +1,9 @@
 ---
 title: Introduction
-description: An introduction to the Nano Kit ecosystem, exploring its unified architecture, high performance, and lightweight footprint.
+description: "What Nano Kit is and how its packages work together: stores, queries and routes share one reactive core. With update benchmarks and bundle sizes of real apps."
+head:
+  - tag: title
+    content: "Introduction: state, data and routes on signals ✧ Nano Kit"
 sidebar:
   order: 1
 ---
@@ -51,9 +54,12 @@ unsub()
 | [@nano_kit/query](/query) | Data fetching and caching library, built on @nano_kit/store. |
 | [@nano_kit/form](/form) | Forms library with fields, validation and submit, built on @nano_kit/store. |
 | [@nano_kit/router](/router) | Routing library, built on @nano_kit/store. |
+| [@nano_kit/intl](/intl) | Internationalization library, built on @nano_kit/store. |
+| [@nano_kit/platform-web](/platform/web) | Browser APIs as signals, with cookies and locales for SSR. |
 | [@nano_kit/ssr](/ssr) | Base package for building framework-specific SSR adapters. |
 | [@nano_kit/devtools](/store/devtools) | In-page DevTools panel for @nano_kit/store. |
 | [@nano_kit/testing](/testing) | Testing tools for stories, tests and demos. |
+| [@nano_kit/oxlint-plugin](/lint) | Lint rules and presets for oxlint. |
 
 ### Framework Adapters
 

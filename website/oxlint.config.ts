@@ -14,6 +14,13 @@ export default defineConfig({
   },
   overrides: [
     {
+      // The social image template specifies font sizes, spacing and RGB colors.
+      files: ['src/pages/og/**'],
+      rules: {
+        'eslint/no-magic-numbers': 'off'
+      }
+    },
+    {
       // Classic scripts served as static assets, not modules
       files: ['public/**'],
       rules: {

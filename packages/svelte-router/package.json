@@ -5,7 +5,7 @@
   "description": "Svelte integration for @nano_kit/router with code splitting, Dependency Injection, and state management.",
   "author": "dangreen",
   "license": "MIT",
-  "homepage": "https://nano-kit.js.org/integrations/svelte-router",
+  "homepage": "https://nano-kit.js.org/router-integrations/svelte",
   "funding": "https://ko-fi.com/dangreen",
   "repository": {
     "type": "git",

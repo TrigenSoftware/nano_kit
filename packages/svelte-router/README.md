@@ -90,4 +90,4 @@ In `MainLayout`, use `Outlet` to render the matched child page:
 
 ## Documentation
 
-For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/integrations/svelte-router).
+For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/router-integrations/svelte).

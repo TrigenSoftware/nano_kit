@@ -91,4 +91,4 @@ export function MainLayout() {
 
 ## Documentation
 
-For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/integrations/preact-router).
+For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/router-integrations/preact).

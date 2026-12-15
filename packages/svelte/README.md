@@ -67,4 +67,4 @@ Writable signals also get a Svelte-compatible `set` method:
 
 ## Documentation
 
-For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/integrations/svelte).
+For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/store-integrations/svelte).

@@ -5,7 +5,7 @@
   "description": "Next.js integration for @nano_kit/router.",
   "author": "dangreen",
   "license": "MIT",
-  "homepage": "https://nano-kit.js.org/integrations/next-router",
+  "homepage": "https://nano-kit.js.org/router-integrations/next",
   "funding": "https://ko-fi.com/dangreen",
   "repository": {
     "type": "git",

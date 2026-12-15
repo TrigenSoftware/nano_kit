@@ -4,12 +4,15 @@ import starlight from '@astrojs/starlight'
 import starlightSidebarTopics from 'starlight-sidebar-topics'
 import llmsTxt from 'starlight-llms-txt'
 import { viewTransitions } from 'astro-vtbot/starlight-view-transitions'
+import { llmsTxtOptions } from './llms-txt.js'
+import { redirects } from './redirects.js'
 import { rehypeNormalizeContent } from './rehype.js'
 
 const isProduction = process.env.NODE_ENV === 'production'
 
 export default defineConfig({
   site: 'https://nano-kit.js.org',
+  redirects,
   markdown: {
     processor: unified({
       rehypePlugins: [rehypeNormalizeContent]
@@ -19,7 +22,7 @@ export default defineConfig({
     starlight({
       title: 'Nano Kit',
       titleDelimiter: '✧',
-      description: 'A lightweight, modular, and performant state management ecosystem for building modern web applications.',
+      description: 'Signal-based state management ecosystem for React, Preact and Svelte.',
       logo: {
         dark: './src/assets/universe_white.svg',
         light: './src/assets/universe_black.svg'
@@ -38,7 +41,7 @@ export default defineConfig({
           tag: 'meta',
           attrs: {
             property: 'og:image',
-            content: 'https://nano-kit.js.org/og-image-v2.jpg'
+            content: 'https://nano-kit.js.org/og-image-v3.jpg'
           }
         },
         {
@@ -65,6 +68,13 @@ export default defineConfig({
         {
           tag: 'meta',
           attrs: {
+            property: 'og:image:alt',
+            content: 'Nano Kit: signal-based state management ecosystem for React, Preact and Svelte'
+          }
+        },
+        {
+          tag: 'meta',
+          attrs: {
             name: 'twitter:card',
             content: 'summary_large_image'
           }
@@ -73,7 +83,14 @@ export default defineConfig({
           tag: 'meta',
           attrs: {
             name: 'twitter:image',
-            content: 'https://nano-kit.js.org/og-image-v2.jpg'
+            content: 'https://nano-kit.js.org/og-image-v3.jpg'
+          }
+        },
+        {
+          tag: 'meta',
+          attrs: {
+            name: 'twitter:image:alt',
+            content: 'Nano Kit: signal-based state management ecosystem for React, Preact and Svelte'
           }
         },
         {
@@ -101,6 +118,8 @@ export default defineConfig({
           }
         }
       ].filter(Boolean),
+      // Social cards of the pages: full titles and their own images in place of the site-wide one above
+      routeMiddleware: './src/route-data.ts',
       social: [
         {
           label: 'GitHub',
@@ -112,9 +131,7 @@ export default defineConfig({
         baseUrl: 'https://github.com/TrigenSoftware/nano_kit/edit/main/website/'
       },
       plugins: [
-        llmsTxt({
-          exclude: ['articles/**']
-        }),
+        llmsTxt(llmsTxtOptions),
         viewTransitions(),
         starlightSidebarTopics(
           [

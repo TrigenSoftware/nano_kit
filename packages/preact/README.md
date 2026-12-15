@@ -56,4 +56,4 @@ export function Counter() {
 
 ## Documentation
 
-For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/integrations/preact).
+For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/store-integrations/preact).

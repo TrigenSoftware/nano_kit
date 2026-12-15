@@ -5,7 +5,7 @@
   "description": "Integrates @nano_kit/store signals and Dependency Injection with Preact components.",
   "author": "dangreen",
   "license": "MIT",
-  "homepage": "https://nano-kit.js.org/integrations/preact",
+  "homepage": "https://nano-kit.js.org/store-integrations/preact",
   "funding": "https://ko-fi.com/dangreen",
   "repository": {
     "type": "git",

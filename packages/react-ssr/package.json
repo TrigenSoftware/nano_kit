@@ -5,7 +5,7 @@
   "description": "The React adapter for server-side rendering in Nano Kit.",
   "author": "dangreen",
   "license": "MIT",
-  "homepage": "https://nano-kit.js.org/integrations/react-ssr",
+  "homepage": "https://nano-kit.js.org/ssr-integrations/react",
   "funding": "https://ko-fi.com/dangreen",
   "repository": {
     "type": "git",

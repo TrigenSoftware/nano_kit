@@ -155,4 +155,4 @@ Use `Stores$` in the page view to declare stores that should run during SSR:
 
 ## Documentation
 
-For full setup guides and API details, visit the [documentation website](https://nano-kit.js.org/integrations/svelte-kit).
+For full setup guides and API details, visit the [documentation website](https://nano-kit.js.org/frameworks/svelte-kit).

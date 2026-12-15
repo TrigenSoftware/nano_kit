@@ -169,4 +169,4 @@ export default function Page() {
 
 ## Documentation
 
-For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/integrations/next-router).
+For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/router-integrations/next).

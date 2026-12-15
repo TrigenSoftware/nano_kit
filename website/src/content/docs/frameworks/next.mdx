@@ -1,6 +1,9 @@
 ---
 title: Next.js
-description: "Use Nano Kit with Next.js via @nano_kit/react and @nano_kit/next-router."
+description: "Use Nano Kit stores in the Next.js App Router and Pages Router: flight and static dehydration, hydration on the client and getServerSideProps."
+head:
+  - tag: title
+    content: "Next.js: hydrate stores from Server Components ✧ Nano Kit"
 sidebar:
   label: Next.js
   order: 2
@@ -277,4 +280,4 @@ Without `@nano_kit/router`, call `dehydrate(Stores$)` without navigation provide
 - `@nano_kit/next-router` is only needed when the app uses `@nano_kit/router` inside Next.js.
 - `@nano_kit/router` remains the place where routes, pages, layouts, and navigation logic are declared.
 
-If you need API-level details for [`NextNavigation`](/router-integrations/next#nextnavigation), [`NextNavigationProvider`](/router-integrations/next#nextnavigationprovider), [`Link`](/router-integrations/next#link), or Pages Router helpers such as [`redirect()`](/router-integrations/next#redirect-notfound) and [`notFound()`](/router-integrations/next#redirect-notfound), see [Next.js Router integration](/router-integrations/next).
+If you need API-level details for [`NextNavigation`](/router-integrations/next#nextnavigation), [`NextNavigationProvider`](/router-integrations/next#nextnavigationprovider), [`Link`](/router-integrations/next#link), or Pages Router helpers such as [`redirect()`](/router-integrations/next#redirect--notfound) and [`notFound()`](/router-integrations/next#redirect--notfound), see [Next.js Router integration](/router-integrations/next).

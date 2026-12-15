@@ -5,6 +5,7 @@
   "description": "A lightweight form library for Nano Kit applications.",
   "author": "dangreen",
   "license": "MIT",
+  "homepage": "https://nano-kit.js.org/form",
   "funding": "https://ko-fi.com/dangreen",
   "repository": {
     "type": "git",

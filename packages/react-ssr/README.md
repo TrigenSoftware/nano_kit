@@ -163,4 +163,4 @@ ssr({
 
 ## Documentation
 
-For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/react-ssr).
+For comprehensive guides, API reference, and integration patterns, visit the [documentation website](https://nano-kit.js.org/ssr-integrations/react).

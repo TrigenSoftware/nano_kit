@@ -1,6 +1,9 @@
 ---
 title: Forwarded Headers
-description: "Send the reader's address on with the requests that stores make during Nano Kit SSR."
+description: "During SSR an API sees the address of your server, not of the reader. Pass X-Forwarded-For and other headers on with the requests that stores make."
+head:
+  - tag: title
+    content: "X-Forwarded-For in SSR: pass the client address ✧ Nano Kit"
 sidebar:
   order: 4
 ---

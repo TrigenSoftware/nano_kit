@@ -5,7 +5,7 @@
   "description": "In-page DevTools panel for nano_kit: the reactive graph, values, lifecycle and a flush-grouped log.",
   "author": "dangreen",
   "license": "MIT",
-  "homepage": "https://nano-kit.js.org/devtools",
+  "homepage": "https://nano-kit.js.org/store/devtools",
   "funding": "https://ko-fi.com/dangreen",
   "repository": {
     "type": "git",

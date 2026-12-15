@@ -1,13 +1,13 @@
 ---
 title: Nano Kit
-description: A lightweight, modular, and performant state management ecosystem for building modern web applications.
+description: "Tiny TypeScript libraries built on signals for React, Preact and Svelte: state management, data fetching, forms, routing, i18n and server-side rendering."
 head:
   - tag: title
-    content: Nano Kit
+    content: "Nano Kit ✧ Signal-based state management ecosystem"
 template: splash
 editUrl: false
 hero:
-  tagline: A lightweight, modular, and performant state management ecosystem for building modern web applications.
+  tagline: Signal-based state management ecosystem<br>for React, Preact and Svelte.
   image:
     dark: ../../assets/universe_pearl.svg
     light: ../../assets/universe_pearl.svg
@@ -21,7 +21,7 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components'
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
 
 ## Features
 
@@ -33,12 +33,32 @@ import { Card, CardGrid } from '@astrojs/starlight/components'
     Powered by a fast push-pull reactivity system for fine-grained state updates.
   </Card>
   <Card title='Batteries Included' icon='add-document'>
-    Complete ecosystem with Router, Query, Dependency Injection, SSR support, and DevTools.
+    Data fetching, forms, routing, i18n, SSR, testing tools and DevTools, all on the same signals.
   </Card>
   <Card title='TypeScript First' icon='seti:tsconfig'>
     Built for type safety with deep type inference across the entire stack.
   </Card>
   <Card title='Framework Agnostic' icon='seti:javascript'>
-    Designed to work with any UI framework. Logic is separated from the view layer.
+    Adapters for React, Preact and Svelte. Logic is separated from the view layer.
   </Card>
+</CardGrid>
+
+## Packages
+
+<CardGrid>
+  <LinkCard title='Store' href='/store/' description='Signals, computed values, effects, lifecycles and dependency injection.' />
+  <LinkCard title='Query' href='/query/' description='Data fetching with a cache, mutations, infinite queries and optimistic updates.' />
+  <LinkCard title='Forms' href='/form/' description='Typed fields, validators, schemas and server errors.' />
+  <LinkCard title='Router' href='/router/' description='Type-safe routes, nested layouts, lazy pages and head tags.' />
+  <LinkCard title='Internationalization' href='/intl/' description='Typed messages, plurals, dates and numbers.' />
+  <LinkCard title='SSR' href='/ssr-integrations/react/' description='Server-side rendering for React, Preact and Svelte with a Vite plugin.' />
+  <LinkCard title='Testing' href='/testing/' description='A virtual backend for tests, stories and demos.' />
+  <LinkCard title='Linting' href='/lint/' description='Oxlint rules for the mistakes that types let through.' />
+</CardGrid>
+
+## Learn
+
+<CardGrid>
+  <LinkCard title='Tutorial' href='/tutorial/' description='Build a React app step by step, from the first store to SSR and tests.' />
+  <LinkCard title='Comparison' href='/getting-started/comparison/' description='Nano Kit next to Zustand, Jotai, Nano Stores and TanStack, with measured sizes.' />
 </CardGrid>

@@ -5,7 +5,7 @@
   "description": "Web platform adapters and reactive helpers for @nano_kit/store.",
   "author": "dangreen",
   "license": "MIT",
-  "homepage": "https://nano-kit.js.org/platform-web",
+  "homepage": "https://nano-kit.js.org/platform/web",
   "funding": "https://ko-fi.com/dangreen",
   "repository": {
     "type": "git",

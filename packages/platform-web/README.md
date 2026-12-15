@@ -74,4 +74,4 @@ stop()
 
 ## Documentation
 
-For comprehensive guides, advanced patterns, and API reference, visit the [documentation website](https://nano-kit.js.org/platform-web).
+For comprehensive guides, advanced patterns, and API reference, visit the [documentation website](https://nano-kit.js.org/platform/web).
