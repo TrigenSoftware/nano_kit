@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { abort } from '@nano_kit/query'
 import { useSignal } from '@nano_kit/react'
+import { useNavigationBlocker } from '@nano_kit/react-router'
 import cx from 'clsx'
 import type { ApplicationDraft } from '~/services/application.types'
 import typography from '~/uikit/typography.module.css'
@@ -24,7 +25,10 @@ import { FormGroup } from '~/uikit/FormGroup'
 import { TextArea } from '~/uikit/TextArea'
 import { TextInput } from '~/uikit/TextInput'
 import { ErrorMessage } from '~/uikit/ErrorMessage'
-import { navigation } from '~/stores/router'
+import {
+  navigation,
+  paths
+} from '~/stores/router'
 import {
   $currentApplication,
   $upsertApplicationError,
@@ -58,13 +62,30 @@ export function ApplicationForm({
   const formRef = useRef<HTMLFormElement>(null)
   const upsertTaskRef = useRef<Promise<unknown> | null>(null)
   const [formData, setFormData] = useState<ApplicationDraft>(EMPTY_DRAFT)
+  const [isSaved, setIsSaved] = useState(false)
+  const [blocked, leave, stay] = useNavigationBlocker(
+    navigation,
+    isLoading || !isSaved && shouldPreventTransition(currentApplication, formData)
+  )
   const isValid = useFormValidity(formRef)
-  const onSubmitCallback = useCallback((event: FormEvent<HTMLFormElement>) => {
+  const onSubmitCallback = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     if (!isLoading) {
       onSubmit?.()
-      upsertTaskRef.current = upsertApplication(formData)
+
+      const task = upsertApplication(formData)
+
+      upsertTaskRef.current = task
+
+      const application = (await task)?.[0]
+
+      if (application && !formData.id) {
+        setIsSaved(true)
+        navigation.replace(paths.application({
+          id: application.id
+        }))
+      }
     }
   }, [formData, isLoading, onSubmit])
   const onChangeCallback = useCallback((
@@ -75,6 +96,7 @@ export function ApplicationForm({
       value
     } = event.target
 
+    setIsSaved(false)
     setFormData(prev => ({
       ...prev,
       [name]: value
@@ -94,37 +116,21 @@ export function ApplicationForm({
   }, [currentApplication])
 
   useEffect(() => {
-    const originalTransition = navigation.transition
-    const shouldPrevent = isLoading || shouldPreventTransition(currentApplication, formData)
+    if (!blocked) {
+      return
+    }
 
-    navigation.transition = (proceed, nextLocation, prevLocation) => {
-      if (
-        prevLocation.route === 'newApplication' && nextLocation?.route === 'application'
-        || !shouldPrevent
-        // oxlint-disable-next-line eslint/no-alert
-        || shouldPrevent && confirm('You have unsaved changes. Are you sure you want to leave this page?')
-      ) {
-        if (upsertTaskRef.current) {
-          abort(upsertTaskRef.current)
-        }
-
-        proceed(nextLocation)
+    // oxlint-disable-next-line eslint/no-alert
+    if (confirm('You have unsaved changes. Are you sure you want to leave this page?')) {
+      if (upsertTaskRef.current) {
+        abort(upsertTaskRef.current)
       }
-    }
 
-    window.onbeforeunload = (event) => {
-      if (shouldPrevent) {
-        event.preventDefault()
-        // oxlint-disable-next-line typescript/no-deprecated
-        event.returnValue = ''
-      }
+      leave()
+    } else {
+      stay()
     }
-
-    return () => {
-      navigation.transition = originalTransition
-      window.onbeforeunload = null
-    }
-  }, [currentApplication, formData, isLoading])
+  }, [blocked, leave, stay])
 
   return (
     <Form

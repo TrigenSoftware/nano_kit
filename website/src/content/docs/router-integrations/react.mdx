@@ -477,3 +477,61 @@ function BackButton() {
   )
 }
 ```
+
+### `useNavigationBlocker` & `useBlocker`
+
+These hooks keep a user from leaving the page with unsaved changes. While the condition is met, a transition to another page is held, and the component asks whether to leave, see [`blocker`](/router/advanced#blocker) for what exactly is held.
+
+Without DI, pass the navigation instance explicitly:
+
+```tsx
+import { useNavigationBlocker } from '@nano_kit/react-router'
+
+const [blocked, leave, stay] = useNavigationBlocker(navigation, text !== '')
+```
+
+With DI, use `useBlocker` and let it read `Navigation$` from the current injection context:
+
+```tsx
+import { useState } from 'react'
+import { useBlocker } from '@nano_kit/react-router'
+
+function CommentForm() {
+  const [text, setText] = useState('')
+  const [blocked, leave, stay] = useBlocker(text !== '')
+
+  return (
+    <form>
+      <textarea value={text} onChange={event => setText(event.target.value)} />
+      {blocked && (
+        <div role='alertdialog' aria-label='Unsaved changes'>
+          <p>Leave without saving?</p>
+          <button type='button' onClick={leave}>Leave</button>
+          <button type='button' onClick={stay}>Stay</button>
+        </div>
+      )}
+    </form>
+  )
+}
+```
+
+The condition is a value or a signal, such as [`dirty(fields)`](/form/api#dirtyfields) of `@nano_kit/form`:
+
+```tsx
+function PostForm() {
+  const { $dirty } = useInject(PostForm$)
+  const [blocked, leave, stay] = useBlocker($dirty)
+
+  /* ... */
+}
+```
+
+A form can be saved and left in one handler. The saved form is not dirty anymore, so the transition goes through and nothing is asked:
+
+```tsx
+const onSave = async () => {
+  await save()
+  setText('')
+  navigation.push('/posts')
+}
+```

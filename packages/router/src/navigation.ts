@@ -109,6 +109,12 @@ export function createCachedMatcher(routes: Routes) {
 }
 
 /**
+ * Info of a traversal that has come through the transition already, so blockers do not ask about it again.
+ * @internal
+ */
+export const PassedTraversalInfo = 'passed'
+
+/**
  * Goes back to the previous entry of the browser history if it is at the given href and belongs to the current document.
  * Relies on the Navigation API and does nothing where it is missing.
  * @internal
@@ -121,7 +127,9 @@ export function goBackTo(href: string): unknown {
 
   // Unlike `history.back()`, it goes to the entry by its key,
   // so a repeated call does not go further back while the traversal is under way
-  return entry?.sameDocument && getHref(new URL(entry.url!)) === href && navigation.back()
+  return entry?.sameDocument && getHref(new URL(entry.url!)) === href && navigation.back({
+    info: PassedTraversalInfo
+  })
 }
 
 function applyBrowserLocation({ href, action }: Location) {

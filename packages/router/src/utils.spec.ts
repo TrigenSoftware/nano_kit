@@ -5,6 +5,7 @@ import {
 } from 'vitest'
 import {
   removeTrailingSlash,
+  isSamePath,
   parseHref,
   parseInitialHref,
   getHref,
@@ -33,6 +34,19 @@ describe('router', () => {
 
       it('should not remove single slash (root)', () => {
         expect(removeTrailingSlash('/')).toBe('/')
+      })
+    })
+
+    describe('isSamePath', () => {
+      it('should compare paths', () => {
+        expect(isSamePath('/path', '/path')).toBe(true)
+        expect(isSamePath('/path', '/other')).toBe(false)
+        expect(isSamePath('/path', '/')).toBe(false)
+      })
+
+      it('should ignore a trailing slash', () => {
+        expect(isSamePath('/path/', '/path')).toBe(true)
+        expect(isSamePath('/path', '/path/')).toBe(true)
       })
     })
 

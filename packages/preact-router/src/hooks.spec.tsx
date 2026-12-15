@@ -2,12 +2,18 @@ import {
   afterEach,
   describe,
   it,
-  expect
+  expect,
+  vi
 } from 'vitest'
 import {
+  type ComponentChildren,
   hydrate,
   render as renderToContainer
 } from 'preact'
+import {
+  useLayoutEffect,
+  useState
+} from 'preact/hooks'
 import {
   render,
   act,
@@ -27,7 +33,11 @@ import {
 } from '@nano_kit/router'
 import { router } from './core.jsx'
 import {
+  useBlocker,
   useCanGoBack,
+  useLocation,
+  useNavigation,
+  useNavigationBlocker,
   useTitle
 } from './hooks.js'
 
@@ -151,6 +161,236 @@ describe('preact-router', () => {
 
         renderToContainer(null, container)
         container.remove()
+      })
+    })
+
+    describe('useNavigationBlocker', () => {
+      afterEach(cleanup)
+
+      it('should hold transitions of the given navigation', () => {
+        const [$location, navigation] = virtualNavigation('/edit')
+
+        function Page() {
+          const [blocked, proceed] = useNavigationBlocker(navigation, true)
+
+          return blocked && <button onClick={proceed}/>
+        }
+
+        const { container } = render(
+          <Page/>
+        )
+
+        act(() => navigation.push('/list'))
+        expect($location.$href()).toBe('/edit')
+
+        act(() => container.querySelector('button')!.click())
+        expect($location.$href()).toBe('/list')
+      })
+    })
+
+    describe('useBlocker', () => {
+      afterEach(cleanup)
+
+      function renderPage(Page: () => ComponentChildren) {
+        const locationNavigation = virtualNavigation('/edit')
+        const { container } = render(
+          <InjectionContextProvider
+            context={[
+              provide(LocationNavigation$, locationNavigation)
+            ]}
+          >
+            <Page/>
+          </InjectionContextProvider>
+        )
+
+        return {
+          $location: locationNavigation[0],
+          navigation: locationNavigation[1],
+          dialog: () => container.querySelector('p'),
+          click: (title: string) => act(
+            () => container.querySelector<HTMLButtonElement>(`[title="${title}"]`)!.click()
+          )
+        }
+      }
+
+      function Dialog({
+        blocked,
+        proceed,
+        cancel
+      }: {
+        blocked: boolean
+        proceed: () => void
+        cancel: () => void
+      }) {
+        return blocked && (
+          <p>
+            <button
+              title='leave'
+              onClick={proceed}
+            />
+            <button
+              title='stay'
+              onClick={cancel}
+            />
+          </p>
+        )
+      }
+
+      function createSignalPage() {
+        const $dirty = signal(true)
+
+        function Page() {
+          const [blocked, proceed, cancel] = useBlocker($dirty)
+
+          return (
+            <Dialog
+              blocked={blocked}
+              proceed={proceed}
+              cancel={cancel}
+            />
+          )
+        }
+
+        return {
+          $dirty,
+          Page
+        }
+      }
+
+      it('should hold a transition and go on with it', () => {
+        const { $location, navigation, dialog, click } = renderPage(createSignalPage().Page)
+
+        expect(dialog()).toBeNull()
+
+        act(() => navigation.push('/list'))
+
+        expect(dialog()).not.toBeNull()
+        expect($location.$href()).toBe('/edit')
+
+        click('leave')
+
+        expect(dialog()).toBeNull()
+        expect($location.$href()).toBe('/list')
+      })
+
+      it('should hold a transition and stay on the page', () => {
+        const { $location, navigation, dialog, click } = renderPage(createSignalPage().Page)
+
+        act(() => navigation.push('/list'))
+        click('stay')
+
+        expect(dialog()).toBeNull()
+        expect($location.$href()).toBe('/edit')
+      })
+
+      it('should go on with the held transition once the signal turns false', () => {
+        const { $dirty, Page } = createSignalPage()
+        const { $location, navigation, dialog } = renderPage(Page)
+
+        act(() => navigation.push('/list'))
+        act(() => $dirty(false))
+
+        expect(dialog()).toBeNull()
+        expect($location.$href()).toBe('/list')
+      })
+
+      it('should follow a value of the component', () => {
+        function Page() {
+          const [text, setText] = useState('')
+          const [blocked, proceed, cancel] = useBlocker(text !== '')
+
+          return (
+            <>
+              <button
+                title='type'
+                onClick={() => setText('text')}
+              />
+              <Dialog
+                blocked={blocked}
+                proceed={proceed}
+                cancel={cancel}
+              />
+            </>
+          )
+        }
+
+        const { $location, navigation, dialog, click } = renderPage(Page)
+
+        act(() => navigation.push('/post'))
+        expect($location.$href()).toBe('/post')
+
+        click('type')
+        act(() => navigation.push('/list'))
+
+        expect(dialog()).not.toBeNull()
+        expect($location.$href()).toBe('/post')
+      })
+
+      it('should not ask when the value turns false right before the transition', () => {
+        const blockedRenders = vi.fn()
+
+        function Page() {
+          const navigation = useNavigation()
+          const [dirty, setDirty] = useState(true)
+          const [blocked] = useBlocker(dirty)
+
+          if (blocked) {
+            blockedRenders()
+          }
+
+          return (
+            <button
+              title='save'
+              onClick={() => {
+                setDirty(false)
+                navigation.push('/list')
+              }}
+            />
+          )
+        }
+
+        const { $location, click } = renderPage(Page)
+
+        click('save')
+
+        expect($location.$href()).toBe('/list')
+        expect(blockedRenders).not.toHaveBeenCalled()
+      })
+
+      it('should not hold a redirect of the next page', () => {
+        const EditPage = createSignalPage().Page
+
+        function ListPage() {
+          const navigation = useNavigation()
+
+          useLayoutEffect(() => navigation.replace('/post'), [])
+
+          return null
+        }
+
+        function App() {
+          const { pathname } = useLocation()
+
+          return pathname === '/edit'
+            ? <EditPage/>
+            : pathname === '/list' && <ListPage/>
+        }
+
+        const { $location, navigation, click } = renderPage(App)
+
+        act(() => navigation.push('/list'))
+        click('leave')
+
+        expect($location.$href()).toBe('/post')
+      })
+
+      it('should not hold transitions after unmount', () => {
+        const { $location, navigation } = renderPage(createSignalPage().Page)
+
+        cleanup()
+        navigation.push('/list')
+
+        expect($location.$href()).toBe('/list')
       })
     })
   })

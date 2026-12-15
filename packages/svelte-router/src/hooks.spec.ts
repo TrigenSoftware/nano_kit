@@ -11,6 +11,7 @@ import {
 } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import {
+  type Accessor,
   provide,
   signal
 } from '@nano_kit/store'
@@ -23,6 +24,7 @@ import {
   virtualNavigation
 } from '@nano_kit/router'
 import { router } from './core.js'
+import BlockerFixture from '../test/BlockerFixture.svelte'
 import HooksFixture from '../test/HooksFixture.svelte'
 import TitleFixture from '../test/TitleFixture.svelte'
 import HomePage from '../test/pages/HomePage.svelte'
@@ -156,6 +158,106 @@ describe('svelte-router', () => {
         await tick()
 
         expect(getByTestId('title').textContent).toBe('Inbox (2)')
+      })
+    })
+
+    describe('getNavigationBlocker', () => {
+      it('should hold transitions of the given navigation', async () => {
+        const [$location, navigation] = virtualNavigation<Routes>('/', routes)
+        const { getByText } = render(BlockerFixture, {
+          props: {
+            navigation,
+            when: signal(true)
+          }
+        })
+
+        navigation.push('/about')
+        await tick()
+
+        expect($location.$href()).toBe('/')
+
+        await fireEvent.click(getByText('Leave'))
+
+        expect($location.$href()).toBe('/about')
+      })
+    })
+
+    describe('getBlocker', () => {
+      function renderBlocker(when?: Accessor<boolean>) {
+        const [$location, navigation] = virtualNavigation<Routes>('/', routes)
+
+        return {
+          ...render(BlockerFixture, {
+            props: {
+              context: [
+                provide(LocationNavigation$, [$location, navigation])
+              ],
+              when
+            }
+          }),
+          $location,
+          navigation
+        }
+      }
+
+      it('should hold a transition and go on with it', async () => {
+        const { $location, navigation, getByText, queryByText } = renderBlocker(signal(true))
+
+        expect(queryByText('Leave')).toBeNull()
+
+        navigation.push('/about')
+        await tick()
+
+        expect($location.$href()).toBe('/')
+
+        await fireEvent.click(getByText('Leave'))
+
+        expect(queryByText('Leave')).toBeNull()
+        expect($location.$href()).toBe('/about')
+      })
+
+      it('should hold a transition and stay on the page', async () => {
+        const { $location, navigation, getByText, queryByText } = renderBlocker(signal(true))
+
+        navigation.push('/about')
+        await tick()
+        await fireEvent.click(getByText('Stay'))
+
+        expect(queryByText('Leave')).toBeNull()
+        expect($location.$href()).toBe('/')
+      })
+
+      it('should go on with the held transition once the signal turns false', async () => {
+        const $dirty = signal(true)
+        const { $location, navigation, queryByText } = renderBlocker($dirty)
+
+        navigation.push('/about')
+        $dirty(false)
+        await tick()
+
+        expect(queryByText('Leave')).toBeNull()
+        expect($location.$href()).toBe('/about')
+      })
+
+      it('should follow a getter of a rune', async () => {
+        const { $location, navigation, getByText } = renderBlocker()
+
+        navigation.push('/about')
+        expect($location.$href()).toBe('/about')
+
+        await fireEvent.click(getByText('Type'))
+        navigation.push('/')
+
+        expect($location.$href()).toBe('/about')
+      })
+
+      it('should not hold transitions after unmount', () => {
+        const { $location, navigation, unmount } = renderBlocker(signal(true))
+
+        unmount()
+        navigation.push('/about')
+
+        expect($location.$href()).toBe('/about')
       })
     })
   })

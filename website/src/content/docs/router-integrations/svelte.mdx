@@ -466,3 +466,39 @@ With DI, use `titleAnnouncer` and let it read `Page$` from the current injection
   Back
 </button>
 ```
+
+### `getNavigationBlocker` & `getBlocker`
+
+These functions keep a user from leaving the page with unsaved changes. While the condition is met, a transition to another page is held, and the component asks whether to leave, see [`blocker`](/router/advanced#blocker) for what exactly is held.
+
+Without DI, pass the navigation instance explicitly:
+
+```ts
+import { getNavigationBlocker } from '@nano_kit/svelte-router'
+
+const [blocked, leave, stay] = getNavigationBlocker(navigation, () => text !== '')
+```
+
+With DI, use `getBlocker` and let it read `Navigation$` from the current injection context:
+
+```svelte
+<script lang="ts">
+  import { getBlocker } from '@nano_kit/svelte-router'
+
+  let text = $state('')
+  const [blocked, leave, stay] = getBlocker(() => text !== '')
+</script>
+
+<form>
+  <textarea bind:value={text}></textarea>
+  {#if $blocked}
+    <div role="alertdialog" aria-label="Unsaved changes">
+      <p>Leave without saving?</p>
+      <button type="button" onclick={leave}>Leave</button>
+      <button type="button" onclick={stay}>Stay</button>
+    </div>
+  {/if}
+</form>
+```
+
+The condition is a getter of a rune or a signal, such as [`dirty(fields)`](/form/api#dirtyfields) of `@nano_kit/form`. With a signal, a held transition also goes on by itself once the form is saved.

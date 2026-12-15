@@ -2,7 +2,7 @@
 
 # Getting Started
 
-@nano_kit/router is a small and powerful router for @nano_kit/store.
+A type-safe router of about 2 kB: inferred route parameters, nested layouts and the current page as a signal. Installation and quick start.
 
 `@nano_kit/router` is a small and powerful router for the @nano_kit/store state management library.
 
@@ -85,7 +85,7 @@ unsub()
 
 # Core Concepts
 
-Learn the core concepts of @nano_kit/router.
+Core concepts of @nano_kit/router: browser and virtual navigation, route and search parameters as signals, matching pages with layouts and typed links.
 
 ## Navigation
 
@@ -519,7 +519,7 @@ onMount($location, () => listenLinks(navigation))
 
 # Advanced
 
-Explore advanced features of @nano_kit/router.
+Split pages with loadable, set titles and meta tags with Head$, restore scroll, control transitions and handle pages that fail to load in @nano_kit/router.
 
 ## Code Splitting
 
@@ -834,11 +834,52 @@ if (!restored) {
 }
 ```
 
+## Unsaved Changes
+
+### `blocker`
+
+`blocker` keeps a user from losing unsaved changes: while its condition is met, a transition to another page is held until the user answers whether to leave. The integrations wrap it in a hook that lives as long as the component with the form: `useBlocker` for React and Preact, `getBlocker` for Svelte.
+
+```ts
+import { signal } from '@nano_kit/store'
+import { blocker, browserNavigation } from '@nano_kit/router'
+
+const [$location, navigation] = browserNavigation(routes)
+const $dirty = signal(false)
+const [$blocked, proceed, cancel, listen] = blocker(navigation, $dirty)
+
+/* Start holding transitions */
+const stop = listen()
+
+$dirty(true)
+navigation.push('/')
+
+$blocked() // true, the page is still the same
+
+/* Go on with the held transition, or stay with cancel() */
+proceed()
+
+/* Stop holding transitions */
+stop()
+```
+
+The condition is a signal or any other accessor, read on every transition. `dirty(fields)` of `@nano_kit/form` is such a signal, ready to pass.
+
+Once the signal turns false, the held transition goes on by itself. So a "Save and leave" button in the dialog only has to save.
+
+What is held depends on how the user leaves:
+
+- **Navigation methods and links of the router** are held, except for a change of the search params or the hash within the same path.
+- **The back and forward buttons of the browser** are held through the Navigation API. Where the API is missing, they are not. A browser may also let them through when the user has not interacted with the page since the last time.
+- **Closing or reloading the tab** is asked about by the browser in a dialog of its own.
+
+With several blockers on a page, the user is asked once.
+
 ## Transitions
 
 > Caution: This is a raw API that exposes the internal transition mechanism. It might change in future versions or be replaced by higher-level abstractions. Use it with caution.
 
-The `transition` method on the `navigation` object allows you to intercept and control the navigation process. This is powerful for implementing global behaviors like scroll restoration, page transitions, or navigation guards (confirmation dialogs).
+The `transition` method on the `navigation` object allows you to intercept and control the navigation process. This is powerful for implementing global behaviors like scroll restoration or page transitions. To ask about unsaved changes, use [`blocker`](#blocker).
 
 By default, it simply executes the transition. You can override it to add custom logic.
 
@@ -847,7 +888,7 @@ import { browserNavigation } from '@nano_kit/router'
 
 const [$location, navigation] = browserNavigation(routes)
 
-/* Example 1: Scroll Restoration */
+/* Scroll restoration */
 navigation.transition = (proceed, nextLocation, prevLocation) => {
   /* Save scroll position for the page we are leaving */
   scrollRestorator.save(prevLocation)
@@ -858,15 +899,6 @@ navigation.transition = (proceed, nextLocation, prevLocation) => {
   /* Restore scroll position for the new page */
   scrollRestorator.restore(nextLocation)
 }
-
-/* Example 2: Navigation Guard / Confirmation */
-navigation.transition = (proceed, nextLocation, prevLocation) => {
-  const isDirty = formIsDirty()
-
-  if (!isDirty || confirm('Are you sure you want to leave? Unsaved changes will be lost.')) {
-    proceed(nextLocation)
-  }
-}
 ```
 
 The arguments are:
@@ -874,6 +906,8 @@ The arguments are:
 1.  `proceed`: A function that must be called to complete the navigation. Pass `nextLocation` to it.
 2.  `nextLocation`: The target location object (or `null` if unknown).
 3.  `prevLocation`: The current location object before navigation.
+
+The back and forward buttons of the browser do not go through `transition`.
 
 ## Utils
 
@@ -982,7 +1016,7 @@ If `AppContext` is not extended, all tokens fall back to generic types.
 
 # SSR
 
-Learn how to use @nano_kit/router for server-side rendering (SSR).
+Render routes on the server with @nano_kit/router: load data with Stores$, fill the head with Head$, answer with StatusCode$ and strip server-only exports.
 
 Server-side rendering with `@nano_kit/router` is handled by a dedicated SSR renderer package for your framework. The router itself provides the building blocks — page-level `Stores$` and `Head$` — while the adapter takes care of the server renderer and client hydration.
 
@@ -1161,7 +1195,7 @@ The low-level setup (virtual navigation, renderer class, client hydration) is ha
 
 # Testing
 
-Learn how to test routing in @nano_kit/router.
+Test routing without a browser: virtualNavigation() keeps history in memory, so a test opens any route, injects the location and checks the rendered page.
 
 `@nano_kit/router` is designed to be easily testable by decoupling navigation logic from the browser's History API.
 
@@ -1205,7 +1239,7 @@ it('should render the admin page', async () => {
 
 # React Router
 
-Integrate @nano_kit/router with React using @nano_kit/react-router.
+Type-safe routing for React: render pages with App and Outlet, build typed links, preload lazy pages on hover and keep the title and head tags in sync.
 
 The `@nano_kit/react-router` package provides React integration for `@nano_kit/router`. It allows you to use the router's powerful features like code splitting, Dependency Injection, and state management directly within your React application.
 
@@ -1663,5 +1697,63 @@ function BackButton() {
       Back
     </button>
   )
+}
+```
+
+### `useNavigationBlocker` & `useBlocker`
+
+These hooks keep a user from leaving the page with unsaved changes. While the condition is met, a transition to another page is held, and the component asks whether to leave, see `blocker` for what exactly is held.
+
+Without DI, pass the navigation instance explicitly:
+
+```tsx
+import { useNavigationBlocker } from '@nano_kit/react-router'
+
+const [blocked, leave, stay] = useNavigationBlocker(navigation, text !== '')
+```
+
+With DI, use `useBlocker` and let it read `Navigation$` from the current injection context:
+
+```tsx
+import { useState } from 'react'
+import { useBlocker } from '@nano_kit/react-router'
+
+function CommentForm() {
+  const [text, setText] = useState('')
+  const [blocked, leave, stay] = useBlocker(text !== '')
+
+  return (
+    <form>
+      <textarea value={text} onChange={event => setText(event.target.value)} />
+      {blocked && (
+        <div role='alertdialog' aria-label='Unsaved changes'>
+          <p>Leave without saving?</p>
+          <button type='button' onClick={leave}>Leave</button>
+          <button type='button' onClick={stay}>Stay</button>
+        </div>
+      )}
+    </form>
+  )
+}
+```
+
+The condition is a value or a signal, such as `dirty(fields)` of `@nano_kit/form`:
+
+```tsx
+function PostForm() {
+  const { $dirty } = useInject(PostForm$)
+  const [blocked, leave, stay] = useBlocker($dirty)
+
+  /* ... */
+}
+```
+
+A form can be saved and left in one handler. The saved form is not dirty anymore, so the transition goes through and nothing is asked:
+
+```tsx
+const onSave = async () => {
+  await save()
+  setText('')
+  navigation.push('/posts')
 }
 ```
