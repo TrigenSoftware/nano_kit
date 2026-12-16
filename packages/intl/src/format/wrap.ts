@@ -47,8 +47,8 @@ export function wrap(
   format: AnyFormat,
   fn: (...args: any[]) => unknown
 ): AnyFormat {
-  return (ctx, input, options) => {
-    const message = format(ctx, input, options)
+  return (ctx, ...args) => {
+    const message = format(ctx, ...args)
     const locale = ctx.$locale()
 
     return isFunction(message)

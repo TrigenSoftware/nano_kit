@@ -36,8 +36,8 @@ function transform<T, Options>(
   format: Format<T, string | undefined | FnWithParams<unknown>, Options>,
   fn: Transform
 ): Format<T, string | undefined | FnWithParams<unknown>, Options> {
-  return (ctx, input, options) => {
-    const message = format(ctx, input, options)
+  return (ctx, ...args) => {
+    const message = format(ctx, ...args)
     const locale = ctx.$locale()
 
     return isFunction(message)
