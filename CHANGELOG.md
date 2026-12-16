@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.6.1](https://github.com/TrigenSoftware/nano_kit/compare/v5.6.0...v5.6.1) (2026-12-16)
+
+### Bug Fixes
+
+* **intl:** do not warn that a `format()` message inside another format is missing from the translations ([#482](https://github.com/TrigenSoftware/nano_kit/issues/482)) ([a700aa5](https://github.com/TrigenSoftware/nano_kit/commit/a700aa5e57ef9fa21b129002c961fe8a9765a7b2))
+* **react-form,preact-form,svelte-form:** focus an invalid control that stands outside its form element ([#483](https://github.com/TrigenSoftware/nano_kit/issues/483)) ([7c203b8](https://github.com/TrigenSoftware/nano_kit/commit/7c203b8e8b439690057661c009340bb07ade1e27))
+
 ## [5.6.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.5.0...v5.6.0) (2026-12-16)
 
 ### Features

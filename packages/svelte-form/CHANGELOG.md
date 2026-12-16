@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.6.1](https://github.com/TrigenSoftware/nano_kit/compare/v5.5.0...v5.6.1) (2026-12-16)
+
+### Bug Fixes
+
+* focus an invalid control that stands outside its form element ([#483](https://github.com/TrigenSoftware/nano_kit/issues/483)) ([7c203b8](https://github.com/TrigenSoftware/nano_kit/commit/7c203b8e8b439690057661c009340bb07ade1e27))
+
 ## [5.5.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.2.0...v5.5.0) (2026-12-15)
 
 ### Bug Fixes
