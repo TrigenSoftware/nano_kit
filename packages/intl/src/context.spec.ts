@@ -17,6 +17,7 @@ import { format } from './format/format.js'
 import { number } from './format/number.js'
 import { params } from './format/params.js'
 import { text } from './format/text.js'
+import { wrap } from './format/wrap.js'
 
 interface Translations {
   user: {
@@ -396,6 +397,36 @@ describe('intl', () => {
         expect($t().number(1234.5)).toBe('1,235')
         expect($t().number(12.5)).toBe('12.5')
         expect(warn).not.toHaveBeenCalled()
+        warn.mockRestore()
+      })
+
+      it('should not warn about a wrapped formatter message', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const ctx = new IntlContext(
+          () => 'en-US',
+          resolved(staticTranslations)
+        )
+        const [$t] = ctx.messages('settings', {
+          price: wrap(format(number()), (message, cents: number) => message(cents / 100))
+        })
+
+        expect($t().price(123450)).toBe('1,234.5')
+        expect(warn).not.toHaveBeenCalled()
+        warn.mockRestore()
+      })
+
+      it('should warn about a missing wrapped message', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const ctx = new IntlContext(
+          () => 'en-US',
+          resolved(staticTranslations)
+        )
+        const [$t] = ctx.messages('settings', {
+          missing: wrap(text('Missing'), message => message.toUpperCase())
+        })
+
+        expect($t().missing).toBe('MISSING')
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('"settings.missing"'))
         warn.mockRestore()
       })
 

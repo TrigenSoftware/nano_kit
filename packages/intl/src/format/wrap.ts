@@ -47,7 +47,7 @@ export function wrap(
   format: AnyFormat,
   fn: (...args: any[]) => unknown
 ): AnyFormat {
-  return (ctx, input, options) => {
+  const wrapped: AnyFormat = (ctx, input, options) => {
     const message = format(ctx, input, options)
     const locale = ctx.$locale()
 
@@ -55,4 +55,14 @@ export function wrap(
       ? (arg: unknown) => fn(message, read(arg), locale)
       : fn(message, locale)
   }
+
+  if (import.meta.env.DEV) {
+    // The warning about a missing message tells a format that reads no translation, like those of `format()`,
+    // by its number of parameters
+    Object.defineProperty(wrapped, 'length', {
+      value: format.length
+    })
+  }
+
+  return wrapped
 }
