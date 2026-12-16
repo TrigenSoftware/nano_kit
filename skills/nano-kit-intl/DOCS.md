@@ -1114,6 +1114,24 @@ const [$t] = messages('garden', {
 })
 ```
 
+The function can take values of another type than the wrapped message does: declare their type, and the message takes these values instead. This fits a value that comes as an object, like a price with its currency:
+
+```ts
+const [$t] = messages('product', {
+  price: wrap(format(number({
+    style: 'currency'
+  })), (message, price: { cents: number, currency: string }) => message(price.cents / 100, {
+    currency: price.currency
+  }))
+})
+
+$t().price({
+  cents: 1250,
+  currency: 'GBP'
+})
+// '£12.50'
+```
+
 For a `format()` message, wrap the format inside it, as with `capitalize`:
 
 ```ts

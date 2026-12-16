@@ -1,10 +1,14 @@
-import { isFunction } from '@nano_kit/store'
+import {
+  type AnyFn,
+  isFunction
+} from '@nano_kit/store'
 import { read } from '../utils.js'
 import type {
   AnyFormat,
   Format,
   ReadValues
 } from './types.js'
+import type { ChooseArg } from './choose.js'
 
 export type WrapValues<A> = ReadValues<A>
 
@@ -26,6 +30,17 @@ export function wrap<I, R, O, Options = never>(
   format: Format<I, R, Options>,
   fn: (...args: WrapArgs<R>) => O
 ): Format<I, Wrapped<R, O>, Options>
+
+/**
+ * Creates a formatter that wraps a message function with a function that takes values of another type.
+ * @param format - Formatter of the message function to wrap.
+ * @param fn - Function that receives the message function, the values of the call read from signals and accessors, and the active locale, and returns what the message renders. The type it declares for the values is the type the message takes.
+ * @returns Formatter that returns a message function taking the declared values.
+ */
+export function wrap<I, R extends AnyFn, V, O, Options = never>(
+  format: Format<I, R, Options>,
+  fn: (message: R, values: V, locale: string) => O
+): Format<I, (arg: ChooseArg<V>) => O, Options>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function wrap(
