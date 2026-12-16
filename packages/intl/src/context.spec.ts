@@ -13,10 +13,14 @@ import {
 import type { NamespaceLoader } from './types.js'
 import { IntlContext } from './context.js'
 import { choose } from './format/choose.js'
+import { datetime } from './format/datetime.js'
 import { format } from './format/format.js'
 import { number } from './format/number.js'
 import { params } from './format/params.js'
-import { text } from './format/text.js'
+import {
+  text,
+  uppercase
+} from './format/text.js'
 import { wrap } from './format/wrap.js'
 
 interface Translations {
@@ -411,6 +415,24 @@ describe('intl', () => {
         })
 
         expect($t().price(123450)).toBe('1,234.5')
+        expect(warn).not.toHaveBeenCalled()
+        warn.mockRestore()
+      })
+
+      it('should not warn about an uppercased formatter message', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const ctx = new IntlContext(
+          () => 'en-US',
+          resolved(staticTranslations)
+        )
+        const [$t] = ctx.messages('settings', {
+          month: uppercase(format(datetime({
+            month: 'short',
+            timeZone: 'UTC'
+          })))
+        })
+
+        expect($t().month(new Date('2024-01-02T00:00:00Z'))).toBe('JAN')
         expect(warn).not.toHaveBeenCalled()
         warn.mockRestore()
       })

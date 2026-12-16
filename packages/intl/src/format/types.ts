@@ -20,7 +20,14 @@ export type ParamsOf<T> = T extends (params: infer P) => unknown ? ObjectParams<
 
 export type Format<I, O = I, Options = never> = (ctx: FormatContext, input?: I, options?: Options) => O
 
-export type AnyFormat<O = unknown> = Format<any, O, any>
+export interface AnyFormat<O = unknown> {
+  /**
+   * The format reads no translation, so a message of it is not reported as missing from the translations.
+   * The formats of the package have it in development only.
+   */
+  untranslated?: boolean
+  (ctx: FormatContext, input?: any, options?: any): O
+}
 
 declare const message: unique symbol
 

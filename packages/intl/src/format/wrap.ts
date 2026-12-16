@@ -57,11 +57,7 @@ export function wrap(
   }
 
   if (import.meta.env.DEV) {
-    // The warning about a missing message tells a format that reads no translation, like those of `format()`,
-    // by its number of parameters
-    Object.defineProperty(wrapped, 'length', {
-      value: format.length
-    })
+    wrapped.untranslated = format.untranslated
   }
 
   return wrapped
