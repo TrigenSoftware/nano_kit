@@ -42,13 +42,7 @@ export function format<F extends AnyFormat>(
 
 /* @__NO_SIDE_EFFECTS__ */
 export function format(type: AnyFormat) {
-  const bound: AnyFormat = ctx => bindFormat(ctx, type)
-
-  if (import.meta.env.DEV) {
-    bound.untranslated = true
-  }
-
-  return bound
+  return (ctx: FormatContext) => bindFormat(ctx, type)
 }
 
 /* @__NO_SIDE_EFFECTS__ */

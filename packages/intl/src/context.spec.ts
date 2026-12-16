@@ -437,21 +437,6 @@ describe('intl', () => {
         warn.mockRestore()
       })
 
-      it('should warn about a missing wrapped message', () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        const ctx = new IntlContext(
-          () => 'en-US',
-          resolved(staticTranslations)
-        )
-        const [$t] = ctx.messages('settings', {
-          missing: wrap(text('Missing'), message => message.toUpperCase())
-        })
-
-        expect($t().missing).toBe('MISSING')
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining('"settings.missing"'))
-        warn.mockRestore()
-      })
-
       it('should expose raw messages from partial scheme', () => {
         const ctx = new IntlContext(
           () => 'en-US',

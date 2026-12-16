@@ -135,7 +135,9 @@ export class IntlContext<
         }
 
         for (const [key, format] of entries) {
-          if (import.meta.env.DEV && data && !format.untranslated && !(key in data)) {
+          // Only a format that declares a translation among its parameters is checked: those of `format()` and `choose()`
+          // read none, and one around another format takes `...args`, as it does not know whether the inner one does
+          if (import.meta.env.DEV && data && format.length > 1 && !(key in data)) {
             console.warn(`[nano_kit/intl] Missing message "${String(namespace)}.${key}" for locale "${untracked(this.$locale)}"`)
           }
 

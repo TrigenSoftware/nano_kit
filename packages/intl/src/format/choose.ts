@@ -1,4 +1,5 @@
 import type { Signalish } from '@nano_kit/store'
+import type { FormatContext } from '../types.js'
 import { read } from '../utils.js'
 import type {
   AnyFormat,
@@ -39,7 +40,7 @@ export function choose(
   formats: Record<string, AnyFormat>,
   fn: (...args: any[]) => unknown
 ): AnyFormat {
-  const chosen: AnyFormat = (ctx) => {
+  return (ctx: FormatContext) => {
     const bound: Record<string, (value: unknown) => unknown> = {}
     const locale = ctx.$locale()
 
@@ -49,10 +50,4 @@ export function choose(
 
     return (value: unknown) => fn(bound, read(value), locale)
   }
-
-  if (import.meta.env.DEV) {
-    chosen.untranslated = true
-  }
-
-  return chosen
 }

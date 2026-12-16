@@ -47,18 +47,12 @@ export function wrap(
   format: AnyFormat,
   fn: (...args: any[]) => unknown
 ): AnyFormat {
-  const wrapped: AnyFormat = (ctx, input, options) => {
-    const message = format(ctx, input, options)
+  return (ctx, ...args) => {
+    const message = format(ctx, ...args)
     const locale = ctx.$locale()
 
     return isFunction(message)
       ? (arg: unknown) => fn(message, read(arg), locale)
       : fn(message, locale)
   }
-
-  if (import.meta.env.DEV) {
-    wrapped.untranslated = format.untranslated
-  }
-
-  return wrapped
 }

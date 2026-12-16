@@ -1,6 +1,5 @@
 import { isFunction } from '@nano_kit/store'
 import type {
-  AnyFormat,
   FnWithParams,
   Format
 } from './types.js'
@@ -33,24 +32,18 @@ type Transform = (message: string | undefined, locale: string) => string | undef
  * @returns Formatter with transformed output.
  */
 /* @__NO_SIDE_EFFECTS__ */
-function transform(
-  format: AnyFormat<string | undefined | FnWithParams<unknown>>,
+function transform<T, Options>(
+  format: Format<T, string | undefined | FnWithParams<unknown>, Options>,
   fn: Transform
-) {
-  const transformed: typeof format = (ctx, input, options) => {
-    const message = format(ctx, input, options)
+): Format<T, string | undefined | FnWithParams<unknown>, Options> {
+  return (ctx, ...args) => {
+    const message = format(ctx, ...args)
     const locale = ctx.$locale()
 
     return isFunction(message)
       ? params => fn(message(params), locale)
       : fn(message, locale)
   }
-
-  if (import.meta.env.DEV) {
-    transformed.untranslated = format.untranslated
-  }
-
-  return transformed
 }
 
 /**
