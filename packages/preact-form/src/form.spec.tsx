@@ -18,7 +18,10 @@ import {
   form,
   required
 } from '@nano_kit/form'
-import { useTextField } from './field.js'
+import {
+  useFormField,
+  useTextField
+} from './field.js'
 import {
   type FormHandlers,
   useForm
@@ -73,6 +76,40 @@ function Login({
         {`${attempt}:${error}`}
       </output>
     </form>
+  )
+}
+
+// The email stands before the form element and belongs to it by the `form` attribute,
+// the password is no control of a form to the browser
+function SplitLogin({
+  fields,
+  loginForm
+}: {
+  fields: ReturnType<typeof login>['fields']
+  loginForm: Form
+}) {
+  const [props] = useForm(loginForm)
+  const [emailProps] = useTextField(fields.$email)
+  const [passwordProps] = useFormField(fields.$password)
+
+  return (
+    <>
+      <input
+        {...emailProps}
+        name='email'
+        form='login'
+      />
+      <form
+        {...props}
+        id='login'
+      >
+        <div
+          {...passwordProps}
+          role='textbox'
+          tabIndex={0}
+        />
+      </form>
+    </>
   )
 }
 
@@ -244,6 +281,41 @@ describe('preact-form', () => {
         act(() => store.fields.$email('ada'))
         await submit(element)
         expect(document.activeElement).toBe(container.querySelector('input[name=email]'))
+      })
+
+      it('should move focus to a control that stands outside the form element and belongs to it', async () => {
+        const store = login()
+        const { container } = render(
+          <SplitLogin {...store}/>
+        )
+
+        await submit(container.querySelector('form')!)
+        expect(document.activeElement).toBe(container.querySelector('input[name=email]'))
+      })
+
+      it('should move focus to a control that is not one of a form to the browser', async () => {
+        const store = login()
+        const { container } = render(
+          <SplitLogin {...store}/>
+        )
+
+        store.fields.$email('ada@example.com')
+        await submit(container.querySelector('form')!)
+        expect(document.activeElement).toBe(container.querySelector('[role=textbox]'))
+      })
+
+      it('should not move focus to a control of another form', async () => {
+        const { container } = render(
+          <>
+            <Login {...login()}/>
+            <Login {...login()}/>
+          </>
+        )
+        const [first, second] = container.querySelectorAll('form')
+
+        await submit(first)
+        await submit(second)
+        expect(document.activeElement).toBe(second.querySelector('input[name=email]'))
       })
 
       it('should focus the field with a server error and keep the error when focus leaves', async () => {

@@ -10,7 +10,10 @@ import {
   useRef
 } from 'preact/hooks'
 import { useSignal } from '@nano_kit/preact'
-import { chain } from './utils.js'
+import {
+  chain,
+  focusInvalid
+} from './utils.js'
 
 /**
  * The props of a form element the hook puts its own before, and the callback it keeps to itself.
@@ -69,7 +72,10 @@ export function useForm<A extends unknown[], P extends object = object>(
     // An attempt that was over before the form was shown moves no focus
     if (seenRef.current !== attempt) {
       seenRef.current = attempt
-      elementRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+
+      if (elementRef.current) {
+        focusInvalid(elementRef.current)
+      }
     }
   }, [attempt])
 
