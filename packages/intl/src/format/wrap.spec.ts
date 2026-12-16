@@ -2,8 +2,10 @@ import {
   vi,
   describe,
   expect,
+  expectTypeOf,
   it
 } from 'vitest'
+import type { Signalish } from '@nano_kit/store'
 import type { FormatContext } from '../types.js'
 import { datetime } from './datetime.js'
 import { format } from './format.js'
@@ -142,6 +144,76 @@ describe('intl', () => {
           expect(format(trCtx, '{city}')({
             city: 'izmir'
           })).toBe('İZMİR')
+        })
+      })
+
+      describe('declared values', () => {
+        const price = wrap(format(number({
+          style: 'currency'
+        })), (message, {
+          cents,
+          currency
+        }: {
+          cents: number
+          currency: string
+        }) => message(cents / 100, {
+          currency
+        }))
+
+        it('should take the values the function declares instead of those of the message', () => {
+          expect(price(ctx)({
+            cents: 1250,
+            currency: 'GBP'
+          })).toBe('£12.50')
+          expectTypeOf(price(ctx)).toBeCallableWith({
+            cents: 1250,
+            currency: 'GBP'
+          })
+          // @ts-expect-error the message takes a price, not the number its format does
+          expectTypeOf(price(ctx)).toBeCallableWith(12)
+        })
+
+        it('should read the declared values from accessors', () => {
+          expect(price(ctx)({
+            cents: () => 1250,
+            currency: () => 'USD'
+          })).toBe('$12.50')
+        })
+
+        it('should take a declared value that is no object', () => {
+          const year = wrap(format(datetime({
+            year: 'numeric',
+            timeZone: 'UTC'
+          })), (message, seconds: number) => message(new Date(seconds * 1000)))
+
+          expect(year(ctx)(1704153600)).toBe('2024')
+          expectTypeOf(year(ctx)).parameter(0).toEqualTypeOf<Signalish<number>>()
+        })
+
+        it('should take other values than the params of the message', () => {
+          const greeting = wrap(params({
+            name: text()
+          }), (message, user: {
+            first: string
+            last: string
+          }) => message({
+            name: `${user.first} ${user.last}`
+          }))
+
+          expect(greeting(ctx, 'Hello, {name}')({
+            first: 'Ada',
+            last: 'Lovelace'
+          })).toBe('Hello, Ada Lovelace')
+        })
+
+        it('should keep the values of the message when the function declares none', () => {
+          const amount = wrap(format(number()), (message, value) => {
+            expectTypeOf(value).toEqualTypeOf<number | bigint | string | null | undefined>()
+
+            return message(value)
+          })
+
+          expect(amount(ctx)(1284)).toBe('1,284')
         })
       })
 
