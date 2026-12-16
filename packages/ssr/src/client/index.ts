@@ -68,11 +68,9 @@ export async function ready(options: ReadyOptions) {
     await loadPage(pages, $location().route)
   } catch (cause) {
     const error = cause as Error
-    // In place of a page that fails to load the router gives the failed page,
-    // and only when the pages have none, the ref of that page with its `error`
-    const hasFailedPage = !$page()!.error
 
-    if (!hasFailedPage) {
+    // The error is still there only when the pages have no failed page to show instead
+    if ($page()!.error) {
       throw error
     }
 
