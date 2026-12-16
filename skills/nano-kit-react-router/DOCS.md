@@ -573,7 +573,7 @@ await loadPages(pages)
 
 ## Failed Page
 
-`failed` defines the page shown in place of a page that fails. In the browser, that is a page or a layout whose code fails to load, like a chunk that a new deploy has removed: the router shows the failed page instead of keeping the fallback on screen. During server rendering, it is a page whose stores, head or view throw, and the failed page is rendered with the `500` status code, see Failed Page in SSR. It matches no route of its own.
+`failed` defines the page shown in place of a page that fails. In the browser, that is a page or a layout whose code fails to load, like a chunk that a new deploy has removed: the router shows the failed page instead of keeping the fallback on screen. When it is the first page of the visit, the failed page takes the place of the HTML that the server sent. During server rendering, it is a page whose stores, head or view throw, and the failed page is rendered with the `500` status code, see Failed Page in SSR. It matches no route of its own.
 
 ```ts
 import { page, layout, notFound, failed, loadable } from '@nano_kit/router'
@@ -589,7 +589,7 @@ export const pages = [
 
 A load that failed is not retried: a chunk that a deploy has removed comes back only with a reload of the document, so offer one on the failed page. The rejection of the load stays unhandled, so the browser logs it, and error monitoring that listens to `unhandledrejection` reports it. Without the failed page, the router gives a page ref with the `error` and no view.
 
-The failed page goes at the top level only, and the types reject it inside a layout. It is shown when something is already broken, so it depends on as little as possible: a layout that fails would take down the failed page within it. As it goes without layouts, it sets its own head tags, like `charset`, `viewport` and `lang`. Import it eagerly too, so that showing it never depends on loading more code.
+The failed page goes at the top level only, and the types reject it inside a layout. It is shown when something is already broken, so it depends on as little as possible: a layout that fails would take down the failed page within it. As it goes without layouts, it sets its own head tags, like `charset`, `viewport` and `lang`. It calls [`syncHead`](#synchead) itself too: on the first page of the visit there is no layout to do it. Import it eagerly too, so that showing it never depends on loading more code.
 
 For the same reason, keep its `Stores$` to the minimum and to data that does not come from the server, like translations bundled with the app, so that the failed page has nothing to fail with. When it throws itself during server rendering, there is no page left to show, and the render rejects with the error.
 

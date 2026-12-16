@@ -90,6 +90,7 @@
     "@nano_kit/store": "workspace:^",
     "@vitest/coverage-v8": "catalog:",
     "cpy-cli": "^7.0.0",
+    "happy-dom": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   }
