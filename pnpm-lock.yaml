@@ -2122,6 +2122,9 @@ importers:
       cpy-cli:
         specifier: ^7.0.0
         version: 7.0.0
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.1
       vite:
         specifier: 'catalog:'
         version: 8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)

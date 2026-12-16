@@ -16,6 +16,7 @@ import {
   browserNavigation,
   loadPage
 } from '@nano_kit/router'
+import { ROOT_ID } from '../constants.js'
 
 export * from '../constants.js'
 
@@ -44,6 +45,7 @@ export function hydrator() {
 
 /**
  * Prepares the client-side context for the application by loading the necessary data and returning an InjectionContext.
+ * When the code of the page fails to load, the failed page is shown in its place, if the pages have it.
  * @returns An InjectionContext containing the dehydrated state, location, navigation and router.
  */
 export async function ready(options: ReadyOptions) {
@@ -62,7 +64,17 @@ export async function ready(options: ReadyOptions) {
     provide(Pages$, pages)
   ])
 
-  await loadPage(pages, $location().route)
+  await loadPage(pages, $location().route).catch((error: Error) => {
+    // Without the failed page there is nothing to show in place of the page
+    if ($page()!.error) {
+      throw error
+    }
+
+    // Left unhandled to reach error monitoring, as a load that fails on a later navigation is
+    void Promise.reject(error)
+    // The HTML is of the page that failed, so the failed page must not be hydrated over it
+    document.getElementById(ROOT_ID)!.replaceChildren()
+  })
 
   return context
 }
