@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.6.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.0...v5.6.0) (2026-12-16)
+
+### Bug Fixes
+
+* show the failed page when the code of the first page fails to load ([#481](https://github.com/TrigenSoftware/nano_kit/issues/481)) ([f34eef2](https://github.com/TrigenSoftware/nano_kit/commit/f34eef20c80ca6f8e1d400bd023e79fcf4ded45c))
+
 ## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-06)
 
 ### Features
