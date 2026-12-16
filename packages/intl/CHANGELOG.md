@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.6.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.5.0...v5.6.0) (2026-12-16)
+
+### Features
+
+* let the function of `wrap()` declare the values its message takes ([#479](https://github.com/TrigenSoftware/nano_kit/issues/479)) ([a26e334](https://github.com/TrigenSoftware/nano_kit/commit/a26e33470ddf4fa263c3158999b06a619b27ef66))
+
 ## [5.5.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.0...v5.5.0) (2026-12-15)
 
 ### Features
