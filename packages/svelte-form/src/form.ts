@@ -9,7 +9,10 @@ import {
   computed,
   effect
 } from '@nano_kit/store'
-import { chain } from './utils.js'
+import {
+  chain,
+  focusInvalid
+} from './utils.js'
 
 type SubmitEventHandler = EventHandler<SubmitEvent, HTMLFormElement>
 
@@ -80,7 +83,7 @@ export function getForm<A extends unknown[], P extends object = object>(
       if (seen !== attempt) {
         seen = attempt
         // The controls learn of their errors with the next update of Svelte
-        void tick().then(() => element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+        void tick().then(() => focusInvalid(element))
       }
     })
   }

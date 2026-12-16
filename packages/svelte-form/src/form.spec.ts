@@ -25,10 +25,12 @@ import {
 import {
   type FormHandlers,
   getForm,
+  getFormField,
   getTextField
 } from './index.js'
 import FormFixture from '../test/FormFixture.svelte'
 import PostFixture from '../test/PostFixture.svelte'
+import SplitFormFixture from '../test/SplitFormFixture.svelte'
 
 interface Credentials {
   email: string
@@ -209,6 +211,45 @@ describe('svelte-form', () => {
         fields.$email('ada')
         await submit(element)
         expect(document.activeElement).toBe(container.querySelector('input[name=email]'))
+      })
+
+      it('should move focus to a control that stands outside the form element and belongs to it', async () => {
+        const { fields, loginForm } = login()
+        const { container } = render(SplitFormFixture, {
+          loginForm,
+          email: getTextField(fields.$email),
+          password: getFormField(fields.$password)
+        })
+
+        await submit(container.querySelector('form')!)
+        expect(document.activeElement).toBe(container.querySelector('input[name=email]'))
+      })
+
+      it('should move focus to a control that is not one of a form to the browser', async () => {
+        const { fields, loginForm } = login()
+        const { container } = render(SplitFormFixture, {
+          loginForm,
+          email: getTextField(fields.$email),
+          password: getFormField(fields.$password)
+        })
+
+        fields.$email('ada@example.com')
+        await submit(container.querySelector('form')!)
+        expect(document.activeElement).toBe(container.querySelector('[role=textbox]'))
+      })
+
+      it('should not move focus to a control of another form', async () => {
+        const first = login()
+        const second = login()
+
+        render(FormFixture, bound(first.fields, first.loginForm))
+        render(FormFixture, bound(second.fields, second.loginForm))
+
+        const [firstElement, secondElement] = document.querySelectorAll('form')
+
+        await submit(firstElement)
+        await submit(secondElement)
+        expect(document.activeElement).toBe(secondElement.querySelector('input[name=email]'))
       })
 
       it('should focus the field with a server error and keep the error when focus leaves', async () => {

@@ -15,3 +15,16 @@ export function chain<A extends unknown[]>(
     }
     : own
 }
+
+/**
+ * Move focus to the first control of a form that asks for a fix, in the order of the markup.
+ * @param element - The form element.
+ */
+export function focusInvalid(element: HTMLFormElement) {
+  const root = element.getRootNode() as ParentNode
+  const controls = [...root.querySelectorAll<HTMLInputElement>('[aria-invalid="true"]')]
+
+  // A control can stand outside its form element, tied to it by the `form` attribute.
+  // What is no control to the browser, like an editor, belongs to the form element it stands in
+  controls.find(control => (control.form ?? control.closest('form')) === element)?.focus()
+}
