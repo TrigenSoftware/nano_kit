@@ -64,9 +64,15 @@ export async function ready(options: ReadyOptions) {
     provide(Pages$, pages)
   ])
 
-  await loadPage(pages, $location().route).catch((error: Error) => {
-    // Without the failed page there is nothing to show in place of the page
-    if ($page()!.error) {
+  try {
+    await loadPage(pages, $location().route)
+  } catch (cause) {
+    const error = cause as Error
+    // In place of a page that fails to load the router gives the failed page,
+    // and only when the pages have none, the ref of that page with its `error`
+    const hasFailedPage = !$page()!.error
+
+    if (!hasFailedPage) {
       throw error
     }
 
@@ -74,7 +80,7 @@ export async function ready(options: ReadyOptions) {
     void Promise.reject(error)
     // The HTML is of the page that failed, so the failed page must not be hydrated over it
     document.getElementById(ROOT_ID)!.replaceChildren()
-  })
+  }
 
   return context
 }
