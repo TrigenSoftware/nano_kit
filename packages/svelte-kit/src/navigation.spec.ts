@@ -181,6 +181,18 @@ describe('svelte-kit', () => {
         expect(back).toHaveBeenCalled()
       })
 
+      it('should call location.reload on navigation.reload', () => {
+        const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined)
+
+        render(NavigationFixture)
+
+        const [, navigation] = getNavigationState()
+
+        navigation.reload()
+
+        expect(reload).toHaveBeenCalled()
+      })
+
       it('should call history.forward on navigation.forward', () => {
         const forward = vi.spyOn(history, 'forward').mockImplementation(() => undefined)
 

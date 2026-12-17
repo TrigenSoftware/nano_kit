@@ -63,6 +63,12 @@ export interface Navigation<R extends Routes = Routes> {
    */
   forward(): void
   /**
+   * Load the current page again as a whole document, as the browser's reload does, so every store starts anew.
+   * Leaving unsaved changes is asked about by the browser itself, as on closing the tab.
+   * A virtual navigation has no document to load: there it does nothing.
+   */
+  reload(): void
+  /**
    * Navigate to a new URL by pushing a new entry onto the history stack.
    * @param to - The target URL as a string or UrlUpdate object with partial URL components.
    */
