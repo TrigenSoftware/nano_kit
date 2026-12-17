@@ -7,6 +7,7 @@ export type {
 export type * from './keys.type.js'
 export type { Storage } from './persistence.type.js'
 export type { CalcRetryDelay } from './retryOnError.type.js'
+export type * from './synced.type.js'
 export { codec } from './codec.js'
 export {
   entities,
@@ -21,3 +22,4 @@ export {
   retryOnError
 } from './retryOnError.js'
 export { revalidateOn } from './revalidateOn.js'
+export { synced } from './synced.js'

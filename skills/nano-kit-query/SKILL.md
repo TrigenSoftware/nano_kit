@@ -67,6 +67,7 @@ The data layer on top of `@nano_kit/store`: cached, deduplicated queries bound t
 - `eachKeyBuilder(...)` sweeps every registered builder at once; on login, logout or locale change invalidate everything except keys that must survive, such as translations.
 - A builder passed to `revalidate`, `invalidate` or `$data` reaches its whole shard. To reach only the entries with some parameters, add the `keys()` extension and pick them by `key.params` in `eachKey(Key, key => ...)`.
 - `persistence(storage, lifetime, version)`: raise the version in the same change that alters the shape of cached data, such as a renamed field of an API answer. Without it users open the new release on data in the old shape, and the page can break before the fresh answer comes.
+- `synced(broadcasted(name), $pageVisible, version)` shares writes, answers, `invalidate` and `revalidate` with the other tabs, so the sweep on login or logout clears them too. Create the signal in `Client$()`, not at the top level of a module. Pass the same version as to `persistence()`, not as a part of the name: the tabs left open after a release run the old code, and with another name a logout would not reach them.
 
 ## SSR
 

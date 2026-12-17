@@ -726,6 +726,56 @@ const { query } = client(
 
 **When to use:** Offline-first applications, or faster startup by showing cached data immediately while fetching fresh data.
 
+### `synced`
+
+Keeps the caches of several clients in sync, such as the ones in the open tabs of your app. What one tab loads, writes, invalidates or revalidates reaches the others: an edit shows in every tab without a request, and an app that invalidates its cache on sign-in leaves no data of the previous user in any of them.
+
+A signal connects the clients. For tabs it is [`broadcasted`](/platform/web/#broadcast-channel) from `@nano_kit/platform-web`:
+
+```ts
+import { $pageVisible, broadcasted } from '@nano_kit/platform-web'
+import { client, synced } from '@nano_kit/query'
+
+export function Client$() {
+  return client(
+    synced(broadcasted('app'), $pageVisible)
+  )
+}
+```
+
+The optional `$pageVisible` tells when the client can send requests for what another one has invalidated or revalidated. A hidden tab waits until the user returns to it, and by then the tab that asked has usually brought the answer. Without this signal every tab sends its requests at once.
+
+- A tab takes only the keys it already holds, so it does not fill up with what the others load. A key it opens for the first time comes from the storage of [`persistence()`](#persistence), which all tabs share.
+- An infinite list with more pages loaded than the one that has come is not cut: it loads its pages again.
+- Loading states and errors stay in their own tab.
+- The data is sent as a structured clone, which has no functions or instances of your classes. Encode such data with the [`codec`](#codec) setting.
+
+After a release, the tabs that are still open run the previous version of your app. Pass the version of the data format as the last argument, the same one as for [`persistence()`](#persistence): a tab does not take data of another version, while `invalidate` and `revalidate` still reach every tab. Without `$pageVisible` the version comes right after the channel, `synced(broadcasted('app'), CACHE_VERSION)`.
+
+```ts
+const CACHE_VERSION = 2
+
+export function Client$() {
+  return client(
+    persistence(indexedDbStorage(), 24 * 60 * 60 * 1000, CACHE_VERSION),
+    synced(broadcasted('app'), $pageVisible, CACHE_VERSION)
+  )
+}
+```
+
+Any other writable signal of `CacheChange[]` can connect the clients as well: a write to it sends the changes to the others, and a new value in it is what another client has sent. Every write counts, so do not put a rate limiter on it.
+
+```ts
+import type { CacheChange } from '@nano_kit/query'
+
+/* Entries with their data go along with resets: ask for all the posts again and keep the old ones meanwhile */
+const changes: CacheChange[] = [
+  [{ shard: 'posts' }, false]
+]
+```
+
+**When to use:** Apps that people keep open in several tabs or windows, above all the ones with accounts.
+
 ### `entities`
 
 The `entities` extension allows you to map query or mutation results to entity references for better cache management and data consistency. Thus you can update entity data in one place and have it reflected across all queries that reference that entity.
