@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.7.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.0...v5.7.0) (2026-12-17)
+
+### Features
+
+* add `reload` to load the page again as a whole document ([#490](https://github.com/TrigenSoftware/nano_kit/issues/490)) ([baddfe8](https://github.com/TrigenSoftware/nano_kit/commit/baddfe87e671bf48c4277cb05384f8b45ed43cb5))
+
 ## [5.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.0.0...v5.1.0) (2026-12-06)
 
 Version bump to keep in sync with breaking changes in other packages.
