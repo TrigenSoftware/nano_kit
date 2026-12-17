@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.7.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.6.1...v5.7.0) (2026-12-17)
+
+### Features
+
+* **router,next-router,svelte-kit:** add `reload` to load the page again as a whole document ([#490](https://github.com/TrigenSoftware/nano_kit/issues/490)) ([baddfe8](https://github.com/TrigenSoftware/nano_kit/commit/baddfe87e671bf48c4277cb05384f8b45ed43cb5))
+
 ## [5.6.1](https://github.com/TrigenSoftware/nano_kit/compare/v5.6.0...v5.6.1) (2026-12-16)
 
 ### Bug Fixes
