@@ -66,6 +66,7 @@ The data layer on top of `@nano_kit/store`: cached, deduplicated queries bound t
 - The undo of a `drop` is ready-made, `restore` for arrays and `restorePages` for infinite pages. They put items back at their previous index in the data as it is by now, and leave it alone when a refetch has already brought them back.
 - `eachKeyBuilder(...)` sweeps every registered builder at once; on login, logout or locale change invalidate everything except keys that must survive, such as translations.
 - A builder passed to `revalidate`, `invalidate` or `$data` reaches its whole shard. To reach only the entries with some parameters, add the `keys()` extension and pick them by `key.params` in `eachKey(Key, key => ...)`.
+- `persistence(storage, lifetime, version)`: raise the version in the same change that alters the shape of cached data, such as a renamed field of an API answer. Without it users open the new release on data in the old shape, and the page can break before the fresh answer comes.
 
 ## SSR
 

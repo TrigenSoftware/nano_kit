@@ -1411,6 +1411,16 @@ const { query } = client(
 )
 ```
 
+A storage outlives a release of your app, so after a change of the API it still holds data in the old format. Pass the version of the format as the third argument, a number or a string, and change it along with the format. Data stored under another version is never shown: the query sends its request, and the answer takes its place.
+
+```ts
+const CACHE_VERSION = 2
+
+const { query } = client(
+  persistence(indexedDbStorage(), 24 * 60 * 60 * 1000, CACHE_VERSION)
+)
+```
+
 A storage of your own has three methods that return promises. It keeps an entry as it is given, with no need to look inside:
 
 ```ts
