@@ -114,6 +114,20 @@ describe('next-router', () => {
         expect(mockNavigation.back).toHaveBeenCalled()
       })
 
+      it('should load the page again as a whole document on navigation.reload', () => {
+        const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => undefined)
+        const { result } = renderHook(() => useNextNavigation(routes))
+        const [, navigation] = result.current
+
+        act(() => {
+          navigation.reload()
+        })
+
+        expect(reload).toHaveBeenCalledOnce()
+
+        reload.mockRestore()
+      })
+
       it('should call nextRouter.forward on navigation.forward', () => {
         const { result } = renderHook(() => useNextNavigation(routes))
         const [, navigation] = result.current

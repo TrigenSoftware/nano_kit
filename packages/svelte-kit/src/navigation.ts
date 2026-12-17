@@ -82,6 +82,9 @@ export function getKitNavigation<const R extends Routes = Routes>(
     forward: action(() => {
       navigation.transition(() => history.forward(), null, $location())
     }),
+    reload() {
+      location.reload()
+    },
     push: action((to) => {
       const prevLocation = $location()
       const nextLocation = routerLocation(updateLocation(prevLocation, to, PushHistoryAction))

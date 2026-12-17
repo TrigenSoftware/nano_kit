@@ -214,6 +214,9 @@ export function browserNavigation<const R extends Routes = {}>(
     forward: action(() => {
       navigation.transition(() => history.forward(), null, $location())
     }),
+    reload() {
+      location.reload()
+    },
     push: action((to) => {
       maybeUpdate(
         updateLocation(location, to, PushHistoryAction)
@@ -328,6 +331,8 @@ export function virtualNavigation<const R extends Routes = {}>(
     forward: action(() => {
       navigation.transition(forward, null, $location())
     }),
+    // No document to load again
+    reload() {},
     push: action((to) => {
       const location = $location()
 

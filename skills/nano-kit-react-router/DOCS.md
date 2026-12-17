@@ -127,12 +127,15 @@ navigation.push('/users/123')    // Adds new history entry
 navigation.replace('/users/456') // Replaces current entry
 navigation.back()                // Go back
 navigation.forward()             // Go forward
+navigation.reload()              // Load the page again as a whole document
 
 /* Whether going back stays in the app */
 console.log(navigation.$canGoBack())
 ```
 
 `navigation.$canGoBack` tracks whether the history holds an entry of the app before the current one, so that `navigation.back()` stays in the app. The browser navigation takes it from the Navigation API. Where the API is missing, it stays `false`, so a back button built on it never takes the user out of the app.
+
+`navigation.reload()` loads the current page again as a whole document, so every store starts anew, as after signing out, when nothing the last session held, a draft or a notice, may wait for whoever signs in next. A virtual navigation has no document to load, so there it does nothing.
 
 Navigation actions are also available as constants for reuse:
 

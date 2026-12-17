@@ -143,6 +143,10 @@ export function useNextNavigation<const R extends Routes = Routes>(
     forward: action(() => {
       navigation.transition(nextRouter.forward, null, $location())
     }),
+    // A whole document, not `nextRouter.refresh()`, which keeps the client's state
+    reload() {
+      location.reload()
+    },
     push: action((to) => {
       const prevLocation = $location()
       const nextLocation = routerLocation(updateLocation(prevLocation, to, PushHistoryAction))

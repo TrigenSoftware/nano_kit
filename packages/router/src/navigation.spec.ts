@@ -640,6 +640,17 @@ describe('router', () => {
           forward.mockRestore()
         })
 
+        it('should load the page again as a whole document', () => {
+          const [, navigation] = browserNavigation()
+          const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+
+          navigation.reload()
+
+          expect(reload).toHaveBeenCalledOnce()
+
+          reload.mockRestore()
+        })
+
         it('should not go back without the Navigation API', () => {
           const [, navigation] = browserNavigation()
 
@@ -814,6 +825,16 @@ describe('router', () => {
 
           navigation.forward()
           expect($location.$href()).toBe('/b')
+        })
+
+        it('should stay where it is on reload', () => {
+          const [$location, navigation] = virtualNavigation()
+
+          navigation.push('/a')
+          navigation.reload()
+
+          expect($location.$href()).toBe('/a')
+          expect(navigation.$canGoBack()).toBe(true)
         })
 
         it('should go back from any entry but the first', () => {
