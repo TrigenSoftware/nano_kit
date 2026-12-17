@@ -3,279 +3,219 @@ import {
   describe,
   it,
   expect,
-  beforeEach
+  beforeEach,
+  afterEach
 } from 'vitest'
 import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
 import {
-  JsonCodec,
   effect,
-  signal,
   waitTasks
 } from '@nano_kit/store'
-import { queryKey } from '../cache.js'
-import { client } from '../client.js'
 import {
-  type Post,
-  resetMockData,
-  getPost
-} from '../client.mock.js'
-import { persistence } from './persistence.js'
-import { codec } from './codec.js'
-import {
-  SELECT,
-  STORE_NAME,
+  type CacheKey,
+  type PackedEntry,
+  client,
+  entity,
   indexedDbStorage,
-  connect
-} from './indexedDbStorage.js'
+  persistence,
+  queryKey
+} from '../index.js'
 
-const PostKey = queryKey<[id: number], Post | null>('post')
-// Shards next to `post` in the order of the keys: one is the start of its name, one starts with it
-const PosKey = queryKey<[id: number], Post | null>('pos')
-const PostDraftKey = queryKey<[id: number], Post | null>('postDraft')
+const LIFETIME = 60_000
+const ItemKey = queryKey<[id: number], string>('item')
+// Shards next to `item` in the order of the keys: one is the start of its name, one starts with it
+const IteKey = queryKey<[id: number], string>('ite')
+const ItemDraftKey = queryKey<[id: number], string>('itemDraft')
+const ItemEntity = entity<{ id: number | string }>('itemEntity')
 
-async function clearStore(db: Promise<IDBDatabase | null>) {
-  const connection = await db
+function pack(key: CacheKey, data: unknown = 'stored'): PackedEntry {
+  return [key, data, null, 0, null]
+}
 
-  if (!connection) {
-    return
-  }
+/**
+ * @returns The keys that are in the database, those of the expired entries too.
+ */
+function storedIds() {
+  return new Promise<IDBValidKey[]>((resolve) => {
+    const opening = indexedDB.open('nano_kit_query')
 
-  return new Promise<void>((resolve) => {
-    const transaction = connection.transaction(STORE_NAME, 'readwrite')
-    const store = transaction.objectStore(STORE_NAME)
-    const request = store.clear()
+    opening.onsuccess = () => {
+      const request = opening.result.transaction('entries').objectStore('entries').getAllKeys()
 
-    request.onsuccess = () => resolve()
-    request.onerror = () => resolve()
+      request.onsuccess = () => resolve(request.result)
+    }
   })
 }
 
 describe('query', () => {
   describe('settings', () => {
     describe('indexedDbStorage', () => {
-      const db = connect()
-
-      beforeEach(async () => {
-        await clearStore(db)
-        resetMockData()
+      beforeEach(() => {
+        vi.stubGlobal('indexedDB', new IDBFactory())
+        vi.useFakeTimers({
+          toFake: ['Date']
+        })
       })
 
-      it('should persist entry to IndexedDB', async () => {
-        const { query } = client(
-          persistence(indexedDbStorage(), 60000)
-        )
-        const $id = signal(1)
-        const fetcher = vi.fn(getPost)
-        const [$data] = query(PostKey, [$id], fetcher)
-        const off = effect(() => {
-          $data()
-        })
-
-        await waitTasks($data)
-
-        const key = PostKey(1)
-        const storedEntry = await SELECT(db, key)
-
-        expect(storedEntry).not.toBe(null)
-        expect(storedEntry?.data).toMatchObject({
-          id: 1
-        })
-
-        off()
+      afterEach(() => {
+        vi.unstubAllGlobals()
+        vi.useRealTimers()
       })
 
-      it('should load entry from IndexedDB on mount', async () => {
-        const { query } = client(
-          persistence(indexedDbStorage(), 60000)
-        )
-        const $id = signal(1)
-        const fetcher = vi.fn(getPost)
-        const [$data] = query(PostKey, [$id], fetcher)
-        const off1 = effect(() => {
-          $data()
-        })
+      it('should give an entry that another storage has stored', async () => {
+        await indexedDbStorage()!.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
 
-        await waitTasks($data)
-
-        expect(fetcher).toHaveBeenCalledTimes(1)
-        expect($data()?.id).toBe(1)
-
-        off1()
-
-        const { query: query2 } = client(
-          persistence(indexedDbStorage(), 60000)
-        )
-        const $id2 = signal(1)
-        const fetcher2 = vi.fn(getPost)
-        const [$data2] = query2(PostKey, [$id2], fetcher2)
-        const off2 = effect(() => {
-          $data2()
-        })
-
-        await waitTasks($data2)
-
-        expect(fetcher2).not.toHaveBeenCalled()
-        expect($data2()?.id).toBe(1)
-
-        off2()
+        expect(await indexedDbStorage()!.get(ItemKey(1))).toEqual(pack(ItemKey(1)))
       })
 
-      it('should persist and load entry with codec', async () => {
-        const { query } = client(
-          codec(JsonCodec),
-          persistence(indexedDbStorage(), 60000)
-        )
-        const $id = signal(1)
-        const fetcher = vi.fn(getPost)
-        const [$data] = query(PostKey, [$id], fetcher)
-        const off1 = effect(() => {
-          $data()
-        })
-
-        await waitTasks($data)
-
-        expect(fetcher).toHaveBeenCalledTimes(1)
-
-        const storedEntry = await SELECT(db, PostKey(1))
-
-        expect(storedEntry?.data).toBe(JSON.stringify({
-          id: 1,
-          title: 'First Post',
-          content: 'Hello World!'
-        }))
-
-        off1()
-
-        const { query: query2 } = client(
-          codec(JsonCodec),
-          persistence(indexedDbStorage(), 60000)
-        )
-        const fetcher2 = vi.fn(getPost)
-        const [$data2] = query2(PostKey, [signal(1)], fetcher2)
-        const off2 = effect(() => {
-          $data2()
-        })
-
-        await waitTasks($data2)
-
-        expect(fetcher2).not.toHaveBeenCalled()
-        expect($data2()).toEqual({
-          id: 1,
-          title: 'First Post',
-          content: 'Hello World!'
-        })
-
-        off2()
+      it('should give null for a key that is not stored', async () => {
+        expect(await indexedDbStorage()!.get(ItemKey(1))).toBeNull()
       })
 
-      it('should update entry in IndexedDB on data change', async () => {
-        const { query } = client(persistence(indexedDbStorage(), 60000))
-        const $id = signal(1)
-        const fetcher = vi.fn(getPost)
-        const [$data] = query(PostKey, [$id], fetcher)
-        const off = effect(() => {
-          $data()
-        })
-
-        await waitTasks($data)
-
-        expect(((await SELECT(db, PostKey(1)))?.data as Post)?.id).toBe(1)
-
-        $id(2)
-        await waitTasks($data)
-
-        expect(((await SELECT(db, PostKey(2)))?.data as Post)?.id).toBe(2)
-
-        off()
-      })
-
-      it('should delete entry on invalidate', async () => {
-        const { query, invalidate } = client(persistence(indexedDbStorage(), 60000))
-        const $id1 = signal(1)
-        const $id2 = signal(2)
-        const fetcher = vi.fn(getPost)
-        const [$data1] = query(PostKey, [$id1], fetcher)
-        const [$data2] = query(PostKey, [$id2], fetcher)
-        const off1 = effect(() => {
-          $data1()
-        })
-        const off2 = effect(() => {
-          $data2()
-        })
-
-        await waitTasks($data1)
-        await waitTasks($data2)
-
-        expect(await SELECT(db, PostKey(1))).not.toBe(null)
-        expect(await SELECT(db, PostKey(2))).not.toBe(null)
-
-        invalidate(PostKey(1))
-
-        await waitTasks($data1)
-        await waitTasks($data2)
-
-        expect(await SELECT(db, PostKey(1))).toBe(null)
-        expect(await SELECT(db, PostKey(2))).not.toBe(null)
-
-        off1()
-        off2()
-      })
-
-      it('should delete all entries in shard on invalidate with undefined key', async () => {
-        const { query, invalidate } = client(
-          persistence(indexedDbStorage(), 60000)
-        )
-        const $id1 = signal(1)
-        const $id2 = signal(2)
-        const fetcher = vi.fn(getPost)
-        const [$data1] = query(PostKey, [$id1], fetcher)
-        const [$data2] = query(PostKey, [$id2], fetcher)
-        const off1 = effect(() => {
-          $data1()
-        })
-        const off2 = effect(() => {
-          $data2()
-        })
-
-        await waitTasks($data1)
-        await waitTasks($data2)
-
-        expect(await SELECT(db, PostKey(1))).not.toBe(null)
-        expect(await SELECT(db, PostKey(2))).not.toBe(null)
-
-        invalidate(PostKey)
-
-        await waitTasks($data1)
-        await waitTasks($data2)
-
-        expect(await SELECT(db, PostKey(1))).toBe(null)
-        expect(await SELECT(db, PostKey(2))).toBe(null)
-
-        off1()
-        off2()
-      })
-
-      it('should keep the entries of other shards when a shard is deleted', async () => {
+      it('should take the place of the entry stored before', async () => {
         const storage = indexedDbStorage()!
-        const entry = {
-          rev: 1,
-          dedupes: 0,
-          expires: Infinity,
-          params: [1],
-          data: null,
-          error: null,
-          loading: false
-        }
 
-        await storage.set(PostKey(1), entry, 60000)
-        await storage.set(PosKey(1), entry, 60000)
-        await storage.set(PostDraftKey(1), entry, 60000)
+        await storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        await storage.set(ItemKey(1), pack(ItemKey(1), 'new'), LIFETIME)
 
-        await storage.delete(PostKey)
+        expect(await storage.get(ItemKey(1))).toEqual(pack(ItemKey(1), 'new'))
+      })
 
-        expect(await storage.get(PostKey(1))).toBe(null)
-        expect(await storage.get(PosKey(1))).not.toBe(null)
-        expect(await storage.get(PostDraftKey(1))).not.toBe(null)
+      it('should not give an entry whose lifetime has passed', async () => {
+        const storage = indexedDbStorage()!
+
+        await storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        vi.setSystemTime(Date.now() + LIFETIME - 1)
+
+        expect(await storage.get(ItemKey(1))).not.toBeNull()
+
+        vi.setSystemTime(Date.now() + 1)
+
+        expect(await storage.get(ItemKey(1))).toBeNull()
+      })
+
+      it('should delete the entries whose lifetime has passed when a storage is created', async () => {
+        const storage = indexedDbStorage()!
+
+        await storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        await storage.set(ItemKey(2), pack(ItemKey(2)), LIFETIME * 2)
+        await storage.set(ItemKey(3), pack(ItemKey(3)), LIFETIME)
+        vi.setSystemTime(Date.now() + LIFETIME)
+
+        expect(await storedIds()).toHaveLength(3)
+
+        await indexedDbStorage()!.get(ItemKey(2))
+
+        expect(await storedIds()).toEqual([['item', ItemKey(2).key]])
+      })
+
+      it('should delete the database of the previous versions', async () => {
+        await new Promise((resolve) => {
+          const opening = indexedDB.open('nano_kit')
+
+          opening.onsuccess = () => {
+            opening.result.close()
+            resolve(undefined)
+          }
+        })
+
+        await indexedDbStorage()!.get(ItemKey(1))
+
+        expect((await indexedDB.databases()).map(({ name }) => name)).toEqual(['nano_kit_query'])
+      })
+
+      it('should delete the entry of a key', async () => {
+        const storage = indexedDbStorage()!
+
+        await storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        await storage.set(ItemKey(2), pack(ItemKey(2)), LIFETIME)
+        await storage.delete(ItemKey(1))
+
+        expect(await storedIds()).toEqual([['item', ItemKey(2).key]])
+      })
+
+      it('should delete every entry of a shard and none of the shards next to it', async () => {
+        const storage = indexedDbStorage()!
+
+        await storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        await storage.set(ItemKey(2), pack(ItemKey(2)), LIFETIME)
+        await storage.set(IteKey(1), pack(IteKey(1)), LIFETIME)
+        await storage.set(ItemDraftKey(1), pack(ItemDraftKey(1)), LIFETIME)
+        await storage.delete(ItemKey)
+
+        expect(await storedIds()).toEqual([['ite', IteKey(1).key], ['itemDraft', ItemDraftKey(1).key]])
+      })
+
+      it('should delete every entity of a shard, whatever its identifier is', async () => {
+        const storage = indexedDbStorage()!
+
+        await storage.set(ItemEntity(1), pack(ItemEntity(1)), LIFETIME)
+        await storage.set(ItemEntity('1'), pack(ItemEntity('1')), LIFETIME)
+
+        expect(await storedIds()).toHaveLength(2)
+
+        await storage.delete(ItemEntity)
+
+        expect(await storedIds()).toEqual([])
+      })
+
+      it('should run the calls in the order they are made in', async () => {
+        const storage = indexedDbStorage()!
+        const set = storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        const stored = storage.get(ItemKey(1))
+        const deleted = storage.delete(ItemKey(1))
+        const missing = storage.get(ItemKey(1))
+
+        await Promise.all([set, deleted])
+
+        expect(await stored).not.toBeNull()
+        expect(await missing).toBeNull()
+      })
+
+      it('should reject when the database does not open', async () => {
+        vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+          const request = {
+            error: new Error('no database')
+          } as unknown as IDBOpenDBRequest
+
+          queueMicrotask(() => request.onerror!(new Event('error')))
+
+          return request
+        })
+
+        await expect(indexedDbStorage()!.get(ItemKey(1))).rejects.toThrow('no database')
+      })
+
+      it('should be null without IndexedDB', () => {
+        vi.stubGlobal('indexedDB', undefined)
+
+        expect(indexedDbStorage()).toBeNull()
+      })
+
+      it('should keep the cache of a client for the next one', async () => {
+        const first = client(persistence(indexedDbStorage(), LIFETIME))
+        const [$first] = first.query(ItemKey, [1], () => Promise.resolve('item 1'))
+        const offFirst = effect(() => {
+          $first()
+        })
+
+        await waitTasks($first)
+        offFirst()
+
+        const { query } = client(persistence(indexedDbStorage(), LIFETIME))
+        const fetcher = vi.fn(() => Promise.resolve('new'))
+        const [$item] = query(ItemKey, [1], fetcher)
+        const off = effect(() => {
+          $item()
+        })
+
+        await waitTasks($item)
+
+        expect($item()).toBe('item 1')
+        expect(fetcher).not.toHaveBeenCalled()
+
+        off()
       })
     })
   })

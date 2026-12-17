@@ -1,12 +1,13 @@
 import type {
   CacheKey,
+  CacheKeyId,
   CacheShardKey,
-  CacheEntry,
+  PackedEntry,
   Storage
 } from '@nano_kit/query'
 
 interface StoredEntry {
-  data: CacheEntry
+  entry: PackedEntry
   expires: number
 }
 
@@ -16,7 +17,7 @@ interface StoredEntry {
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function memoryStorage(): Storage {
-  const shards = new Map<string, Map<string, StoredEntry>>()
+  const shards = new Map<string, Map<CacheKeyId, StoredEntry>>()
 
   return {
     get(key: CacheKey) {
@@ -26,15 +27,13 @@ export function memoryStorage(): Storage {
         return Promise.resolve(null)
       }
 
-      const entry = shard.get(key.key)
+      const stored = shard.get(key.key)
 
-      if (!entry) {
+      if (!stored) {
         return Promise.resolve(null)
       }
 
-      const now = Date.now()
-
-      if (entry.expires < now || entry.data.expires < now) {
+      if (stored.expires < Date.now()) {
         shard.delete(key.key)
 
         if (!shard.size) {
@@ -44,9 +43,9 @@ export function memoryStorage(): Storage {
         return Promise.resolve(null)
       }
 
-      return Promise.resolve(entry.data)
+      return Promise.resolve(stored.entry)
     },
-    set(cacheKey: CacheKey, entry: CacheEntry, lifetime: number) {
+    set(cacheKey: CacheKey, entry: PackedEntry, lifetime: number) {
       let shard = shards.get(cacheKey.shard)
 
       if (!shard) {
@@ -55,7 +54,7 @@ export function memoryStorage(): Storage {
       }
 
       shard.set(cacheKey.key, {
-        data: entry,
+        entry,
         expires: Date.now() + lifetime
       })
 

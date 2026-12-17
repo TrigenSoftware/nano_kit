@@ -1,21 +1,15 @@
+import type { CacheKeyBuilder } from '../cache.type.js'
 import type {
-  Mountable,
-  ReadableSignal
-} from '@nano_kit/store'
-import type { ClientSetting } from '../client.types.js'
-import type {
-  CacheKey,
-  CacheKeyBuilder
-} from '../cache.types.js'
-import type {
-  ClientContext,
+  ClientSetting,
   QueryClientContext
-} from '../ClientContext.js'
-import type { QueryContext } from '../RequestContext.js'
-import {
-  type SignalishParams,
-  baseQuery
-} from './base.js'
+} from '../context.type.js'
+import { forkContext } from '../context.js'
+import type { SignalishParams } from './params.type.js'
+import type {
+  QueryContext,
+  QueryResult
+} from './query.type.js'
+import { createSource } from './source.js'
 
 /**
  * Create a query that automatically fetches data when parameters change with cache management.
@@ -25,20 +19,12 @@ import {
  * @param settings - Optional settings for the query.
  * @returns A tuple containing signals for data, error, loading state, and the cache key.
  */
-export function query<
-  P extends unknown[],
-  R
->(
+export function query<P extends unknown[], R>(
   key: CacheKeyBuilder<P, R>,
   params: SignalishParams<P>,
   fn: (...args: [...P, queryCtx: QueryContext<P, R>]) => Promise<R>,
   settings?: ClientSetting<QueryClientContext<P, R>>[]
-): readonly [
-  $data: Mountable<ReadableSignal<R | null>>,
-  $error: ReadableSignal<string | null>,
-  $loading: ReadableSignal<boolean>,
-  $key: ReadableSignal<CacheKey<P, R>>
-]
+): QueryResult<P, R>
 
 /**
  * Create a query that automatically fetches data when parameters change with cache management.
@@ -48,30 +34,20 @@ export function query<
  * @param settings - Optional settings for the query.
  * @returns A tuple containing signals for data, error, loading state, and the cache key.
  */
-export function query<
-  P extends unknown[],
-  R
->(
+export function query<P extends unknown[], R>(
   key: CacheKeyBuilder<P, R>,
   params: SignalishParams<P>,
   fn: (...args: P) => Promise<R>,
   settings?: ClientSetting<QueryClientContext<P, R>>[]
-): readonly [
-  $data: Mountable<ReadableSignal<R | null>>,
-  $error: ReadableSignal<string | null>,
-  $loading: ReadableSignal<boolean>,
-  $key: ReadableSignal<CacheKey<P, R>>
-]
+): QueryResult<P, R>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function query<P extends unknown[], R>(
-  this: ClientContext,
-  key: CacheKeyBuilder<P, R>,
+  this: QueryClientContext,
+  buildKey: CacheKeyBuilder<P, R>,
   params: SignalishParams<P>,
   fn: (...args: [...P, queryCtx: QueryContext<P, R>]) => Promise<R>,
   settings?: ClientSetting<QueryClientContext<P, R>>[]
-) {
-  const [, , ...signals] = baseQuery<P, [], R>(this, key, params, fn, settings, fetch => fetch())
-
-  return signals
+): QueryResult<P, R> {
+  return createSource<P, [], R>(forkContext(this, settings), buildKey, params, fn)[0]
 }

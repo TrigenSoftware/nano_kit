@@ -2,7 +2,7 @@
 
 # Getting Started
 
-@nano_kit/query is a lightweight and powerful remote data management library built on top of @nano_kit/store.
+Fetch, cache and update remote data through signals with @nano_kit/query: typed queries refetch when their parameters change. Installation and quick start.
 
 `@nano_kit/query` is a small and powerful remote data management library for @nano_kit/store.
 
@@ -66,7 +66,7 @@ unsub()
 
 # Core Concepts
 
-Learn the core concepts of @nano_kit/query.
+Core concepts of @nano_kit/query: the client, queries with signals as parameters, cache keys, revalidate or invalidate, mutations and optimistic updates.
 
 ## Client
 
@@ -333,6 +333,8 @@ const [$post] = query(PostKey, [$postId], fetchPost, [
 ```
 
 Expiration by itself does not schedule a fetch. Fetches are triggered by observation, parameter changes and `revalidate()`, and they are throttled by [`dedupeTime`](#dedupetime), so unexpired data is refetched as soon as the dedupe window closes, and expired data only disappears when such a fetch begins.
+
+A cache time also frees memory. An entry that nothing reads is removed from the cache once its data has expired, so the cache of a long session does not grow with every key the user has opened. Without a cache time, entries stay until [`invalidate()`](#invalidating-cache).
 
 ### `dedupeTime`
 
@@ -731,7 +733,7 @@ updatePost({ title: 'New Title' })
 
 # Advanced
 
-Explore advanced features of @nano_kit/query.
+Go further with @nano_kit/query: infinite queries, operations, request deduplication, retries and aborts, a persistent cache in IndexedDB and entities.
 
 ## Advanced Settings
 
@@ -791,7 +793,7 @@ const [$user] = query(UserKey, [$userId], fetchUser, [
 
 ### `mapError`
 
-Customizes how errors are converted to strings for storage in cache signals. By default, errors are mapped to `error.message`.
+Customizes how errors are converted to strings for storage in cache signals. By default, an error is mapped to its `message`, and a thrown string stays as it is.
 
 ```ts
 import { client, mapError } from '@nano_kit/query'
@@ -851,7 +853,7 @@ export function Client$() {
 
 With a codec like this, data containing values such as `Date`, `Map`, or `Set` can be dehydrated on the server and restored on the client without losing those types.
 
-The codec applies to cached `data`. Query metadata such as revision, dedupe time, and expiration time is handled by the query package itself.
+The codec applies to cached `data`. Query metadata such as the dedupe time and the expiration time is handled by the query package itself.
 
 **When to use:** SSR hydration or persistent storage for cache entries that contain non-plain values or require a custom serialized format.
 
@@ -940,8 +942,6 @@ eachKey(PostsKey, (key) => {
 ```
 
 The key works with every method that takes a concrete key: `revalidate()`, `invalidate()`, `$data()` and `$error()`. Iteration is batched, as with `eachKeyBuilder()`.
-
-An entry that was only read, or written before its first load, has no parameters yet: its key comes with an empty `params` array.
 
 ## Cache Mutation Helpers
 
@@ -1074,6 +1074,8 @@ Query and mutation fetcher functions receive request context as last parameter. 
 - `onSettled(ctx, fn)` - register settled callback
 - `stopErrorPropagation(ctx)` - stop error propagation to global `onEveryError` handler
 - `previous(ctx)` - get the promise of the previous request to wait for it
+- `abortSignal(ctx)` - get the `AbortSignal` of the request
+- `abortPrevious(ctx)` - abort the previous request
 
 ```ts
 import { client, mutations, onSuccess, onError, onSettled, stopErrorPropagation } from '@nano_kit/query'
@@ -1147,7 +1149,44 @@ The promise never rejects: it resolves with the `[data, error]` result of the pr
 
 Mutations and operations drop a call made while a request is in flight, so disable deduplication by loading state with `dedupe(false)` to queue such calls. Queries and infinite queries need no extra settings: a request for new parameters is never dropped, and `$loading` stays `true` while it waits.
 
-With `abortable`, `abortSignal(ctx)` goes before the first `await` of the fetcher, as [`abortable`](#abortable) explains, and so before `await previous(ctx)`: then a request that is still waiting can be aborted too.
+### Aborting Requests
+
+Pass `abortSignal(ctx)` to `fetch` or any other API that takes an `AbortSignal`, and call `abortPrevious(ctx)` to abort the previous request of the same query, operation or mutation:
+
+```ts
+import { client, abortSignal, abortPrevious } from '@nano_kit/query'
+
+const { query } = client()
+
+const [$post] = query(PostKey, [$postId], async (id, ctx) => {
+  /* Abort previous running request for this query */
+  abortPrevious(ctx)
+
+  /* Pass signal to fetch */
+  return fetch(`/api/posts/${id}`, {
+    signal: abortSignal(ctx)
+  }).then(r => r.json())
+})
+```
+
+To abort a request from outside, pass `abort` the promise its call has returned:
+
+```ts
+import { abort } from '@nano_kit/query'
+
+const [createPost] = mutation<[params: CreatePostParams], Post>(
+  (params, ctx) => PostsService.create(params, abortSignal(ctx))
+)
+const promise = createPost(params)
+
+abort(promise)
+```
+
+An aborted request writes nothing to the cache and calls none of its callbacks, `onEveryError` included, whatever the fetcher settles with. Its call resolves with `undefined`.
+
+Take the signal wherever the fetcher needs it, after an `await` too. If the request has been aborted by then, the signal is already aborted, and `fetch` sends nothing.
+
+**When to use:** Data fetching where cancellation saves bandwidth when parameters change quickly, as in search-as-you-type, and writes the user can cancel.
 
 ## Operations
 
@@ -1182,7 +1221,7 @@ const [result, error] = await generate('Write a post about React')
 | ----------------- | -------------------- | ------------------------ | --------------------------------------------------- |
 | **Execution**     | Automatic (reactive) | Manual                   | Manual                                              |
 | **Caching**       | Yes (all calls)      | No (result only)         | Yes (all calls)                                     |
-| **Deduplication** | Yes                  | Loading only             | Yes                                                 |
+| **Deduplication** | Yes                  | Loading only             | Loading only                                        |
 | **Use Case**      | Fetching data for UI | Modifying data on server | "Heavy" computations, on-demand fetching with cache |
 
 **Use operations for:**
@@ -1307,40 +1346,6 @@ retryOnError((count, error) => {
 
 **When to use:** Improve resilience for unstable network connections or transient server errors.
 
-### `abortable`
-
-Adds support for request cancellation using `AbortController`. It injects an `AbortSignal` into the request context, which you can pass to `fetch` or other async APIs.
-
-```ts
-import { client, abortable, abortSignal, abortPrevious, abort } from '@nano_kit/query'
-
-const { query } = client(
-  abortable()
-)
-
-const [$post] = query(PostKey, [$postId], async (id, ctx) => {
-  /* Abort previous running request for this query */
-  abortPrevious(ctx)
-
-  /* Pass signal to fetch */
-  return fetch(`/api/posts/${id}`, {
-    signal: abortSignal(ctx)
-  }).then(r => r.json())
-})
-```
-
-Take `abortSignal(ctx)` in the synchronous part of the fetcher, before its first `await` and outside `.then()` callbacks, as the example does. `abortable` links the request to the signal once the fetcher has returned its promise, so a signal taken later is unknown to the request: `abort(promise)` aborts nothing, and a request aborted by `abortPrevious` comes to `onEveryError` as a failure.
-
-You can also manually abort a running request:
-
-```ts
-const promise = fetchPost()
-
-abort(promise)
-```
-
-**When to use:** Data fetching where cancellation prevents race conditions and saves bandwidth when the user navigates away or parameters change quickly (e.g., search-as-you-type).
-
 ### `revalidateOn`
 
 Revalidates queries when one or more reactive conditions become truthy. Pass any accessor that represents the moment when cached data should be refreshed: page visibility, network state, polling ticks, or your own domain-specific condition.
@@ -1389,7 +1394,11 @@ const { query } = client(
 
 ### `persistence`
 
-Persists the query cache using any storage adapter that implements the `Storage` interface. The second argument is the data lifetime in milliseconds.
+Persists the query cache using any storage adapter that implements the `Storage` interface. The second argument tells how long the storage keeps an entry, in milliseconds.
+
+A query looks for its key in the storage before its first request. What it finds is shown at once, and a request is sent only when the dedupe window of the stored answer has closed. Data whose `cacheTime` has passed is not shown.
+
+`persistence()` is an extension of the client and covers its whole cache, so it does not go into the settings of a single query.
 
 If the client has a [`codec`](#codec) setting, persisted entry data is encoded before writing and decoded after reading.
 
@@ -1402,11 +1411,26 @@ const { query } = client(
 )
 ```
 
+A storage of your own has three methods that return promises. It keeps an entry as it is given, with no need to look inside:
+
+```ts
+import type { Storage } from '@nano_kit/query'
+
+const storage: Storage = {
+  /* Find the entry by key.shard and key.key. Gives null when there is none or its lifetime has passed */
+  get(key) { /* ... */ },
+  /* Keep the entry for the lifetime in milliseconds */
+  set(key, entry, lifetime) { /* ... */ },
+  /* Delete the entry, or every entry of key.shard when there is no key.key */
+  delete(key) { /* ... */ }
+}
+```
+
 ### `indexedDbStorage`
 
 Creates an IndexedDB storage adapter for [`persistence()`](#persistence), allowing cached data to survive page reloads and act as a cache for offline mode.
 
-It stores entries prepared by [`persistence()`](#persistence), including data encoded by the current [`codec`](#codec) setting.
+It stores entries prepared by [`persistence()`](#persistence), including data encoded by the current [`codec`](#codec) setting. Entries whose lifetime has passed are deleted when the storage is created.
 
 ```ts
 import { client, persistence, indexedDbStorage } from '@nano_kit/query'
@@ -1515,7 +1539,7 @@ The entity outlives the keys of the queries that show it, so invalidate it too w
 
 # SSR
 
-Learn how to use @nano_kit/query for server-side rendering (SSR).
+Load query data on the server with @nano_kit/query: the renderer waits for requests, hydratable() moves the cache to the client and nothing is fetched twice.
 
 Server-side rendering in `@nano_kit/query` is built around two pieces: task tracking and cache dehydration.
 
@@ -1558,7 +1582,7 @@ Two kinds of entries reach the client differently:
 
 # Testing
 
-Learn how to test queries in @nano_kit/query.
+Test queries without rendering a component: mock the fetcher, start the query, wait for its request with waitTasks() and check the data and loading signals.
 
 Since `@nano_kit/query` is built on top of `@nano_kit/store`, all testing principles and best practices for stores apply here as well.
 
@@ -1605,4 +1629,4 @@ it('should fetch and update state', async () => {
 })
 ```
 
-`waitTasks` of any signal computed from `$data` waits for the request as well. Infinite queries and operations attach their requests to `$data` too. A mutation attaches each request to all of its signals, so waiting for any of them works, as does awaiting the promise returned by `mutate`.
+`waitTasks` of any signal computed from `$data` waits for the request as well. Infinite queries, operations and mutations attach their requests to `$data` too, and the call of a mutation or an operation can be awaited by its own promise.

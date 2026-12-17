@@ -55,4 +55,4 @@ it('should fetch and update state', async () => {
 })
 ```
 
-`waitTasks` of any signal computed from `$data` waits for the request as well. Infinite queries and operations attach their requests to `$data` too. A mutation attaches each request to all of its signals, so waiting for any of them works, as does awaiting the promise returned by `mutate`.
+`waitTasks` of any signal computed from `$data` waits for the request as well. Infinite queries, operations and mutations attach their requests to `$data` too, and the call of a mutation or an operation can be awaited by its own promise.

@@ -1,9 +1,23 @@
-export * from './abortable.js'
-export * from './entities.js'
-export * from './persistence.js'
-export { indexedDbStorage } from './indexedDbStorage.js'
-export * from './revalidateOn.js'
-export * from './retryOnError.js'
+export type { PackedEntry } from './codec.type.js'
+export type {
+  Entity,
+  EntityCapture,
+  EntityMapper
+} from './entities.type.js'
+export type * from './keys.type.js'
+export type { Storage } from './persistence.type.js'
+export type { CalcRetryDelay } from './retryOnError.type.js'
 export { codec } from './codec.js'
-export * from './hydratable.js'
-export * from './keys.js'
+export {
+  entities,
+  entity
+} from './entities.js'
+export { hydratable } from './hydratable.js'
+export { indexedDbStorage } from './indexedDbStorage.js'
+export { keys } from './keys.js'
+export { persistence } from './persistence.js'
+export {
+  defaultCalcRetryDelay,
+  retryOnError
+} from './retryOnError.js'
+export { revalidateOn } from './revalidateOn.js'

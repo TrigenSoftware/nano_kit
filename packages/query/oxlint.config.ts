@@ -15,16 +15,10 @@ export default defineConfig({
     node: true
   },
   rules: {
-    'eslint/no-cond-assign': 'off',
+    'eslint/no-implicit-coercion': 'off',
     'eslint/no-multi-assign': 'off',
-    'typescript/consistent-return': 'off',
     'eslint/no-return-assign': 'off',
-    'eslint/max-classes-per-file': 'off',
-    'eslint/func-names': 'off',
-    'eslint/no-empty-function': 'off',
-    'eslint/no-use-before-define': 'off',
-    'typescript/no-empty-object-type': 'off',
-    'typescript/unified-signatures': 'off',
-    'eslint/no-param-reassign': 'off'
+    'typescript/only-throw-error': 'off',
+    'typescript/unified-signatures': 'off'
   }
 })

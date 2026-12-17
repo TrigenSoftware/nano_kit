@@ -9,7 +9,6 @@ const recommended: OxlintConfig = {
   rules: {
     'nano_kit/devtools-dev-only': 'error',
     'nano_kit/form-field-props-spread': 'error',
-    'nano_kit/query-abort-signal-before-await': 'error',
     'nano_kit/query-exhaustive-params': 'error',
     'nano_kit/query-mutate-never-rejects': 'error',
     'nano_kit/query-previous-needs-dedupe': 'error',

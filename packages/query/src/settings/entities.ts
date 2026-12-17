@@ -1,190 +1,149 @@
-import type { PickNonEmptyValue } from '@nano_kit/store'
-import type { ClientSetting } from '../client.types.js'
+import type {
+  Accessor,
+  PickNonEmptyValue
+} from '@nano_kit/store'
 import type {
   CacheKey,
-  CacheShardKey
-} from '../CacheStorage.types.js'
+  Entry
+} from '../cache.type.js'
 import type {
   ClientContext,
-  MutationClientContext,
+  ClientSetting,
   QueryClientContext
-} from '../ClientContext.js'
-import { queryKey } from '../cache.js'
-
-export type Entity<T extends {}> = (
-  (id: number | string | T) => CacheKey<[id: number | string], T | null>
-) & CacheShardKey
-
-export interface EntityCapture {
-  <T extends {}>(
-    EntityFn: Entity<T>
-  ): (entity: T) => T
-  <T extends {}>(
-    EntityFn: Entity<T>,
-    entity: T
-  ): T
-}
-
-export type EntityMapper<T> = (
-  (
-    capture: EntityCapture,
-    data: T
-  ) => T
-) | Entity<T extends {} ? T : {}>
-
-const ENTITY_KEY = '#entity'
-const EntityKey = queryKey(ENTITY_KEY)
-
-interface EntityRef {
-  [ENTITY_KEY]: CacheKey
-}
-
-function isIdentifier(value: unknown): value is number | string {
-  const type = typeof value
-
-  return type === 'number' || type === 'string'
-}
+} from '../context.type.js'
+import {
+  builders,
+  getEntry,
+  getShard
+} from '../cache.js'
+import { getNewData } from '../queries/infinite.js'
+import type {
+  Entity,
+  EntityBuilder,
+  EntityCapture,
+  EntityMapper
+} from './entities.type.js'
 
 /**
- * Create an entity manager for a specific entity type.
- * @param name - The name of the entity type.
- * @returns The entity manager.
+ * Create a cache key builder of entities.
+ * @param name - The name of the entities.
+ * @returns The cache key builder: it takes an identifier or an entity.
  */
-export function entity<T extends { id: number | string }>(
-  name: string
-): Entity<T>
+export function entity<T extends { id: number | string }>(name: string): Entity<T>
 
 /**
- * Create an entity manager for a specific entity type.
- * @param name - The name of the entity type.
- * @param id - A function to extract the identifier from the entity.
- * @returns The entity manager.
+ * Create a cache key builder of entities.
+ * @param name - The name of the entities.
+ * @param id - A function to get the identifier from an entity.
+ * @returns The cache key builder: it takes an identifier or an entity.
  */
-export function entity<T extends {}>(
-  name: string,
-  id: (entity: T) => number | string
-): Entity<T>
+export function entity<T extends object>(name: string, id: (entity: T) => number | string): Entity<T>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function entity<T extends { id: number | string }>(
   name: string,
   id = (entity: T) => entity.id
 ) {
-  const entityKey = (idOrRefOrEntity: number | string | null | undefined | T) => {
-    if (isIdentifier(idOrRefOrEntity)) {
-      return EntityKey(name, idOrRefOrEntity)
+  const shard = `#${name}`
+  const builder = ((idOrEntity: number | string | T) => {
+    const entityId = typeof idOrEntity === 'object' ? id(idOrEntity) : idOrEntity
+
+    return {
+      shard,
+      // A list looks for all its entities again when any of them changes, so the key is the identifier as it is.
+      // Only zero and an empty string are serialized: a key is never empty
+      key: entityId || JSON.stringify([entityId]),
+      params: [entityId]
     }
+  }) as EntityBuilder<T>
 
-    if (!idOrRefOrEntity) {
-      return idOrRefOrEntity
-    }
+  builder.shard = shard
+  builder.i = id
+  builders.push(builder)
 
-    return EntityKey(name, id(idOrRefOrEntity))
-  }
-
-  return Object.assign(entityKey, EntityKey)
+  return builder
 }
 
 /**
- * Map entities from the fetched data.
- * @param mapper - A function to map entities from the fetched data.
+ * Keep the entities of the data under keys of their own, so every query that has brought an entity shows its last version.
+ * @param mapper - A function that captures the entities of the data, or the entity when the data is one.
  * @returns The client setting function.
  */
-export function entities<T>(
-  mapper: NoInfer<EntityMapper<PickNonEmptyValue<T>>>
-): ClientSetting<QueryClientContext<unknown[], T>>
+export function entities<R>(
+  mapper: NoInfer<EntityMapper<PickNonEmptyValue<R>>>
+): ClientSetting<ClientContext<R>>
 
 /**
- * Map entities from the fetched data.
- * @param mapper - A function to map entities from the fetched data.
- * @returns The client setting function.
- */
-export function entities<T>(
-  mapper: NoInfer<EntityMapper<PickNonEmptyValue<T>>>
-): ClientSetting<MutationClientContext<T>>
-
-/**
- * Map the fetched data to an entity, and show the entity until the query has data of its own.
- * @param mapper - The entity of the fetched data.
- * @param id - A function to get the entity identifier from the query parameters,
+ * Keep the data under the key of its entity, and show the entity until the query has data of its own.
+ * @param mapper - The entity that the data is.
+ * @param id - A function to get the identifier of the entity from the parameters of the query,
  * which are missing while a required one has no value.
  * @returns The client setting function.
  */
 export function entities<P extends unknown[], R>(
-  mapper: NoInfer<Entity<PickNonEmptyValue<R> & {}>>,
+  mapper: NoInfer<Entity<PickNonEmptyValue<R> & object>>,
   id: (params: NoInfer<Partial<P>>) => number | string | null | undefined
 ): ClientSetting<QueryClientContext<P, R>>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function entities(
-  mapper: EntityMapper<unknown>,
+  mapper: EntityMapper<object>,
   id?: (params: unknown[]) => number | string | null | undefined
-) {
-  return (ctx: ClientContext) => {
-    const ref = (
-      EntityFn: Entity<{}>,
-      entity: {}
-    ) => {
-      if (!entity) {
-        return (entity: {}) => ref(EntityFn, entity)
+): ClientSetting<QueryClientContext> {
+  return (ctx) => {
+    const mapData = (data: unknown, mapEntity: (entry: Entry, entity: unknown) => unknown) => {
+      const capture = (EntityKey: EntityBuilder<object>, ...entity: unknown[]) => {
+        const shard = getShard(ctx.c, EntityKey.shard)
+        // No key is made for an entity that the cache holds
+        const captureOne = (entity: unknown) => entity && mapEntity(
+          shard.get(EntityKey.i(entity)) || getEntry(shard, EntityKey(entity)),
+          entity
+        )
+
+        // The length tells an entity that has no value from no entity given
+        return entity.length ? captureOne(entity[0]) : captureOne
       }
 
-      // Captured already, as the pages an infinite query has loaded are: its copy is
-      // the entity as it was then, and writing it back would undo what came since
-      if (ENTITY_KEY in entity) {
-        return entity
+      return data && ('shard' in mapper
+        ? capture(mapper as EntityBuilder<object>, data)
+        : mapper(capture as EntityCapture, data))
+    }
+    const $showEntity = (entry: Entry, entity: unknown) => {
+      const stored = entry.d()
+
+      if (stored === null) {
+        ctx.b?.(entry)
       }
 
-      const key = EntityFn(entity)
+      return stored ?? entity
+    }
 
-      ctx.set(key, {
-        ...ctx.initial(),
-        params: key.params,
-        data: entity
-      })
+    ctx.g = (entry, data, latest, req) => {
+      // Every answer of a mutation, which has no key, tells of a change that was made.
+      // The one of a query is dropped along with its entities when the key was asked again or invalidated since
+      if (!entry.k || latest && !entry.z) {
+        mapData(getNewData(req, data), (entry, entity) => {
+          entry.d(entity)
+          entry.x = Date.now() + ctx.e!
+          ctx.h?.(entry)
 
-      return {
-        ...entity,
-        [ENTITY_KEY]: key
+          return entity
+        })
       }
     }
-    const deref = (
-      EntityFn: Entity<{}>,
-      entity: {}
-    ) => {
-      if (!entity) {
-        return (entity: {}) => deref(EntityFn, entity)
-      }
 
-      const key = (entity as EntityRef)[ENTITY_KEY] ?? EntityFn(entity)
-
-      return ctx.$get(key).data as {} ?? entity
-    }
-    const wrap = (
-      map: (
-        EntityFn: Entity<{}>,
-        entity: {}
-      ) => {}
-    ) => (data: {}) => data && (
-      'shard' in mapper
-        ? map(mapper, data)
-        : mapper(map as EntityCapture, data)
-    )
-    const derefData = wrap(deref)
-
-    ctx.mapData = wrap(ref)
-
-    ctx.mapComputedData = (data: {}) => {
+    ctx.v = (data, $key?: Accessor<CacheKey>) => {
       if (data || !id) {
-        return derefData(data)
+        return mapData(data, $showEntity)
       }
 
       // Until the query has data of its own, it shows the entity its parameters name
-      const entityKey = (mapper as Entity<{}>)(id(ctx.$key!().params) as string)
+      const EntityKey = mapper as Entity<object>
+      const entityId = id($key!().params)
 
-      return entityKey
-        ? ctx.$get(entityKey).data
-        : null
+      return entityId === undefined || entityId === null
+        ? null
+        : $showEntity(getEntry(getShard(ctx.c, EntityKey.shard), EntityKey(entityId)), null)
     }
   }
 }

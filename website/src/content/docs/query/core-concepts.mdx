@@ -276,6 +276,8 @@ const [$post] = query(PostKey, [$postId], fetchPost, [
 
 Expiration by itself does not schedule a fetch. Fetches are triggered by observation, parameter changes and `revalidate()`, and they are throttled by [`dedupeTime`](#dedupetime), so unexpired data is refetched as soon as the dedupe window closes, and expired data only disappears when such a fetch begins.
 
+A cache time also frees memory. An entry that nothing reads is removed from the cache once its data has expired, so the cache of a long session does not grow with every key the user has opened. Without a cache time, entries stay until [`invalidate()`](#invalidating-cache).
+
 ### `dedupeTime`
 
 Sets a time window (in milliseconds) for deduplicating identical requests. If multiple requests with the same cache key are made within this window, only one request is sent and the result is shared.

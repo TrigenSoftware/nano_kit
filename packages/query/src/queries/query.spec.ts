@@ -2,620 +2,462 @@ import {
   vi,
   describe,
   it,
-  expect,
-  expectTypeOf,
-  beforeEach
+  expect
 } from 'vitest'
 import {
+  batch,
   effect,
+  mountable,
+  onStart,
   signal,
   waitTasks
 } from '@nano_kit/store'
 import {
-  queryKey,
-  eachKeyBuilder
-} from '../cache.js'
-import {
+  client,
   dedupe,
+  dedupeTime,
   disabled,
-  mapError,
-  onEveryError
-} from '../ClientContext.js'
-import { client } from '../client.js'
-import { previous } from '../RequestContext.js'
-import { keys } from '../settings/keys.js'
-import { revalidateOn } from '../settings/revalidateOn.js'
-import { required } from './base.js'
+  queryKey
+} from '../index.js'
 import {
-  type Post,
-  type PostsPage,
-  resetMockData,
-  getPost,
-  getPosts
+  fetchItem,
+  manualFetcher
 } from '../client.mock.js'
 
-const PostKey = queryKey<[id: number], Post | null>('post')
+const ItemKey = queryKey<[id: number], string>('item')
+const flush = () => new Promise(done => setTimeout(done))
 
 describe('query', () => {
   describe('queries', () => {
     describe('query', () => {
-      beforeEach(() => {
-        resetMockData()
-      })
-
-      it('should fetch data on mount', async () => {
+      it('should fetch when it is observed', async () => {
         const { query } = client()
-        const $postId = signal(1)
-        const dataSpy = vi.fn()
-        const [$data, $error, $loading] = query(PostKey, [$postId], getPost)
+        const { requests, fetcher } = manualFetcher()
+        const [$item, $error, $loading] = query(ItemKey, [1], fetcher)
+        const seen: unknown[] = []
 
         expect($loading()).toBe(false)
+        expect(fetcher).not.toHaveBeenCalled()
 
         const off = effect(() => {
-          dataSpy($data())
+          seen.push($item())
         })
 
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(dataSpy).toHaveBeenCalledWith(null)
         expect($loading()).toBe(true)
 
-        await waitTasks($data)
+        requests[0].resolve('item')
+        await waitTasks($item)
 
-        expect(dataSpy).toHaveBeenCalledTimes(2)
-        expect(dataSpy).toHaveBeenCalledWith({
-          id: 1,
-          title: 'First Post',
-          content: 'Hello World!'
-        })
-        expect($data()).toEqual({
-          id: 1,
-          title: 'First Post',
-          content: 'Hello World!'
-        })
+        expect(seen).toEqual([null, 'item'])
         expect($error()).toBe(null)
         expect($loading()).toBe(false)
 
         off()
       })
 
-      it('should refetch when params change', async () => {
+      it('should fetch when a parameter changes', async () => {
         const { query } = client()
-        const $postId = signal(1)
-        const dataSpy = vi.fn()
-        const [$data, , $loading] = query(PostKey, [$postId], getPost)
-        const off = effect(() => {
-          dataSpy($data())
-        })
-
-        await waitTasks($data)
-
-        expect(dataSpy).toHaveBeenCalledTimes(2)
-        expect($data()?.title).toBe('First Post')
-
-        $postId(2)
-
-        expect($loading()).toBe(true)
-
-        await waitTasks($data)
-
-        expect(dataSpy).toHaveBeenCalledTimes(4)
-        expect($data()?.title).toBe('Second Post')
-
-        off()
-      })
-
-      it('should run requests one after another with previous', async () => {
-        const { query } = client()
-        const $postId = signal(1)
-        const calls: string[] = []
-        const [$data, , $loading] = query(PostKey, [$postId], async (id, ctx) => {
-          await previous(ctx)
-
-          calls.push(`start ${id}`)
-
-          await new Promise(resolve => setTimeout(resolve, id === 1 ? 20 : 0))
-
-          calls.push(`end ${id}`)
-
-          return getPost(id)
-        })
-        const off = effect(() => {
-          $data()
-        })
-
-        $postId(2)
-
-        expect($loading()).toBe(true)
-
-        await waitTasks($data)
-
-        expect(calls).toEqual([
-          'start 1',
-          'end 1',
-          'start 2',
-          'end 2'
-        ])
-        expect($data()?.title).toBe('Second Post')
-
-        off()
-      })
-
-      it('should revalidate query', async () => {
-        const { query, revalidate } = client()
         const $id = signal(1)
-        const fetcher = vi.fn(getPost)
-        const [$data] = query(PostKey, [$id], fetcher)
+        const [$item, , $loading, $key] = query(ItemKey, [$id], fetchItem)
+        const seen: unknown[] = []
         const off = effect(() => {
-          $data()
+          seen.push($item())
         })
 
-        await waitTasks($data)
-
-        expect(fetcher).toHaveBeenCalledTimes(1)
-
-        revalidate(PostKey($id()))
-
-        await waitTasks($data)
-
-        expect(fetcher).toHaveBeenCalledTimes(2)
-
-        off()
-      })
-
-      it('should revalidate queries with registered key builders', async () => {
-        const { query, revalidate } = client()
-        const UserPostKey = queryKey<[id: number], Post | null>('user-post')
-        const EditorPostKey = queryKey<[id: number], Post | null>('editor-post')
-        const $userPostId = signal(1)
-        const $editorPostId = signal(2)
-        const userFetcher = vi.fn(getPost)
-        const editorFetcher = vi.fn(getPost)
-        const [$userPost] = query(UserPostKey, [$userPostId], userFetcher)
-        const [$editorPost] = query(EditorPostKey, [$editorPostId], editorFetcher)
-        const offUserPost = effect(() => {
-          $userPost()
-        })
-        const offEditorPost = effect(() => {
-          $editorPost()
-        })
-
-        await waitTasks($userPost)
-        await waitTasks($editorPost)
-
-        expect(userFetcher).toHaveBeenCalledTimes(1)
-        expect(editorFetcher).toHaveBeenCalledTimes(1)
-
-        eachKeyBuilder(revalidate)
-
-        await waitTasks($userPost)
-        await waitTasks($editorPost)
-
-        expect(userFetcher).toHaveBeenCalledTimes(2)
-        expect(editorFetcher).toHaveBeenCalledTimes(2)
-
-        offUserPost()
-        offEditorPost()
-      })
-
-      it('should refetch when revalidated while loading', async () => {
-        const { query, revalidate } = client()
-        const $id = signal(1)
-        const fetcher = vi.fn()
-          .mockResolvedValueOnce({
-            id: 1,
-            title: 'Stale Post',
-            content: 'Stale content'
-          })
-          .mockResolvedValueOnce({
-            id: 1,
-            title: 'Fresh Post',
-            content: 'Fresh content'
-          })
-        const [$data, , $loading] = query(PostKey, [$id], fetcher)
-        const off = effect(() => {
-          $data()
-        })
+        await waitTasks($item)
+        $id(2)
 
         expect($loading()).toBe(true)
+        expect($key().key).toBe('[2]')
 
-        revalidate(PostKey($id()))
+        await waitTasks($item)
 
-        expect(fetcher).toHaveBeenCalledTimes(2)
+        expect(seen).toEqual([null, 'item 1', null, 'item 2'])
 
-        await waitTasks($data)
+        off()
+      })
 
-        expect($data()?.title).toBe('Fresh Post')
+      it('should show the error of a failed request', async () => {
+        const { query } = client()
+        const [$item, $error, $loading] = query(ItemKey, [1], () => Promise.reject<string>(new Error('failed')))
+        const off = effect(() => {
+          $item()
+        })
+
+        await waitTasks($item)
+
+        expect($item()).toBe(null)
+        expect($error()).toBe('failed')
         expect($loading()).toBe(false)
 
         off()
       })
 
-      it('should handle errors', async () => {
+      it('should show an error that is not an object', async () => {
         const { query } = client()
-        const $postId = signal(1)
-        const dataSpy = vi.fn()
-        const errorSpy = vi.fn()
-        const failingFetcher = vi.fn().mockRejectedValue(new Error('Network error'))
-        const [$data, $error, $loading] = query(PostKey, [$postId], failingFetcher)
+        const { requests, fetcher } = manualFetcher()
+        const [$item, $error] = query(ItemKey, [1], fetcher)
         const off = effect(() => {
-          dataSpy($data())
-          errorSpy($error())
+          $item()
         })
 
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(dataSpy).toHaveBeenCalledWith(null)
-        expect($loading()).toBe(true)
+        requests[0].reject('offline')
+        await waitTasks($item)
 
-        await waitTasks($data)
-
-        expect(dataSpy).toHaveBeenCalledTimes(2)
-        expect(dataSpy).toHaveBeenLastCalledWith(null)
-        expect(errorSpy).toHaveBeenLastCalledWith('Network error')
-        expect($data()).toBe(null)
-        expect($error()).toBe('Network error')
-        expect($loading()).toBe(false)
+        expect($error()).toBe('offline')
 
         off()
       })
 
-      it('should ask for a failed key again when it is read again', async () => {
-        const { query } = client()
-        const $postId = signal(1)
-        const failingFetcher = vi.fn().mockRejectedValue(new Error('Network error'))
-        const [$data] = query(PostKey, [$postId], failingFetcher)
-        let off = effect(() => {
-          $data()
-        })
-
-        await waitTasks($data)
-
-        off()
-        off = effect(() => {
-          $data()
-        })
-
-        await waitTasks($data)
-
-        expect(failingFetcher).toHaveBeenCalledTimes(2)
-
-        off()
-      })
-
-      it('should use custom error mapper', async () => {
-        const { query } = client(
-          mapError(err => `Failed: ${(err as Error).message}`)
-        )
-        const $postId = signal(1)
-        const errorSpy = vi.fn()
-        const failingFetcher = vi.fn().mockRejectedValue(new Error('Connection refused'))
-        const [$data, $error] = query(PostKey, [$postId], failingFetcher)
+      it('should clear the error once it asks again', async () => {
+        const { query, revalidate } = client()
+        const { requests, fetcher } = manualFetcher()
+        const [$item, $error] = query(ItemKey, [1], fetcher)
         const off = effect(() => {
-          $data()
-          errorSpy($error())
+          $item()
         })
 
-        expect(errorSpy).toHaveBeenCalledTimes(1)
-        expect(errorSpy).toHaveBeenCalledWith(null)
+        requests[0].reject(new Error('failed'))
+        await waitTasks($item)
 
-        await waitTasks($data)
+        expect($error()).toBe('failed')
 
-        expect(errorSpy).toHaveBeenCalledTimes(2)
-        expect(errorSpy).toHaveBeenLastCalledWith('Failed: Connection refused')
-        expect($error()).toBe('Failed: Connection refused')
+        revalidate(ItemKey(1))
 
-        off()
-      })
-
-      it('should not fetch when disabled', async () => {
-        const $disabled = signal(true)
-        const { query } = client()
-        const $postId = signal(1)
-        const dataSpy = vi.fn()
-        const fetcher = vi.fn(getPost)
-        const [$data, , $loading] = query(PostKey, [$postId], fetcher, [
-          disabled($disabled)
-        ])
-        const off = effect(() => {
-          dataSpy($data())
-        })
-
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(dataSpy).toHaveBeenCalledWith(null)
-
-        await waitTasks($data)
-
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect($loading()).toBe(false)
-        expect(fetcher).not.toHaveBeenCalled()
-
-        $disabled(false)
-
-        await waitTasks($data)
-
-        expect(dataSpy).toHaveBeenCalledTimes(2)
-        expect(fetcher).toHaveBeenCalledTimes(1)
-        expect($data()?.title).toBe('First Post')
-
-        off()
-      })
-
-      it('should not fetch while a required parameter has no value', async () => {
-        const { query } = client()
-        const $postId = signal<number | undefined>(undefined)
-        const dataSpy = vi.fn()
-        const fetcher = vi.fn(getPost)
-        const [$data, $error, $loading] = query(PostKey, [required($postId)], fetcher)
-        const off = effect(() => {
-          dataSpy($data())
-        })
-
-        await waitTasks($data)
-
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(dataSpy).toHaveBeenCalledWith(null)
         expect($error()).toBe(null)
-        expect($loading()).toBe(false)
-        expect(fetcher).not.toHaveBeenCalled()
 
-        $postId(1)
+        off()
+      })
+
+      it('should ask for a failed key again when it is observed again', async () => {
+        const { query } = client()
+        const fetcher = vi.fn(() => Promise.reject<string>(new Error('failed')))
+        const [$item] = query(ItemKey, [1], fetcher)
+        const observe = () => effect(() => {
+          $item()
+        })
+        const off = observe()
+
+        await waitTasks($item)
+        off()
+
+        const offAgain = observe()
+
+        expect(fetcher).toHaveBeenCalledTimes(2)
+
+        offAgain()
+      })
+
+      it('should keep data written before the first answer while the first request loads', async () => {
+        const { query, $data } = client()
+        const { requests, fetcher } = manualFetcher()
+        const [$item, , $loading] = query(ItemKey, [1], fetcher)
+
+        $data(ItemKey(1), 'written')
+
+        const off = effect(() => {
+          $item()
+        })
 
         expect($loading()).toBe(true)
+        expect($item()).toBe('written')
 
-        await waitTasks($data)
+        requests[0].resolve('answer')
+        await waitTasks($item)
 
-        expect(fetcher).toHaveBeenCalledTimes(1)
-        expect(fetcher).toHaveBeenCalledWith(1, expect.anything())
-        expect($data()?.title).toBe('First Post')
+        expect($item()).toBe('answer')
 
         off()
       })
 
-      it('should skip again when a required parameter loses its value', async () => {
-        const { query } = client()
-        const $postId = signal<number | null>(1)
-        const fetcher = vi.fn(getPost)
-        const [$data, , $loading] = query(PostKey, [required($postId)], fetcher)
+      it('should not ask again when the error of its key is written', async () => {
+        const { query, $error } = client(dedupeTime(0))
+        const fetcher = vi.fn(fetchItem)
+        const [$item, $itemError] = query(ItemKey, [1], fetcher)
         const off = effect(() => {
-          $data()
+          $item()
         })
 
-        await waitTasks($data)
+        await waitTasks($item)
+        $error(ItemKey(1), 'failed')
 
-        expect($data()?.title).toBe('First Post')
-
-        $postId(null)
-
-        expect($data()).toBe(null)
-        expect($loading()).toBe(false)
-
-        $postId(1)
-
-        expect($data()?.title).toBe('First Post')
+        expect($itemError()).toBe('failed')
         expect(fetcher).toHaveBeenCalledTimes(1)
 
         off()
       })
 
-      it('should not create a cache entry while a required parameter has no value', () => {
-        const {
-          query,
-          revalidate,
-          eachKey
-        } = client(keys())
-        const $postId = signal<number | undefined>(undefined)
-        const keySpy = vi.fn()
-        const [$data, , , $key] = query(PostKey, [required($postId)], getPost)
-        const off = effect(() => {
-          $data()
-        })
-
-        revalidate($key())
-        eachKey(PostKey, keySpy)
-
-        expect(keySpy).not.toHaveBeenCalled()
-
-        off()
-      })
-
-      it('should pass a parameter without a value when it is not required', async () => {
+      it('should not subscribe to what the fetcher reads', () => {
         const { query } = client()
-        const AuthorPostKey = queryKey<[id: number, authorId: number | undefined], Post | null>('authorPost')
-        const $postId = signal<number | undefined>(1)
-        const $authorId = signal<number | undefined>(undefined)
-        const fetcher = vi.fn((id: number, _authorId: number | undefined) => getPost(id))
-        const [$data] = query(AuthorPostKey, [required($postId), $authorId], fetcher)
+        const $token = mountable(signal('token'))
+        const start = vi.fn()
+        const [$item] = query(ItemKey, [1], id => Promise.resolve(`${$token()} ${id}`))
+
+        onStart($token, start)
+
         const off = effect(() => {
-          $data()
+          $item()
         })
 
-        await waitTasks($data)
-
-        expect(fetcher).toHaveBeenCalledWith(1, undefined, expect.anything())
-        expect($data()?.title).toBe('First Post')
+        expect(start).not.toHaveBeenCalled()
 
         off()
       })
 
-      it('should pass a plain parameter without a value', async () => {
+      it('should make the request a task of the data', async () => {
         const { query } = client()
-        const TaggedPostKey = queryKey<[id: number, authorId: number | undefined, tag: string | null], Post | null>('taggedPost')
-        const fetcher = vi.fn((id: number, _authorId: number | undefined, _tag: string | null) => getPost(id))
-        const [$data] = query(TaggedPostKey, [1, undefined, null], fetcher)
+        const [$item] = query(ItemKey, [1], id => new Promise<string>((resolve) => {
+          setTimeout(resolve, 10, `item ${id}`)
+        }))
         const off = effect(() => {
-          $data()
+          $item()
         })
 
-        await waitTasks($data)
+        await waitTasks($item)
 
-        expect(fetcher).toHaveBeenCalledWith(1, undefined, null, expect.anything())
-        expect($data()?.title).toBe('First Post')
+        expect($item()).toBe('item 1')
 
         off()
       })
 
-      it('should type a required parameter as its value or a mark', () => {
-        const $postId = required(signal<number | undefined>(1))
-
-        expectTypeOf($postId).returns.extract<number>().toEqualTypeOf<number>()
-        expectTypeOf($postId).returns.exclude<number>().toBeSymbol()
-      })
-
-      it('should give the key filter no value while a required parameter has none', () => {
+      it('should wake the readers of the error and of the loading state alike', async () => {
         const { query } = client()
-        const SearchKey = queryKey<[search: string], Post | null>('search', ([search]) => [search?.trim()])
-        const $search = signal<string | undefined>(undefined)
-        const $focused = signal(false)
-        const [$data, , , $key] = query(SearchKey, [required($search)], () => getPost(1), [revalidateOn($focused)])
+        const [$item, $error, $loading] = query(ItemKey, [1], () => Promise.reject<string>(new Error('failed')))
+        const errors: unknown[] = []
+        const loadings: unknown[] = []
         const off = effect(() => {
-          $data()
+          $item()
+        })
+        const offError = effect(() => {
+          errors.push($error())
+        })
+        const offLoading = effect(() => {
+          loadings.push($loading())
         })
 
-        expect(() => $focused(true)).not.toThrow()
-        expect($key().key).toBe('[null]')
+        await waitTasks($item)
+
+        expect(errors).toEqual([null, 'failed'])
+        expect(loadings).toEqual([true, false])
 
         off()
+        offError()
+        offLoading()
       })
 
-      it('should dedupe concurrent requests', async () => {
-        const { query } = client()
-        const $postId = signal(1)
-        const dataSpy = vi.fn()
-        const fetcher = vi.fn(getPost)
-        const [$data] = query(PostKey, [$postId], fetcher)
-        const off = effect(() => {
-          dataSpy($data())
-        })
+      it('should give the fetcher a context that is the cache key of the request', async () => {
+        const { query, $data } = client()
+        const PageKey = queryKey<[page: number], string>('page', () => [])
+        const $page = signal(1)
+        const [$pages] = query(PageKey, [$page], (page, ctx) => {
+          const pages = $data(ctx)
 
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(dataSpy).toHaveBeenCalledWith(null)
-        expect(fetcher).toHaveBeenCalledTimes(1)
-
-        $postId(2)
-
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(dataSpy).toHaveBeenCalledWith(null)
-        expect(fetcher).toHaveBeenCalledTimes(2)
-
-        $postId(1)
-
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(dataSpy).toHaveBeenCalledWith(null)
-        expect(fetcher).toHaveBeenCalledTimes(2)
-
-        await waitTasks($data)
-
-        expect(dataSpy).toHaveBeenCalledTimes(2)
-        expect(dataSpy).toHaveBeenLastCalledWith({
-          id: 1,
-          title: 'First Post',
-          content: 'Hello World!'
-        })
-        expect($data()?.title).toBe('First Post')
-        expect(fetcher).toHaveBeenCalledTimes(2)
-
-        off()
-      })
-
-      it('should call onEveryError on error', async () => {
-        const errorHandler = vi.fn()
-        const { query } = client(
-          onEveryError(errorHandler)
-        )
-        const $postId = signal(1)
-        const dataSpy = vi.fn()
-        const error = new Error('Server error')
-        const failingFetcher = vi.fn().mockRejectedValue(error)
-        const [$data] = query(PostKey, [$postId], failingFetcher)
-        const off = effect(() => {
-          dataSpy($data())
-        })
-
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(errorHandler).not.toHaveBeenCalled()
-
-        await waitTasks($data)
-
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(errorHandler).toHaveBeenCalledTimes(1)
-        expect(errorHandler).toHaveBeenCalledWith(error, false)
-
-        off()
-      })
-
-      it('should accept ctx as cache key', async () => {
-        const {
-          query,
-          $data
-        } = client()
-        const PostsKey = queryKey<[cursor: number | undefined], PostsPage>('posts', () => [])
-        const $cursor = signal<number | undefined>(undefined)
-        const dataSpy = vi.fn()
-        const [$posts, , $loading] = query(PostsKey, [$cursor], async (cursor, ctx) => {
-          const posts = $data(ctx)
-          const newPosts = await getPosts(cursor)
-
-          return {
-            ...newPosts,
-            posts: [...posts?.posts || [], ...newPosts.posts]
-          }
+          return Promise.resolve(pages ? `${pages}, ${page}` : `${page}`)
         }, [dedupe(false)])
         const off = effect(() => {
-          dataSpy($posts())
+          $pages()
         })
 
-        expect(dataSpy).toHaveBeenCalledTimes(1)
-        expect(dataSpy).toHaveBeenCalledWith(null)
-        expect($loading()).toBe(true)
+        await waitTasks($pages)
+        $page(2)
+        await waitTasks($pages)
 
-        await waitTasks($posts)
-
-        expect(dataSpy).toHaveBeenCalledTimes(2)
-        expect(dataSpy).toHaveBeenCalledWith({
-          posts: [
-            {
-              id: 1,
-              title: 'First Post',
-              content: 'Hello World!'
-            },
-            {
-              id: 2,
-              title: 'Second Post',
-              content: 'Another post content'
-            }
-          ],
-          nextCursor: 2
-        })
-
-        $cursor(2)
-
-        expect(dataSpy).toHaveBeenCalledTimes(2)
-        expect($loading()).toBe(true)
-
-        await waitTasks($posts)
-
-        expect(dataSpy).toHaveBeenCalledTimes(3)
-        expect(dataSpy).toHaveBeenCalledWith({
-          posts: [
-            {
-              id: 1,
-              title: 'First Post',
-              content: 'Hello World!'
-            },
-            {
-              id: 2,
-              title: 'Second Post',
-              content: 'Another post content'
-            },
-            {
-              id: 3,
-              title: 'Third Post',
-              content: 'Yet another post'
-            }
-          ],
-          nextCursor: null
-        })
+        expect($pages()).toBe('1, 2')
 
         off()
+      })
+
+      describe('dedupe', () => {
+        it('should ask once for a key two queries show', () => {
+          const { query } = client()
+          const fetcher = vi.fn(fetchItem)
+          const [$first] = query(ItemKey, [1], fetcher)
+          const [$second] = query(ItemKey, [1], fetcher)
+          const off = effect(() => {
+            $first()
+            $second()
+          })
+
+          expect(fetcher).toHaveBeenCalledTimes(1)
+
+          off()
+        })
+
+        it('should not ask again for a key that is still loading', async () => {
+          const { query } = client()
+          const $id = signal(1)
+          const fetcher = vi.fn(fetchItem)
+          const [$item] = query(ItemKey, [$id], fetcher)
+          const off = effect(() => {
+            $item()
+          })
+
+          $id(2)
+          $id(1)
+
+          expect(fetcher.mock.calls.map(([id]) => id)).toEqual([1, 2])
+
+          await waitTasks($item)
+
+          expect($item()).toBe('item 1')
+
+          off()
+        })
+      })
+
+      describe('revalidation', () => {
+        it('should leave the other keys of the shard alone when one is revalidated', async () => {
+          const { query, revalidate } = client(dedupeTime(0))
+          const fetcher = vi.fn(fetchItem)
+          const [$first] = query(ItemKey, [1], fetcher)
+          const [$second] = query(ItemKey, [2], fetcher)
+          const off = effect(() => {
+            $first()
+            $second()
+          })
+
+          await flush()
+          fetcher.mockClear()
+          // The window of both is closed: only what is revalidated is asked again
+          await new Promise(done => setTimeout(done, 5))
+          revalidate(ItemKey(1))
+
+          expect(fetcher.mock.calls.map(([id]) => id)).toEqual([1])
+
+          off()
+        })
+
+        it('should ask for a new key when another one of the shard is revalidated along with the change', async () => {
+          const {
+            query,
+            revalidate,
+            $data
+          } = client(dedupeTime(0))
+          const $id = signal(1)
+          const fetcher = vi.fn(fetchItem)
+          const [$item] = query(ItemKey, [$id], fetcher)
+          const off = effect(() => {
+            $item()
+          })
+
+          await flush()
+          $id(2)
+          await flush()
+          fetcher.mockClear()
+          await new Promise(done => setTimeout(done, 5))
+          $data(ItemKey(3), 'written')
+          batch(() => {
+            $id(1)
+            revalidate(ItemKey(3))
+          })
+
+          expect(fetcher.mock.calls.map(([id]) => id)).toEqual([1])
+
+          off()
+        })
+
+        it('should drop the answer of the request it replaces and stay loading between the two', async () => {
+          const { query, revalidate } = client()
+          const { requests, fetcher } = manualFetcher()
+          const [$item, , $loading] = query(ItemKey, [1], fetcher)
+          const loadings: boolean[] = []
+          const off = effect(() => {
+            $item()
+            loadings.push($loading())
+          })
+
+          revalidate(ItemKey(1))
+
+          expect(fetcher).toHaveBeenCalledTimes(2)
+
+          requests[0].resolve('old')
+          await flush()
+
+          expect($item()).toBe(null)
+
+          requests[1].resolve('new')
+          await flush()
+
+          expect($item()).toBe('new')
+          expect(loadings).toEqual([false, true, false])
+
+          off()
+        })
+
+        it('should keep the error of a later request when an older one settles', async () => {
+          const { query, revalidate } = client()
+          const { requests, fetcher } = manualFetcher()
+          const [$item, $error, $loading] = query(ItemKey, [1], fetcher)
+          const off = effect(() => {
+            $item()
+          })
+
+          revalidate(ItemKey(1))
+          requests[1].reject(new Error('failed'))
+          await flush()
+          requests[0].resolve('old')
+          await flush()
+
+          expect($error()).toBe('failed')
+          expect($loading()).toBe(false)
+          expect($item()).toBe(null)
+
+          off()
+        })
+
+        it('should show the answer when nobody has asked again and ask once it is observed', async () => {
+          const { query, revalidate } = client()
+          const { requests, fetcher } = manualFetcher()
+          const [$item, , $loading] = query(ItemKey, [1], fetcher)
+          const observe = () => effect(() => {
+            $item()
+          })
+
+          observe()()
+          revalidate(ItemKey(1))
+
+          expect($loading()).toBe(true)
+
+          requests[0].resolve('old')
+          await flush()
+
+          expect([$item(), $loading()]).toEqual(['old', false])
+          expect(fetcher).toHaveBeenCalledTimes(1)
+
+          const off = observe()
+
+          expect([$item(), $loading()]).toEqual(['old', true])
+          expect(fetcher).toHaveBeenCalledTimes(2)
+
+          off()
+        })
+      })
+
+      describe('settings', () => {
+        it('should leave the context of the client alone', async () => {
+          const { query } = client()
+          const fetcher = vi.fn(fetchItem)
+          const [$off] = query(ItemKey, [1], fetcher, [disabled(() => true)])
+          const [$item] = query(ItemKey, [1], fetcher)
+          const off = effect(() => {
+            $off()
+          })
+
+          expect(fetcher).not.toHaveBeenCalled()
+
+          const offItem = effect(() => {
+            $item()
+          })
+
+          await waitTasks($item)
+
+          expect(fetcher).toHaveBeenCalledTimes(1)
+          // Both show the same entry
+          expect($off()).toBe('item 1')
+
+          off()
+          offItem()
+        })
       })
     })
   })

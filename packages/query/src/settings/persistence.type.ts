@@ -1,0 +1,28 @@
+import type {
+  CacheKey,
+  CacheShardKey,
+  Entry
+} from '../cache.type.js'
+import type { PackedEntry } from './codec.type.js'
+
+/**
+ * Where `persistence()` keeps the cache. It stores the entries as they are, without looking inside.
+ * The calls take effect in the order they are made in: an entry is not found after it was deleted.
+ */
+export interface Storage {
+  /** Find the entry of a key. Gives `null` when there is none or its lifetime has passed. */
+  get(key: CacheKey): Promise<PackedEntry | null>
+  /** Store the entry of a key for a lifetime in milliseconds. */
+  set(key: CacheKey, entry: PackedEntry, lifetime: number): Promise<unknown>
+  /** Delete the entry of a key, or every entry of a shard when the key is the one of a shard. */
+  delete(key: CacheShardKey | CacheKey): Promise<unknown>
+}
+
+/**
+ * What `persistence()` keeps in an entry.
+ * @internal
+ */
+export interface StoredEntry extends Entry {
+  /** lookedUp - Whether the entry was looked for in the storage. */
+  l?: boolean
+}

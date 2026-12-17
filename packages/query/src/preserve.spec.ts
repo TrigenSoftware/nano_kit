@@ -2,63 +2,74 @@ import {
   vi,
   describe,
   it,
-  expect
+  expect,
+  expectTypeOf
 } from 'vitest'
 import {
+  type ReadableSignal,
+  batch,
   effect,
   signal,
   waitTasks
 } from '@nano_kit/store'
-import { queryKey } from './cache.js'
-import { client } from './client.js'
-import { required } from './queries/base.js'
-import { preserve } from './preserve.js'
+import {
+  type CacheKey,
+  client,
+  preserve,
+  queryKey,
+  required
+} from './index.js'
 
-const PlantsKey = queryKey<[gardenId: string, query: string], string[]>('plants')
+const PlantsKey = queryKey<[garden: string, search: string], string[]>('preservePlants')
 const gardens: Record<string, string[]> = {
   a: ['rose', 'tulip', 'zinnia'],
   b: ['fern']
 }
+const findPlants = (garden: string, search: string) => (
+  search === '!'
+    ? Promise.reject(new Error('Bad search'))
+    : Promise.resolve(gardens[garden].filter(plant => plant.includes(search)))
+)
 
-// oxlint-disable-next-line typescript/require-await
-async function findPlants(gardenId: string, query: string) {
-  if (query === '!') {
-    throw new Error('Bad query')
-  }
-
-  return gardens[gardenId].filter(plant => plant.includes(query))
-}
-
-function setup() {
+/**
+ * Shows the plants of a garden.
+ * @param keep - The predicate of `preserve`.
+ * @returns What the query and `preserve` over it give.
+ */
+function show(keep?: (params: Partial<[string, string]>, preservedParams: [string, string]) => boolean) {
   const { query, invalidate } = client()
-  const $gardenId = signal<string | undefined>('a')
-  const $query = signal('')
-  const [$data, $error, , $key] = query(PlantsKey, [required($gardenId), $query], findPlants)
+  const $garden = signal<string | undefined>('a')
+  const $search = signal('')
+  const [$data, $error, , $key] = query(PlantsKey, [required($garden), $search], findPlants)
+  const [$plants, $plantsKey, $preserved] = preserve($data, $key, keep)
+  const off = effect(() => {
+    $plants()
+  })
 
   return {
+    off,
     invalidate,
-    $gardenId,
-    $query,
+    $garden,
+    $search,
     $data,
     $error,
-    $key
+    $key,
+    $plants,
+    $plantsKey,
+    $preserved
   }
 }
 
 describe('query', () => {
   describe('preserve', () => {
-    it('should preserve the data and the key of the previous key while the current one loads', async () => {
-      const { $query, $data, $key } = setup()
-      const [$plants, $plantsKey, $preserved] = preserve($data, $key)
-      const off = effect(() => {
-        $plants()
-      })
+    it('should show the data and the key of the previous key while the current one loads', async () => {
+      const { off, $search, $data, $key, $plants, $plantsKey, $preserved } = show()
 
       await waitTasks($data)
 
       const prevKey = $key()
 
-      $query('z')
+      $search('z')
 
       expect($plants()).toEqual(['rose', 'tulip', 'zinnia'])
       expect($plantsKey()).toBe(prevKey)
@@ -68,14 +79,10 @@ describe('query', () => {
     })
 
     it('should show the data and the key of the current key once its data comes', async () => {
-      const { $query, $data, $key } = setup()
-      const [$plants, $plantsKey, $preserved] = preserve($data, $key)
-      const off = effect(() => {
-        $plants()
-      })
+      const { off, $search, $data, $key, $plants, $plantsKey, $preserved } = show()
 
       await waitTasks($data)
-      $query('z')
+      $search('z')
       await waitTasks($data)
 
       expect($plants()).toEqual(['zinnia'])
@@ -85,14 +92,10 @@ describe('query', () => {
       off()
     })
 
-    it('should not preserve without data to preserve', () => {
-      const { $query, $data, $key } = setup()
-      const [$plants, $plantsKey, $preserved] = preserve($data, $key)
-      const off = effect(() => {
-        $plants()
-      })
+    it('should preserve nothing when there was no data', () => {
+      const { off, $search, $key, $plants, $plantsKey, $preserved } = show()
 
-      $query('z')
+      $search('z')
 
       expect($plants()).toBe(null)
       expect($plantsKey()).toBe($key())
@@ -101,12 +104,8 @@ describe('query', () => {
       off()
     })
 
-    it('should not preserve the data of the shown key when it is invalidated', async () => {
-      const { invalidate, $data, $key } = setup()
-      const [$plants, , $preserved] = preserve($data, $key)
-      const off = effect(() => {
-        $plants()
-      })
+    it('should not preserve the data that the shown key itself loses', async () => {
+      const { off, invalidate, $data, $plants, $preserved } = show()
 
       await waitTasks($data)
       invalidate(PlantsKey)
@@ -117,33 +116,44 @@ describe('query', () => {
       off()
     })
 
-    it('should pass the current parameters and the parameters of the preserved data to the predicate', async () => {
-      const { $query, $data, $key } = setup()
-      const keep = vi.fn(() => true)
-      const [$plants] = preserve($data, $key, keep)
+    it('should not take the same key built again for another one', () => {
+      const $data = signal<string | null>('data')
+      const $key = signal(PlantsKey('a', ''))
+      const [$shown, , $preserved] = preserve($data, $key)
       const off = effect(() => {
-        $plants()
+        $shown()
       })
 
+      batch(() => {
+        $data(null)
+        $key(PlantsKey('a', ''))
+      })
+
+      expect($shown()).toBe(null)
+      expect($preserved()).toBe(false)
+
+      off()
+    })
+
+    it('should ask the predicate by the current parameters and the ones of the preserved data', async () => {
+      const keep = vi.fn(() => true)
+      const { off, $search, $data } = show(keep)
+
       await waitTasks($data)
-      $query('z')
-      $query('zi')
+      $search('z')
+      $search('zi')
 
       expect(keep).toHaveBeenLastCalledWith(['a', 'zi'], ['a', ''])
 
       off()
     })
 
-    it('should give the predicate missing parameters while the query is skipped', async () => {
-      const { $gardenId, $data, $key } = setup()
+    it('should give the predicate no parameters while the query is skipped', async () => {
       const keep = vi.fn(() => true)
-      const [$plants] = preserve($data, $key, keep)
-      const off = effect(() => {
-        $plants()
-      })
+      const { off, $garden, $data } = show(keep)
 
       await waitTasks($data)
-      $gardenId(undefined)
+      $garden(undefined)
 
       expect(keep).toHaveBeenLastCalledWith([], ['a', ''])
 
@@ -151,18 +161,12 @@ describe('query', () => {
     })
 
     it('should not preserve the data that the predicate rejects', async () => {
-      const { $gardenId, $data, $key } = setup()
-      const [$plants, $plantsKey, $preserved] = preserve(
-        $data,
-        $key,
-        ([gardenId], [preservedGardenId]) => gardenId === preservedGardenId
+      const { off, $garden, $data, $key, $plants, $plantsKey, $preserved } = show(
+        ([garden], [preservedGarden]) => garden === preservedGarden
       )
-      const off = effect(() => {
-        $plants()
-      })
 
       await waitTasks($data)
-      $gardenId('b')
+      $garden('b')
 
       expect($plants()).toBe(null)
       expect($plantsKey()).toBe($key())
@@ -171,21 +175,27 @@ describe('query', () => {
       off()
     })
 
-    it('should drop the preserved data once the predicate rejects it', async () => {
-      const { $query, $data, $error, $key } = setup()
-      const [$plants, $plantsKey, $preserved] = preserve($data, $key, () => !$error())
-      const off = effect(() => {
-        $plants()
-      })
+    it('should drop the preserved data once a signal of the predicate rejects it', async () => {
+      const { off, $search, $data, $error, $plants } = show(() => !$error())
 
       await waitTasks($data)
-      $query('!')
+      $search('!')
+
+      expect($plants()).not.toBe(null)
+
       await waitTasks($data)
 
-      expect($error()).not.toBe(null)
+      expect($error()).toBe('Bad search')
       expect($plants()).toBe(null)
-      expect($plantsKey()).toBe($key())
-      expect($preserved()).toBe(false)
+
+      off()
+    })
+
+    it('should type what it shows by the query', () => {
+      const { off, $plants, $plantsKey } = show()
+
+      expectTypeOf($plants).toEqualTypeOf<ReadableSignal<string[] | null>>()
+      expectTypeOf($plantsKey).toEqualTypeOf<ReadableSignal<CacheKey<[garden: string, search: string], string[]>>>()
 
       off()
     })

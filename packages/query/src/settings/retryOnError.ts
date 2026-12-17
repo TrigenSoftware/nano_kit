@@ -1,74 +1,55 @@
-import type { ClientSetting } from '../client.types.js'
-import type { QueryClientContext } from '../ClientContext.js'
-import type { QueryContext } from '../RequestContext.js'
+import type {
+  ClientSetting,
+  QueryClientContext
+} from '../context.type.js'
+import {
+  markStale,
+  resetEntries
+} from '../cache.js'
+import type {
+  CalcRetryDelay,
+  RetriedEntry
+} from './retryOnError.type.js'
 
-export type CalcRetryDelay = (retryCount: number, error: unknown) => number
+const BASE_DELAY = 2_000
+const MAX_EXPONENT = 8
 
-interface RetryContext extends QueryClientContext {
-  retryCounts?: Map<string, number>
-  retryTimeoutId?: ReturnType<typeof setTimeout>
-  calcRetryDelay?: CalcRetryDelay
-}
-
+/**
+ * The default delay of a retry: an exponential backoff with a jitter, so that clients do not come back all at once.
+ * @param count - How many requests of the key have failed in a row.
+ * @returns The delay in milliseconds.
+ */
 /* @__NO_SIDE_EFFECTS__ */
-export function defaultCalcRetryDelay(retryCount: number) {
-  return (
-    // oxlint-disable-next-line eslint/no-magic-numbers
-    ~~((Math.random() + 0.5) * (1 << (retryCount < 8 ? retryCount : 8))) * 2000
-  )
+export function defaultCalcRetryDelay(count: number) {
+  return (Math.random() + 0.5) * BASE_DELAY * 2 ** Math.min(count, MAX_EXPONENT)
 }
 
 /**
- * Retry the query on error with exponential backoff.
- * @param calcRetryDelay - Function to calculate the delay before retrying.
+ * Retry failed queries: after a delay the key is revalidated, unless it has been asked for since.
+ * @param calcRetryDelay - Gives the delay of a retry, an exponential backoff by default.
  * @returns The client setting function.
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function retryOnError(
   calcRetryDelay: CalcRetryDelay = defaultCalcRetryDelay
 ): ClientSetting<QueryClientContext> {
-  return (ctx: RetryContext) => {
-    if (ctx.calcRetryDelay === undefined) {
-      const superRun = ctx.run
+  return (ctx) => {
+    ctx.r = (entry: RetriedEntry, error) => {
+      const {
+        k: key,
+        t: request
+      } = entry
 
-      ctx.run = function (
-        this: RetryContext,
-        queryCtx: QueryContext<unknown[], unknown>,
-        start,
-        onSettled: (data: unknown, error: string | null) => void,
-        interrupt
-      ) {
-        clearTimeout(this.retryTimeoutId)
-
-        const promise = superRun.call(this, queryCtx, start, onSettled, interrupt)
-
-        if (!('shard' in queryCtx)) {
-          return promise
-        }
-
-        void this.task(promise.then(
-          (result) => {
-            const error = result?.[1]
-
-            if (!error) {
-              this.retryCounts?.delete(queryCtx.key)
-            } else {
-              const retryCounts = this.retryCounts ??= new Map<string, number>()
-              const retryCount = (retryCounts.get(queryCtx.key) || 0) + 1
-
-              this.retryTimeoutId = setTimeout(() => {
-                // Asked again over what it shows, as the loaded pages of an infinite query
-                this.revalidate(queryCtx)
-                retryCounts.set(queryCtx.key, retryCount)
-              }, this.calcRetryDelay!(retryCount, error))
-            }
+      // The entry of a mutation has no key to ask for, and a stale entry is asked for again without a retry
+      if (error === undefined) {
+        entry.c = 0
+      } else if (key && request) {
+        setTimeout(() => {
+          if (entry.t === request) {
+            resetEntries(ctx.c, key, markStale)
           }
-        ))
-
-        return promise
+        }, calcRetryDelay(entry.c = (entry.c || 0) + 1, error))
       }
     }
-
-    ctx.calcRetryDelay = calcRetryDelay
   }
 }

@@ -1,117 +1,88 @@
 import {
-  type ReadableSignal,
   action,
-  batch,
-  computed,
-  readonly,
-  signal,
-  task
+  computed
 } from '@nano_kit/store'
-import type { ClientSetting } from '../client.types.js'
+import type {
+  ClientContext,
+  ClientExtension,
+  ClientSetting,
+  QueryClientContext
+} from '../context.type.js'
+import type {
+  RequestContext,
+  RequestPromise
+} from '../request.type.js'
 import {
-  type ClientContext,
-  type MutationClientContext,
-  forkClient
-} from '../ClientContext.js'
-import { RequestContext } from '../RequestContext.js'
+  $status,
+  createEntry
+} from '../cache.js'
+import { forkContext } from '../context.js'
+import { trackRequest } from '../request.js'
+import type {
+  MutationResult,
+  MutationsExtension
+} from './mutation.type.js'
 
 /**
- * Create a mutation that performs data modifications with cache management.
+ * Create a mutation that performs data modifications on demand.
  * @param fn - The mutator function that returns a promise of the result.
  * @param settings - Optional settings for the mutation.
  * @returns A tuple containing the mutate function and signals for data, error, and loading state.
  */
-export function mutation<
-  P extends unknown[],
-  R
->(
+export function mutation<P extends unknown[], R>(
   fn: (...args: [...P, requestCtx: RequestContext<R>]) => Promise<R>,
-  settings?: ClientSetting<MutationClientContext<R>>[]
-): readonly [
-  mutate: (...params: P) => Promise<readonly [R | undefined, unknown] | undefined>,
-  $data: ReadableSignal<R | null>,
-  $error: ReadableSignal<string | null>,
-  $loading: ReadableSignal<boolean>
-]
+  settings?: ClientSetting<ClientContext<R>>[]
+): MutationResult<P, R>
 
 /**
- * Create a mutation that performs data modifications with cache management.
+ * Create a mutation that performs data modifications on demand.
  * @param fn - The mutator function that returns a promise of the result.
  * @param settings - Optional settings for the mutation.
  * @returns A tuple containing the mutate function and signals for data, error, and loading state.
  */
-export function mutation<
-  P extends unknown[],
-  R
->(
+export function mutation<P extends unknown[], R>(
   fn: (...args: P) => Promise<R>,
-  settings?: ClientSetting<MutationClientContext<R>>[]
-): readonly [
-  mutate: (...params: P) => Promise<readonly [R | undefined, unknown] | undefined>,
-  $data: ReadableSignal<R | null>,
-  $error: ReadableSignal<string | null>,
-  $loading: ReadableSignal<boolean>
-]
+  settings?: ClientSetting<ClientContext<R>>[]
+): MutationResult<P, R>
 
 /* @__NO_SIDE_EFFECTS__ */
-export function mutation<
-  P extends unknown[],
-  R
->(
-  this: ClientContext,
+export function mutation<P extends unknown[], R>(
+  this: QueryClientContext,
   fn: (...args: [...P, requestCtx: RequestContext<R>]) => Promise<R>,
-  settings: ClientSetting<MutationClientContext<R>>[] = []
-) {
-  const clientCtx = forkClient<MutationClientContext<R>>(this, settings)
-  const {
-    mapComputedData,
-    $disabled,
-    loadingDedupe
-  } = clientCtx
-  const $result = signal<R | null>(null)
-  const $data = computed(() => mapComputedData($result()))
-  const $error = signal<string | null>(null)
-  const $loading = signal(false)
-  const taskTarget = [$data, $error, $loading]
-  let prevRequestCtx: RequestContext<R> | undefined
-  const fetch = action((...params: P) => {
-    if (
-      $disabled?.()
-      || loadingDedupe && $loading()
-    ) {
-      return Promise.resolve() as Promise<undefined>
-    }
-
-    const requestCtx = prevRequestCtx = new RequestContext(prevRequestCtx)
-
-    return clientCtx.run(
-      requestCtx,
-      () => {
-        $loading(true)
-
-        return fn(...params, requestCtx)
-      },
-      (data, error) => {
-        if (prevRequestCtx === requestCtx) {
-          batch(() => {
-            if (error === null) {
-              $result(data)
-            }
-
-            $error(error)
-            $loading(false)
-          })
-        }
-      }
-    )
-  })
-
-  clientCtx.task = promise => task(taskTarget, promise)
+  settings?: ClientSetting<ClientContext<R>>[]
+): MutationResult<P, R> {
+  const ctx = forkContext(this, settings)
+  // It has no key and is out of the cache: the result of a mutation is its own
+  const entry = createEntry()
+  const $data = computed(() => ctx.v(entry.d()) as R | null)
+  // The last call of the mutation
+  let last: RequestPromise<R> | undefined
 
   return [
-    fetch,
+    action((...params: P) => {
+      if (ctx.w?.() || !ctx.l && entry.p) {
+        return Promise.resolve(undefined)
+      }
+
+      const req: RequestContext<R> = {
+        q: last
+      }
+
+      return last = trackRequest(ctx, $data, entry, req, fn(...params, req))
+    }),
     $data,
-    readonly($error),
-    readonly($loading)
-  ] as const
+    computed(() => $status(entry).e),
+    computed(() => !!$status(entry).p)
+  ]
+}
+
+/**
+ * Extend the client with mutations.
+ * @returns The client extension.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export function mutations(): ClientExtension<MutationsExtension> {
+  return (ctx, client) => {
+    client.mutation = mutation.bind(ctx)
+  }
 }

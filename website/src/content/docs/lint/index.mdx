@@ -97,7 +97,6 @@ The plugin is named `nano_kit`, and the name of a rule starts with the package o
 | [`nano_kit/query-exhaustive-params`](/lint/query/exhaustive-params) | A signal read in a fetcher past its parameters and the cache key. | `recommended` |
 | [`nano_kit/query-pure-entities`](/lint/query/pure-entities) | A cache read or a side effect in the mapper or the `id` function of `entities()`. | `recommended` |
 | [`nano_kit/query-previous-needs-dedupe`](/lint/query/previous-needs-dedupe) | `previous(ctx)` in a mutation or an operation without `dedupe(false)`. | `recommended` |
-| [`nano_kit/query-abort-signal-before-await`](/lint/query/abort-signal-before-await) | `abortSignal(ctx)` taken after the first `await` of the fetcher. | `recommended` |
 | [`nano_kit/query-required-in-params`](/lint/query/required-in-params) | `required()` outside the parameters of a query. | `recommended` |
 | [`nano_kit/query-mutate-never-rejects`](/lint/query/mutate-never-rejects) | `try/catch` or `.catch()` around a mutation, which never rejects, and a form handler without `unwrap`. | `recommended` |
 | [`nano_kit/router-status-code`](/lint/router/status-code) | `200` from `StatusCode$` or in `statusCode`. | `recommended` |

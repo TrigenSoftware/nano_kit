@@ -1,24 +1,27 @@
 import {
-  assignKey,
+  type WritableSignal,
   batch,
-  nextValue
+  nextValue,
+  signal
 } from '@nano_kit/store'
 import type {
-  CacheKeyBuilder,
-  AnyCacheKeyBuilder,
+  Cache,
   CacheKey,
-  ExtrasCacheKeyBuilder,
+  CacheKeyBuilder,
+  CacheKeyId,
+  CacheShardKey,
+  Entry,
+  EntryAccessor,
   NewData,
-  RevertData
-} from './cache.types.js'
-import type {
-  CacheEntry,
-  CacheStorage
-} from './CacheStorage.js'
+  RevertData,
+  Shard
+} from './cache.type.js'
 
-export type * from './cache.types.js'
-
-const keysSet = new Set<AnyCacheKeyBuilder>()
+/**
+ * Every cache key builder there is, for `eachKeyBuilder`.
+ * @internal
+ */
+export const builders: CacheShardKey[] = []
 
 /**
  * Create a query cache key builder.
@@ -29,104 +32,213 @@ const keysSet = new Set<AnyCacheKeyBuilder>()
 /* @__NO_SIDE_EFFECTS__ */
 export function queryKey<P extends unknown[], R>(
   name: string,
-  filter: (params: Partial<P>) => unknown[] = params => params
+  filter?: (params: Partial<P>) => unknown[]
 ) {
-  if (import.meta.env.DEV) {
-    const originalFilter = filter
+  const builder = ((...params: Partial<P>) => {
+    const values = filter ? filter(params) : params
 
-    filter = (params) => {
-      const filtered = originalFilter(params)
-
-      for (const param of filtered) {
-        const type = typeof param
+    if (import.meta.env.DEV) {
+      for (const value of values) {
+        const type = typeof value
 
         if (type === 'function' || type === 'symbol') {
           console.warn(`[nano_kit/query] A "${name}" cache key parameter is a ${type}: it serializes to null in the key, filter it out or map it to a serializable value`)
         }
       }
-
-      return filtered
     }
-  }
 
-  const key = ((...params: Partial<P>) => ({
-    shard: name,
-    key: JSON.stringify(filter(params)),
-    params
-  })) as CacheKeyBuilder<P, R>
+    return {
+      shard: name,
+      key: JSON.stringify(values),
+      params
+    }
+  }) as CacheKeyBuilder<P, R>
 
-  key.shard = name
+  builder.shard = name
+  builders.push(builder)
 
-  keysSet.add(key)
-
-  return key
+  return builder
 }
 
 /**
- * Iterate over all cache key builders and call the provided callback with each builder.
- * Iteration is batched to avoid unnecessary reactivity triggers.
- * @param callback - The callback function to be called with each cache key builder.
+ * Call back with every cache key builder there is, in one batch.
+ * @param callback - The callback, called with a cache key builder: the key of its whole shard.
  */
-export function eachKeyBuilder(callback: (key: AnyCacheKeyBuilder) => void) {
-  batch(() => keysSet.forEach(callback))
+export function eachKeyBuilder(callback: (key: CacheShardKey) => void) {
+  batch(() => builders.forEach(builder => callback(builder)))
 }
 
 /**
- * Create an operation cache key builder with extra parameters.
- * @param name - The cache shard name.
- * @param filter - Optional filter to process parameters before building the key.
- * @returns The extras cache key builder.
+ * Move a version, so its readers look at what it stands for again.
+ * @internal
+ */
+export function touch($version?: WritableSignal<unknown>) {
+  // An empty array is the cheapest value that equals no other
+  $version?.([])
+}
+
+/**
+ * @internal
+ * @returns A new entry.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function operationKey<
-  P extends unknown[],
-  E extends unknown[],
-  R
->(
-  name: string,
-  filter?: (params: Partial<P>) => unknown[]
-) {
-  return queryKey<P, R>(name, filter) as ExtrasCacheKeyBuilder<P, E, R>
+export function createEntry(key?: CacheKey): Entry {
+  return {
+    k: key,
+    d: signal<unknown>(null),
+    e: null,
+    p: undefined,
+    t: 0,
+    x: NaN
+  }
 }
 
-// The getter and setter of a field of the cache entries: the client binds it to its storage
-// and to `data` or `error`
-export function cacheGetterSetter<F extends 'data' | 'error', P extends unknown[], R>(
-  this: CacheStorage,
-  field: F,
-  key: CacheKey<P, R>,
-  ...value: [NewData<P, CacheEntry<P, R>[F]>, RevertData<CacheEntry[F]>?]
-) {
-  if (value.length) {
-    const entryKey = key.key
-    const [newValue, undo] = value
-    // By entry: a key of a shard alone writes to every entry of the shard
-    const prevEntries = new Map<string, CacheEntry>()
+/**
+ * @internal
+ * @returns The shard of the cache, made if there is none.
+ */
+export function getShard(cache: Cache, name: string) {
+  let shard = cache.get(name)
 
-    this.set(key, (entry = this.initial(), each = entryKey) => {
-      prevEntries.set(each, entry)
-
-      return assignKey(entry, field, nextValue(
-        entry[field] as CacheEntry<P, R>[F],
-        newValue,
-        entry.params as P
-      ))
-    })
-
-    return () => this.set(key, (entry = prevEntries.get(entryKey)!, each = entryKey) => {
-      const prevEntry = prevEntries.get(each)
-
-      return prevEntry
-        ? assignKey(
-          entry,
-          field,
-          undo
-            ? undo(entry[field], prevEntry[field])
-            : prevEntry[field]
-        )
-        : entry
-    })
+  if (!shard) {
+    cache.set(name, shard = new Map() as Shard)
+    shard.s = signal<unknown>(0)
   }
 
-  return this.$get(key)[field] as CacheEntry<P, R>[F]
+  return shard
+}
+
+/**
+ * @internal
+ * @returns The entry of the key in its shard, made if there is none.
+ */
+export function getEntry(shard: Shard, key: CacheKey) {
+  let entry = shard.get(key.key)
+
+  if (!entry) {
+    shard.set(key.key, entry = createEntry(key))
+  }
+
+  return entry
+}
+
+/**
+ * Read an entry along with the version of its error and its loading state.
+ * @internal
+ * @returns The entry.
+ */
+export function $status(entry: Entry) {
+  (entry.s ||= signal<unknown>(0))()
+
+  return entry
+}
+
+/**
+ * Mark the entry as stale: whoever shows it asks again, and the answer to a request in flight leaves it stale.
+ * The entry is loading until that request settles or another one takes its place, so there is no gap between the two.
+ * @internal
+ */
+export function markStale(entry: Entry) {
+  entry.t = 0
+  touch(entry.s)
+}
+
+/**
+ * Take the entry out of its shard. Its readers find it marked and take the entry that comes in its place.
+ * @internal
+ */
+export function evict(entry: Entry, key: CacheKeyId, shard: Shard) {
+  shard.delete(key)
+  entry.z = true
+  markStale(entry)
+  // A value no entry holds: it wakes the readers whatever the data was, and lets the data go
+  entry.d(entry)
+}
+
+/**
+ * Take out of the cache every entry that has nothing to show and that nothing shows: its data has expired
+ * or never came, no request of it is in flight, and no query, no computed and no effect reads its signals.
+ * @internal
+ * @param keep - The entry that stays in any case.
+ */
+export function $evictUnused(cache: Cache, now: number, keep: Entry) {
+  cache.forEach(shard => shard.forEach((entry, key) => {
+    if (
+      (entry.x ? now >= entry.x : entry.d() === null)
+      && entry !== keep
+      && !entry.p
+      && !entry.d.node.subs
+      && !entry.s?.node.subs
+    ) {
+      evict(entry, key, shard)
+    }
+  }))
+}
+
+/**
+ * Reset the entry of the key, if there is one, or every entry of the shard.
+ * The queries on screen hear of it once and before the readers of the entries do: one that asks again is loading
+ * by the time they look, so they see no gap between the requests.
+ * @internal
+ * @param reset - Resets an entry: `markStale` or `evict`.
+ */
+export function resetEntries(
+  cache: Cache,
+  key: CacheKey | CacheShardKey,
+  reset: (entry: Entry, key: CacheKeyId, shard: Shard) => void
+) {
+  const shard = getShard(cache, key.shard)
+
+  batch(() => {
+    const entry = shard.get(key.key!)
+
+    touch(shard.s)
+
+    // A key of one entry is never empty
+    if (!key.key) {
+      shard.forEach(reset)
+    } else if (entry) {
+      reset(entry, key.key, shard)
+    }
+  })
+}
+
+/**
+ * The getter and setter of one value of cached entries.
+ * A write to a key builder reaches every entry of its shard, and gives the function that reverts it.
+ * @internal
+ * @param $value - Reads the value of an entry, or updates it with a function of the current one.
+ * @returns The getter and setter.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export function cacheGetterSetter<T>(
+  cache: Cache,
+  $value: EntryAccessor<T>
+) {
+  return (
+    key: CacheKey | CacheShardKey,
+    value?: NewData<unknown[], T>,
+    undo?: RevertData<T>
+  ) => {
+    const shard = getShard(cache, key.shard)
+    // Both a read and a write make the entry of their key. Only a write takes a whole shard, which has no key
+    const entry = key.key && getEntry(shard, key)
+
+    if (value === undefined) {
+      return $value(entry as Entry)
+    }
+
+    const reverts: (() => void)[] = []
+    const write = (entry: Entry) => {
+      let prev: T
+
+      $value(entry, current => nextValue(prev = current, value, (key as CacheKey).params || entry.k!.params))
+      // The entry is taken from the shard again: a revert brings back an entry invalidated since
+      reverts.push(() => $value(getEntry(shard, entry.k!), current => (undo ? undo(current, prev) : prev)))
+    }
+
+    batch(() => (entry ? write(entry) : shard.forEach(write)))
+
+    return () => batch(() => reverts.forEach(revert => revert()))
+  }
 }
