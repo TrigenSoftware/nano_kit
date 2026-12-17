@@ -39,11 +39,11 @@ export function Client$() {
 
 ## What the rule looks at
 
-- A call at the top level of a module, outside functions, of a function of the kit that creates state: `signal`, `hydratable` of `@nano_kit/store`, `cookieStored` and `syncedCookieStored` of `@nano_kit/platform-web`, `client` of `@nano_kit/query`, `intl` of `@nano_kit/intl`, `field`, `fieldset` and `form` of `@nano_kit/form`, `browserNavigation` and `virtualNavigation` of the router.
+- A call at the top level of a module, outside functions, of a function of the kit that creates state: `signal`, `hydratable` of `@nano_kit/store`, `cookieStored`, `localStored`, `sessionStored`, their `synced` variants and `broadcasted` of `@nano_kit/platform-web`, `client` of `@nano_kit/query`, `intl` of `@nano_kit/intl`, `field`, `fieldset` and `form` of `@nano_kit/form`, `browserNavigation` and `virtualNavigation` of the router.
 - A static field and a static block of a class run once, as the module does, and are reported. The field of an instance runs for each instance and is left alone.
 - When one such call wraps another, as in `hydratable('user.profile', signal(null))`, only the outer one is reported.
 - Derived values are left alone: `computed` and `mountable`. A `computed` over a signal of the module is reported through that signal, and over a signal of the browser, such as `$innerWidth`, it is fine, as is that signal. A read such as `$count()` is left alone too.
-- The state of the browser is left alone: `mediaQuery`, `localStored`, `sessionStored`, `syncedLocalStored`, `syncedSessionStored`, `broadcasted` and `permission`. The kit keeps it one per app on purpose, and on the server it holds its fallback, never the data of a request. `cookieStored` is different: it takes the cookies of the request, from `inject(CookieStore$)` in a factory.
+- A signal kept in a storage or shared between tabs is reported, although the server has neither: there it still keeps what is written to it, for every request that follows. `mediaQuery` and `permission` are left alone, as they are only read: on the server they hold the same fallback for every request.
 - Functions are recognized by their imports, not by their names: `computed` of nanostores or a `form` of your own is not the kit. Aliases, namespace imports and the app's own re-exports of the kit listed in `settings.nano_kit.sources` are followed.
 - In `.svelte` and `.vue` files the rule is silent: oxlint hands each `<script>` to the plugin without its tag, so the code that runs for each component, the script of an instance in Svelte or `<script setup>` in Vue, cannot be told from the code of the module.
 - The rule is not in `recommended`: an app without a server may keep its state in modules.

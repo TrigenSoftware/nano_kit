@@ -47,25 +47,11 @@ export const width = $innerWidth()
 `
           },
           {
-            name: 'should pass the state of the browser, which the kit keeps one per app',
+            name: 'should pass the state of the browser that is only read',
             code: `
-import { BooleanCodec } from '@nano_kit/store'
-import {
-  broadcasted,
-  localStored,
-  mediaQuery,
-  permission,
-  sessionStored,
-  syncedLocalStored,
-  syncedSessionStored
-} from '@nano_kit/platform-web'
+import { mediaQuery, permission } from '@nano_kit/platform-web'
 
 export const $mobile = mediaQuery('(max-width: 600px)')
-export const $dark = localStored('dark', false, BooleanCodec)
-export const $draft = sessionStored('draft', '')
-export const $theme = syncedLocalStored('theme', 'light')
-export const $tab = syncedSessionStored('tab', 'home')
-export const $events = broadcasted('events')
 export const $camera = permission('camera')
 `
           },
@@ -165,6 +151,32 @@ export const [$testLocation] = virtualNavigation('/', routes)
               error('fieldset'),
               error('browserNavigation'),
               error('virtualNavigation')
+            ]
+          },
+          {
+            name: 'should report state kept in a storage or shared between tabs',
+            code: `
+import { BooleanCodec } from '@nano_kit/store'
+import {
+  broadcasted,
+  localStored,
+  sessionStored,
+  syncedLocalStored,
+  syncedSessionStored
+} from '@nano_kit/platform-web'
+
+export const $dark = localStored('dark', false, BooleanCodec)
+export const $theme = syncedLocalStored('theme', 'light')
+export const $draft = sessionStored('draft', '')
+export const $tab = syncedSessionStored('tab', 'home')
+export const $events = broadcasted('events')
+`,
+            errors: [
+              error('localStored'),
+              error('syncedLocalStored'),
+              error('sessionStored'),
+              error('syncedSessionStored'),
+              error('broadcasted')
             ]
           },
           {
