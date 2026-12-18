@@ -11,6 +11,7 @@ import {
   run,
   inject,
   provide,
+  onStart,
   onMount,
   task
 } from 'kida'
@@ -84,6 +85,23 @@ describe('store', () => {
           '{"name":"John"}'
         ]
       ])
+    })
+
+    it('should stop the stores when a codec fails to encode a value', async () => {
+      const stop = vi.fn()
+      const dehydrated = dehydrate(() => {
+        const $date = hydratable('date', mountable(signal(new Date(NaN))), {
+          encode: date => date.toISOString(),
+          decode: (date: string) => new Date(date)
+        })
+
+        onStart($date, () => stop)
+
+        return [$date]
+      })
+
+      await expect(dehydrated).rejects.toThrow(RangeError)
+      expect(stop).toHaveBeenCalledTimes(1)
     })
 
     it('should hydrate', () => {
