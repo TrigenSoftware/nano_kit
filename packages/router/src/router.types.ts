@@ -1,7 +1,6 @@
 import type {
   Accessor,
-  AnyAccessor,
-  WritableSignal
+  AnyAccessor
 } from '@nano_kit/store'
 import type { HeadDescriptor } from './head.types.js'
 
@@ -77,18 +76,10 @@ export interface PageRef<V> extends PageModule<V> {
 }
 
 export interface ComposedPageRef<V> extends PageRef<V> {
-  l?: ComposedPageRef<unknown>
   r?: ComposedPageRef<unknown>
 }
 
-export interface LayoutRef<V> extends PageRef<V> {
-  r?: {
-    l: unknown
-    r: WritableSignal<unknown>
-  }
-}
-
-export type PageRefGetter<V> = (tasks?: Set<Promise<unknown> | null>) => PageRef<V>
+export type PageRefGetter<V> = (tasks?: Promise<unknown>[]) => PageRef<V>
 
 export interface PageMatchRef<R extends string | null | undefined, P> {
   /**

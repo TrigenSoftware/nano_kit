@@ -70,7 +70,7 @@ export interface Navigation<R extends Routes = Routes> {
   reload(): void
   /**
    * Navigate to a new URL by pushing a new entry onto the history stack.
-   * @param to - The target URL as a string or UrlUpdate object with partial URL components.
+   * @param to - The target URL. A string is resolved from the current one, as a link of the page is. An object changes the given parts and keeps the others.
    */
   push(to: string | UrlUpdate): void
   /**
@@ -78,7 +78,7 @@ export interface Navigation<R extends Routes = Routes> {
    * If the previous entry is at the same URL, go back to it instead, so the history does not hold the page twice in a row:
    * the location then updates with the traversal, as on `back`, with the `pop` action.
    * In a browser, this relies on the Navigation API and takes only entries of the current document.
-   * @param to - The target URL as a string or UrlUpdate object with partial URL components.
+   * @param to - The target URL. A string is resolved from the current one, as a link of the page is. An object changes the given parts and keeps the others.
    * @param permanent - If true, indicates that the replacement is permanent (e.g., for SEO purposes). This can be used to differentiate between temporary and permanent redirects in server-side rendering scenarios.
    */
   replace(to: string | UrlUpdate, permanent?: boolean): void

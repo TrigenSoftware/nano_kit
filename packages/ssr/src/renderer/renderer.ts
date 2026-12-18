@@ -8,9 +8,7 @@ import {
   get
 } from '@nano_kit/store'
 import {
-  type Routes,
   type HeadDescriptor,
-  type RouteLocationRecord,
   type PageRef,
   LocationNavigation$,
   Location$,
@@ -19,7 +17,7 @@ import {
   loadPages,
   virtualNavigation,
   precompose,
-  sharedRouter
+  router
 } from '@nano_kit/router'
 import { ROOT_ID } from '../constants.js'
 import type {
@@ -52,7 +50,6 @@ async function platformWeb() {
  * A base class for renderers. It provides methods to load the manifest, preload the pages, and render the view. The actual rendering logic should be implemented in the subclasses.
  */
 export abstract class Renderer extends Manifest {
-  #router!: ($location: RouteLocationRecord<Routes>) => Accessor<PageRef<unknown> | null>
   #failedPageRef: PageRef<unknown> | undefined
   #preloading: Promise<void> | false
 
@@ -61,7 +58,6 @@ export abstract class Renderer extends Manifest {
 
     this.#preloading = loadPages(options.pages).then(() => {
       precompose(options.pages, options.compose)
-      this.#router = sharedRouter(options.pages, options.compose)
       this.#failedPageRef = findFailedPage(options.pages)
       this.#preloading = false
     })
@@ -144,11 +140,12 @@ export abstract class Renderer extends Manifest {
     const {
       routes,
       pages,
+      compose,
       inject = {}
     } = this.options
     const locationNavigation = virtualNavigation(url, routes)
     const [$location] = locationNavigation
-    const $page = error ? this.#failedPage(error) : this.#router($location)
+    const $page = error ? this.#failedPage(error) : router($location, pages, compose)
     const dependecies = [
       provide(LocationNavigation$, locationNavigation),
       provide(Page$, $page),

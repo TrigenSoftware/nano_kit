@@ -1,7 +1,6 @@
 import type {
   Signalish,
-  EmptyValue,
-  AnySignalish
+  EmptyValue
 } from '@nano_kit/store'
 
 export type LinkRel =
@@ -116,61 +115,58 @@ export type DirValue = Signalish<Dir | EmptyValue>
 
 export type TitleValue = Signalish<string | EmptyValue>
 
-export interface PseudoElement {
-  matches(selector: string): boolean
+/**
+ * What a head descriptor has put into the document: an element of the head, or a property of the document.
+ */
+export interface HeadElement {
+  isEqualNode?(node: Node): boolean
   remove(): void
 }
 
-export interface GenericHeadTagDescriptor {
-  tag: string
-  props: Record<string, AnySignalish>
+interface GenericHeadDescriptor {
+  /**
+   * Puts the tag into the document and keeps it up to date while the effect it runs in lives.
+   * @param head - What the current page has put so far, to add to.
+   * @param prevHead - What the previous page has put, or what the document came with, to take the same from.
+   */
   start(
-    head: PseudoElement[],
-    prevHead?: PseudoElement[] | null
+    head: HeadElement[],
+    prevHead: HeadElement[]
   ): void
 }
 
-export interface LinkTagDescriptor extends GenericHeadTagDescriptor {
+export interface LinkTagDescriptor extends GenericHeadDescriptor {
   tag: 'link'
   props: LinkTagProps
 }
 
-export interface ScriptTagDescriptor extends GenericHeadTagDescriptor {
+export interface ScriptTagDescriptor extends GenericHeadDescriptor {
   tag: 'script'
   props: ScriptTagProps
 }
 
-export interface MetaTagDescriptor extends GenericHeadTagDescriptor {
+export interface MetaTagDescriptor extends GenericHeadDescriptor {
   tag: 'meta'
   props: MetaTagProps
 }
 
 export type HeadTagDescriptor = LinkTagDescriptor | ScriptTagDescriptor | MetaTagDescriptor
 
-export interface GenericHeadPropertyDescriptor<T extends string = string> {
-  tag: T
-  value: Signalish<string | EmptyValue>
-  target(): Record<T, string>
-  start(
-    head: PseudoElement[],
-    prevHead?: PseudoElement[] | null
-  ): void
+export interface TitlePropertyDescriptor extends GenericHeadDescriptor {
+  tag: 'title'
+  value: TitleValue
 }
 
-export interface TitlePropertyDescriptor extends GenericHeadPropertyDescriptor<'title'> {
-  target(): Document
+export interface LangPropertyDescriptor extends GenericHeadDescriptor {
+  tag: 'lang'
+  value: LangValue
 }
 
-export interface LangPropertyDescriptor extends GenericHeadPropertyDescriptor<'lang'> {
-  target(): HTMLElement
-}
-
-export interface DirPropertyDescriptor extends GenericHeadPropertyDescriptor<'dir'> {
-  target(): HTMLElement
+export interface DirPropertyDescriptor extends GenericHeadDescriptor {
+  tag: 'dir'
+  value: DirValue
 }
 
 export type HeadPropertyDescriptor = TitlePropertyDescriptor | LangPropertyDescriptor | DirPropertyDescriptor
-
-export type GenericHeadDescriptor = HeadTagDescriptor | HeadPropertyDescriptor
 
 export type HeadDescriptor = HeadTagDescriptor | HeadPropertyDescriptor

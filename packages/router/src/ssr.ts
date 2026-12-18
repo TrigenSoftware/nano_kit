@@ -28,113 +28,73 @@ export function precompose<R extends Routes, K extends keyof R & string, P, N, L
   compose: ($outlet: Accessor<N | null>, layout: L) => C
 ): void
 
-export function precompose<R extends Routes, K extends keyof R & string, P, N, L, C>(
-  pages: (
-    | PageMatchRef<NoInfer<K>, P>
-    | PageMatchRef<null, P>
-    | PageMatchRef<undefined, P>
-    | LayoutMatchRef<NoInfer<K>, N, L>
-  )[],
-  compose: ($outlet: Accessor<N | null>, layout: L) => C,
-  parentLayouts: PageRef<unknown>[]
-): (
-  | PageMatchRef<NoInfer<K>, P>
-  | PageMatchRef<null, P>
-  | PageMatchRef<undefined, P>
-)[]
-
 export function precompose(
   pages: UnknownMatchRef[],
-  compose: UnknownComposer,
-  parentLayouts?: PageRef<unknown>[]
-): UnknownPageMatchRef[] | void {
-  const result: UnknownPageMatchRef[] = []
-
-  for (const ref of pages) {
-    if ('expected' in ref) {
-      const pageRef = ref.page()
-      // The getter is constant: the getter of a lazy page reads its signal, and the router made for each request
-      // would stay subscribed to it for good. A page outside of layouts gets the no-op factories that layouts give
-      const composed = parentLayouts
-        ? composeWithLayouts(pageRef, parentLayouts, compose)
-        : {
-          ...pageRef,
-          Stores$: pageRef.Stores$ || noopArray,
-          Head$: pageRef.Head$ || noopArray
-        }
-
-      result.push({
-        expected: ref.expected,
-        page: () => composed
-      })
-    } else {
-      const layoutRef = ref.layout()
-
-      result.push(
-        ...precompose(ref.pages, compose, [...parentLayouts || [], layoutRef])
-      )
+  compose: UnknownComposer
+) {
+  const collect = (
+    refs: UnknownMatchRef[],
+    layouts: PageRef<unknown>[]
+  ): UnknownPageMatchRef[] => refs.flatMap((ref) => {
+    if (!('expected' in ref)) {
+      return collect(ref.pages, [ref.layout(), ...layouts])
     }
-  }
 
-  if (parentLayouts) {
-    return result
-  }
+    const page = ref.page()
+    // The getter is constant: the getter of a lazy page reads its signal, and the router made for each request
+    // would stay subscribed to it for good
+    const composed = layouts.reduce<PageRef<unknown>>(
+      (inner, layout) => composeRefs(layout, inner, compose),
+      {
+        ...page,
+        Stores$: page.Stores$ || noopArray,
+        Head$: page.Head$ || noopArray
+      }
+    )
 
-  pages.length = 0
-  pages.push(...result)
+    return {
+      expected: ref.expected,
+      page: () => composed
+    }
+  })
+
+  pages.splice(0, Infinity, ...collect(pages, []))
 }
 
-function composeWithLayouts(
-  pageRef: PageRef<unknown>,
-  layouts: PageRef<unknown>[],
+function composeRefs(
+  layout: PageRef<unknown>,
+  inner: PageRef<unknown>,
   compose: UnknownComposer
 ): PageRef<unknown> {
-  let current = pageRef
-
-  for (let i = layouts.length - 1, layout; i >= 0; i--) {
-    const inner = current
-
-    layout = layouts[i]
-    current = {
-      default: compose(() => inner.default, layout.default),
-      Stores$: composeArrayFns(layout.Stores$, inner.Stores$, concat),
-      Head$: composeArrayFns(layout.Head$, inner.Head$, mergeHead),
-      Cache$: composeCache(layout.Cache$, inner.Cache$),
-      StatusCode$: composeStatusCode(layout.StatusCode$, inner),
-      __chunks: composeChunks(layout.__chunks, inner.__chunks),
-      statusCode: inner.statusCode ?? layout.statusCode
-    }
+  return {
+    default: compose(() => inner.default, layout.default),
+    Stores$: composeArrays(layout.Stores$, inner.Stores$!, (outer, inner) => [...outer, ...inner]),
+    Head$: composeArrays(layout.Head$, inner.Head$!, mergeHead),
+    Cache$: composeCache(layout.Cache$, inner.Cache$),
+    StatusCode$: composeStatusCode(layout.StatusCode$, inner),
+    __chunks: [...layout.__chunks || [], ...inner.__chunks || []],
+    statusCode: inner.statusCode ?? layout.statusCode
   }
-
-  return current
 }
 
 function noopArray() {
   return []
 }
 
-function concat<T>(outer: T[], inner: T[]) {
-  return [...outer, ...inner]
-}
-
-function composeArrayFns<T>(
+function composeArrays<T>(
   outer: (() => T[]) | undefined,
-  inner: (() => T[]) | undefined,
+  inner: () => T[],
   merge: (outer: T[], inner: T[]) => T[]
 ): () => T[] {
-  return outer && inner
+  return outer
     ? () => merge(outer(), inner())
-    : outer || inner || noopArray
-}
-
-function noopCache() {
-  return false
+    : inner
 }
 
 function composeCache(
   outer: CacheFactory | undefined,
   inner: CacheFactory | undefined
-): CacheFactory {
+): CacheFactory | undefined {
   return outer && inner
     ? () => {
       const l = outer()
@@ -154,7 +114,7 @@ function composeCache(
 
       return r
     }
-    : outer || inner || noopCache
+    : outer || inner
 }
 
 // The page answers before its layouts do, with `StatusCode$` and then with `statusCode`
@@ -167,36 +127,24 @@ function composeStatusCode(
     : inner.StatusCode$
 }
 
-function composeChunks(
-  outer: string[] = [],
-  inner: string[] = []
-): string[] {
-  return [...outer, ...inner]
-}
-
 /**
  * Load all lazy pages in the pages reference tree.
  * @param pages - Pages reference tree
  * @returns Promise that resolves when all pages are loaded
  */
-export async function loadPages(
-  pages: UnknownMatchRef[],
-  tasks?: Set<Promise<unknown>>
-): Promise<void> {
-  const allTasks = tasks ?? new Set()
-
-  for (const ref of pages) {
+export async function loadPages(pages: UnknownMatchRef[]): Promise<void> {
+  const tasks: Promise<unknown>[] = []
+  const load = (refs: UnknownMatchRef[]) => refs.forEach((ref) => {
     if ('expected' in ref) {
-      ref.page(allTasks)
+      ref.page(tasks)
     } else {
-      ref.layout(allTasks)
-      void loadPages(ref.pages, allTasks)
+      ref.layout(tasks)
+      load(ref.pages)
     }
-  }
+  })
 
-  if (!tasks) {
-    await Promise.all(allTasks)
-  }
+  load(pages)
+  await Promise.all(tasks)
 }
 
 /**
@@ -207,27 +155,19 @@ export async function loadPages(
  */
 export async function loadPage<R extends Routes, K extends keyof R & string, P, L>(
   pages: RootMatchRef<K, P, L>[],
-  route: K | null,
-  tasks?: Set<Promise<unknown> | null>
+  route: K | null
 ): Promise<void> {
-  const allTasks = tasks ?? new Set()
+  const tasks: Promise<unknown>[] = []
+  const load = (refs: UnknownMatchRef[], route: string | null): unknown => refs.some(ref => (
+    'expected' in ref
+      ? ref.expected === route && ref.page(tasks)
+      : load(ref.pages, route) && ref.layout(tasks)
+  ))
 
-  for (const ref of pages) {
-    if ('expected' in ref) {
-      if (ref.expected === route) {
-        ref.page(allTasks)
-        // Page can be not async loadable
-        allTasks.add(null)
-        break
-      }
-    } else
-      if (allTasks.size < (loadPage(ref.pages, route, allTasks), allTasks.size)) {
-        ref.layout(allTasks)
-        break
-      }
+  // A route without a page shows the not found page
+  if (!load(pages, route)) {
+    load(pages, null)
   }
 
-  if (!tasks) {
-    await Promise.all(allTasks)
-  }
+  await Promise.all(tasks)
 }

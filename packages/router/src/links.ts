@@ -15,11 +15,10 @@ export function onLinkClick(
   if (
     link
     && event.button === 0 // Left mouse button
-    && link.target !== '_blank' // Not for new tab
+    && !link.target // Not for another tab, window or frame. `_self` disables the router by hand
     && link.origin === location.origin // Not external link
-    && link.rel !== 'external' // Not external link
-    && link.target !== '_self' // Now manually disabled
-    && !link.download // Not download link
+    && !link.relList.contains('external') // Not external link
+    && !link.hasAttribute('download') // Not download link
     && !event.altKey // Not download link by user
     && !event.metaKey // Not open in new tab by user
     && !event.ctrlKey // Not open in new tab by user

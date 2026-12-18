@@ -20,14 +20,12 @@ import {
 import {
   type Routes,
   type RouteLocationRecord,
-  type RouteLocation,
   type Navigation,
-  type Location,
   LocationNavigation$,
   PushHistoryAction,
   ReplaceHistoryAction,
-  createCachedMatcher,
   createLocation,
+  createRouteMatcher,
   goBackTo,
   updateLocation
 } from '@nano_kit/router'
@@ -67,13 +65,9 @@ function useRouteLocation<const R extends Routes = Routes>(
     $hash,
     $location,
     $locationRecord,
-    routerLocation
+    match
   ] = useMemo(() => {
-    const match = createCachedMatcher(routes)
-    const routerLocation = (location: Location) => ({
-      ...location,
-      ...match(location.pathname)
-    }) as RouteLocation<R>
+    const match = createRouteMatcher(routes)
     const $pathname = signal(pathname)
     const $search = signal(search)
     const $hash = signal(typeof location !== 'undefined' ? location.hash : '')
@@ -82,7 +76,7 @@ function useRouteLocation<const R extends Routes = Routes>(
       const search = $search()
       const hash = $hash()
 
-      return routerLocation(createLocation({
+      return match(createLocation({
         pathname,
         search: search ? `?${search}` : '',
         hash
@@ -96,7 +90,7 @@ function useRouteLocation<const R extends Routes = Routes>(
       $hash,
       $location,
       $locationRecord,
-      routerLocation
+      match
     ] as const
   }, [])
 
@@ -116,7 +110,7 @@ function useRouteLocation<const R extends Routes = Routes>(
     }
   }, [])
 
-  return [$location, $locationRecord, routerLocation] as const
+  return [$location, $locationRecord, match] as const
 }
 
 /**
@@ -127,7 +121,7 @@ function useRouteLocation<const R extends Routes = Routes>(
 export function useNextNavigation<const R extends Routes = Routes>(
   routes: R = {} as R
 ): [RouteLocationRecord<R>, Navigation<R>] {
-  const [$location, $locationRecord, routerLocation] = useRouteLocation(routes)
+  const [$location, $locationRecord, match] = useRouteLocation(routes)
   const nextRouter = useRouter()
   const navigation = useMemo((): Navigation<R> => ({
     routes,
@@ -149,7 +143,7 @@ export function useNextNavigation<const R extends Routes = Routes>(
     },
     push: action((to) => {
       const prevLocation = $location()
-      const nextLocation = routerLocation(updateLocation(prevLocation, to, PushHistoryAction))
+      const nextLocation = match(updateLocation(prevLocation, to, PushHistoryAction))
 
       navigation.transition((location) => {
         if (location !== null) {
@@ -159,7 +153,7 @@ export function useNextNavigation<const R extends Routes = Routes>(
     }),
     replace: action((to) => {
       const prevLocation = $location()
-      const nextLocation = routerLocation(updateLocation(prevLocation, to, ReplaceHistoryAction))
+      const nextLocation = match(updateLocation(prevLocation, to, ReplaceHistoryAction))
 
       navigation.transition((location) => {
         if (location !== null && !goBackTo(location.href)) {

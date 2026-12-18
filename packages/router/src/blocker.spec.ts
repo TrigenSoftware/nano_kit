@@ -242,6 +242,24 @@ describe('router', () => {
         expect($blocked()).toBe(true)
         expect($location.$href()).toBe('/list')
       })
+
+      it('should hold the next transition after one that has failed', () => {
+        const [$location, navigation] = virtualNavigation('/edit')
+        const transition = vi.spyOn(navigation, 'transition').mockImplementationOnce(() => {
+          throw new Error('Failed to leave')
+        })
+        const { $blocked, proceed } = startBlocker(navigation, signal(true))
+
+        navigation.push('/list')
+
+        expect(proceed).toThrow('Failed to leave')
+        expect(transition).toHaveBeenCalledOnce()
+
+        navigation.push('/post')
+
+        expect($blocked()).toBe(true)
+        expect($location.$href()).toBe('/edit')
+      })
     })
 
     describe('cancel', () => {

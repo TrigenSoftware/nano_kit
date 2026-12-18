@@ -1,8 +1,15 @@
+import type { Location } from './types.js'
+import { decode } from './utils.js'
+
 /**
  * Reset scroll position to the top of the page.
  */
 export function resetScroll() {
   window.scrollTo(0, 0)
+}
+
+function findAnchor(id: string) {
+  return document.getElementById(id) || document.getElementsByName(id)[0]
 }
 
 /**
@@ -11,13 +18,11 @@ export function resetScroll() {
  * @param options - `scrollIntoView` options
  */
 export function scrollToAnchor(hash: string, options?: ScrollIntoViewOptions) {
-  if (hash) {
-    const id = hash.slice(1)
-    const anchor = document.getElementById(id) || document.getElementsByName(id)[0]
+  const id = hash.slice(1)
 
-    if (anchor) {
-      anchor.scrollIntoView(options)
-    }
+  if (id) {
+    // The hash of a URL comes encoded. As in a browser, the id is looked up as it is first
+    (findAnchor(id) || findAnchor(decode(id)))?.scrollIntoView(options)
   }
 }
 
@@ -39,7 +44,7 @@ export class ScrollRestorator {
    * Save the current scroll position for the given location.
    * @param location - The location object
    */
-  save(location: Location) {
+  save(location: Pick<Location, 'href'>) {
     sessionStorage.setItem(this.#storageKeyPrefix + location.href, String(window.scrollY))
   }
 
@@ -48,25 +53,22 @@ export class ScrollRestorator {
    * @param location - The location object
    * @returns True if a saved position was restored, false otherwise
    */
-  restore(location: Location) {
-    const key = this.#storageKeyPrefix + location.href
-    const value = parseInt(sessionStorage.getItem(key)!)
+  restore(location: Pick<Location, 'href'>) {
+    const value = sessionStorage.getItem(this.#storageKeyPrefix + location.href)
 
-    if (!isNaN(value)) {
-      window.scrollTo(0, value)
+    if (value) {
+      window.scrollTo(0, Number(value))
       this.clear(location)
-
-      return true
     }
 
-    return false
+    return Boolean(value)
   }
 
   /**
    * Clear the saved scroll position for the given location.
    * @param location - The location object
    */
-  clear(location: Location) {
+  clear(location: Pick<Location, 'href'>) {
     sessionStorage.removeItem(this.#storageKeyPrefix + location.href)
   }
 }

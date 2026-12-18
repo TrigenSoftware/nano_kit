@@ -1,9 +1,9 @@
 import {
   type Accessor,
   type InjectionContext,
-  type AnySignalish,
   type EmptyValue,
   type ReadableSignal,
+  type Signalish,
   computed,
   effect,
   inject,
@@ -11,7 +11,8 @@ import {
   $get,
   get,
   subscribeAny,
-  isEmptyOrFalse
+  isEmptyOrFalse,
+  isFunction
 } from '@nano_kit/store'
 import type {
   ComposedPageRef,
@@ -24,45 +25,41 @@ import type {
   LinkTagProps,
   MetaTagProps,
   ScriptTagProps,
-  PseudoElement,
-  GenericHeadTagDescriptor,
+  HeadElement,
+  HeadDescriptor,
+  HeadTagDescriptor,
+  HeadPropertyDescriptor,
   LinkTagDescriptor,
   ScriptTagDescriptor,
   MetaTagDescriptor,
-  GenericHeadPropertyDescriptor,
   TitlePropertyDescriptor,
   LangPropertyDescriptor,
-  DirPropertyDescriptor,
-  GenericHeadDescriptor
+  DirPropertyDescriptor
 } from './head.types.js'
 
 export type * from './head.types.js'
 
-function startProperty<T extends string>(
-  this: GenericHeadPropertyDescriptor<T>,
-  head: PseudoElement[],
-  prevHead?: PseudoElement[] | null
+type HeadTagPropValue = string | boolean | EmptyValue
+
+// What stands for `title`, `lang` and `dir` among the elements of the head
+const properties: Record<string, HeadElement> = {}
+
+function startProperty(
+  this: HeadPropertyDescriptor,
+  head: HeadElement[]
 ) {
-  const target = this.target()
-  const property = this.tag
-  const element = prevHead?.find(el => el.matches(property)) || {
-    matches(tag) {
-      return tag === property
-    },
-    remove() {
-      target[property] = ''
-    }
-  }
+  const { tag } = this
+  const target = (tag === 'title' ? document : document.documentElement) as Record<typeof tag, string>
 
-  subscribeAny(this.value, (value) => {
-    const stringValue = value || ''
-
-    if (target[property] !== stringValue) {
-      target[property] = stringValue
-    }
+  subscribeAny<string | EmptyValue>(this.value, (value) => {
+    target[tag] = value || ''
   })
 
-  head.push(element)
+  head.push(properties[tag] ??= {
+    remove() {
+      target[tag] = ''
+    }
+  })
 }
 
 /**
@@ -75,7 +72,6 @@ export function title($value: TitleValue): TitlePropertyDescriptor {
   return {
     tag: 'title',
     value: $value,
-    target: () => document,
     start: startProperty
   }
 }
@@ -90,7 +86,6 @@ export function lang($value: LangValue): LangPropertyDescriptor {
   return {
     tag: 'lang',
     value: $value,
-    target: () => document.documentElement,
     start: startProperty
   }
 }
@@ -105,7 +100,6 @@ export function dir($value: DirValue): DirPropertyDescriptor {
   return {
     tag: 'dir',
     value: $value,
-    target: () => document.documentElement,
     start: startProperty
   }
 }
@@ -120,110 +114,37 @@ export function toHtmlAttribute(prop: string) {
   return prop === 'httpEquiv' ? 'http-equiv' : prop.toLowerCase()
 }
 
-function buildPredicate(tag: string, attributes: [string, AnySignalish][]) {
-  const expected: [string, string][] = []
-  let code: string | undefined
+function setProp(element: HTMLElement, prop: string, value: HeadTagPropValue) {
+  const name = toHtmlAttribute(prop)
 
-  for (const [key, value] of attributes) {
-    const resolvedValue = get(value) as string | boolean | EmptyValue
-
-    // `false` leaves a boolean attribute out: the browser reads any value of it as on
-    if (!isEmptyOrFalse(resolvedValue)) {
-      if (key === 'code') {
-        code = String(resolvedValue)
-      } else {
-        expected.push([toHtmlAttribute(key), String(resolvedValue)])
-      }
-    }
+  // `false` leaves a boolean attribute out: the browser reads any value of it as on
+  if (isEmptyOrFalse(value)) {
+    element.removeAttribute(name)
+  } else if (prop === 'code') {
+    element.textContent = value as string
+  } else if (element.getAttribute(name) !== `${value}`) {
+    element.setAttribute(name, `${value}`)
   }
-
-  // Values are compared as they are: a selector made of them breaks on a line break or a backslash.
-  // A `title`, `lang` or `dir` pseudo element has no `localName`, so it never matches
-  return (
-    (element: HTMLElement) => element.localName === tag
-      && element.attributes.length === expected.length
-      && expected.every(([name, value]) => element.getAttribute(name) === value)
-      && (code === undefined || element.textContent === code)
-  ) as (element: PseudoElement) => boolean
 }
-
-function queryElement(
-  collection: PseudoElement[] | null | undefined,
-  predicate: (element: PseudoElement) => boolean
-) {
-  const elements = collection || document.head.children
-
-  for (let i = 0, len = elements.length, element; i < len; i++) {
-    element = elements[i]
-
-    if (predicate(element)) {
-      return element as HTMLElement
-    }
-  }
-
-  return null
-}
-
-const reactiveAttributes = /* @__PURE__ */ new Set([
-  'href',
-  'media',
-  'disabled',
-  'title',
-  'content'
-])
 
 function startElement(
-  this: GenericHeadTagDescriptor,
-  head: PseudoElement[],
-  prevHead?: PseudoElement[] | null
+  this: HeadTagDescriptor,
+  head: HeadElement[],
+  prevHead: HeadElement[]
 ) {
-  const attributes = Object.entries(this.props)
-  const predicate = buildPredicate(this.tag, attributes)
+  const props = Object.entries(this.props) as [string, Signalish<HeadTagPropValue>][]
+  const declared = document.createElement(this.tag)
+  const isDeclared = (element: HeadElement) => element.isEqualNode?.(declared)
 
-  if (head.some(predicate)) {
-    return
+  props.forEach(([prop, value]) => setProp(declared, prop, get(value)))
+
+  // The same tag of a page and its layout goes to the head once
+  if (!head.some(isDeclared)) {
+    const element = (prevHead.find(isDeclared) || document.head.appendChild(declared)) as HTMLElement
+
+    props.forEach(([prop, $value]) => isFunction($value) && subscribeAny($value, value => setProp(element, prop, value)))
+    head.push(element)
   }
-
-  let element = queryElement(prevHead, predicate)
-  const append = !element
-
-  if (!element) {
-    element = document.createElement(this.tag)
-
-    for (const [key, value] of attributes) {
-      if (!reactiveAttributes.has(key) && !isEmptyOrFalse(value)) {
-        const stringValue = String(value)
-
-        if (key === 'code') {
-          element.textContent = stringValue
-        } else {
-          element.setAttribute(toHtmlAttribute(key), stringValue)
-        }
-      }
-    }
-  }
-
-  for (const [key, $value] of attributes) {
-    if (reactiveAttributes.has(key)) {
-      subscribeAny($value, (value) => {
-        if (isEmptyOrFalse(value)) {
-          element.removeAttribute(key)
-        } else {
-          const stringValue = String(value)
-
-          if (element.getAttribute(key) !== stringValue) {
-            element.setAttribute(key, stringValue)
-          }
-        }
-      })
-    }
-  }
-
-  if (append) {
-    document.head.appendChild(element)
-  }
-
-  head.push(element)
 }
 
 /**
@@ -268,7 +189,7 @@ export function script(props: ScriptTagProps): ScriptTagDescriptor {
   }
 }
 
-function headKey(tag: GenericHeadDescriptor) {
+function headKey(tag: HeadDescriptor) {
   const props = (tag as MetaTagDescriptor).props
 
   // Of the tags, only `meta` has these props.
@@ -288,19 +209,19 @@ function headKey(tag: GenericHeadDescriptor) {
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function mergeHead(
-  outer: GenericHeadDescriptor[],
-  inner: GenericHeadDescriptor[]
-): GenericHeadDescriptor[] {
+  outer: HeadDescriptor[],
+  inner: HeadDescriptor[]
+): HeadDescriptor[] {
   const keys: unknown[] = inner.map(headKey)
 
   // A tag without a key is looked up as `0`, which no key is, so it always stays
   return [...outer.filter(tag => !keys.includes(headKey(tag) || 0)), ...inner]
 }
 
-function getHeadDescriptors(
+function $getHeadDescriptors(
   page: ComposedPageRef<unknown> | null | undefined,
   context: InjectionContext | undefined
-): GenericHeadDescriptor[] {
+): HeadDescriptor[] {
   return page
     ? mergeHead(
       page.Head$
@@ -308,7 +229,7 @@ function getHeadDescriptors(
           ? inject(page.Head$, context)
           : page.Head$()
         : [],
-      getHeadDescriptors(page.r, context)
+      $getHeadDescriptors(page.r, context)
     )
     : []
 }
@@ -323,25 +244,15 @@ export function syncHead(
   $page: Accessor<PageRef<unknown> | null>,
   context?: InjectionContext
 ) {
-  let current: PseudoElement[] | null = null
+  let current: HeadElement[] | undefined
 
   return effect(() => {
     const page = $page()
-    const tags = untracked(() => getHeadDescriptors(page, context))
-    const next: PseudoElement[] = []
+    const prev = current || [...document.head.children]
+    const next: HeadElement[] = []
 
-    for (const tag of tags) {
-      tag.start(next, current)
-    }
-
-    if (current) {
-      for (const element of current) {
-        if (!next.includes(element)) {
-          element.remove()
-        }
-      }
-    }
-
+    untracked(() => $getHeadDescriptors(page, context)).forEach(tag => tag.start(next, prev))
+    current?.forEach(element => next.includes(element) || element.remove())
     current = next
   })
 }
@@ -359,7 +270,7 @@ export function pageTitle(
 ): ReadableSignal<string> {
   return computed(() => {
     const page = $page()
-    const descriptor = untracked(() => getHeadDescriptors(page, context))
+    const descriptor = untracked(() => $getHeadDescriptors(page, context))
       .find((tag): tag is TitlePropertyDescriptor => tag.tag === 'title')
 
     return (descriptor && $get(descriptor.value)) || ''

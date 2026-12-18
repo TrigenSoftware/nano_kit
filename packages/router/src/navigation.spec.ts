@@ -6,6 +6,7 @@ import {
   expect,
   vi
 } from 'vitest'
+import { start } from '@nano_kit/store'
 import {
   browserNavigation,
   goBackTo,
@@ -33,868 +34,631 @@ function stubNavigationApi(previousHref: string, sameDocument = true) {
 
 describe('router', () => {
   describe('navigation', () => {
-    describe('match', () => {
-      it('should match simple routes', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          home: '/home',
-          about: '/about',
-          contact: '/contact'
-        })
+    beforeEach(() => {
+      window.history.replaceState(null, '', '/')
+    })
 
-        navigation.push('/home')
-        expect($location()).toMatchObject({
-          route: 'home',
-          params: {}
-        })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
 
-        navigation.push('/about')
-        expect($location()).toMatchObject({
-          route: 'about',
-          params: {}
-        })
+    describe('goBackTo', () => {
+      it('should go back to the previous entry at the href', () => {
+        const back = stubNavigationApi('/list/')
 
-        navigation.push('/contact')
-        expect($location()).toMatchObject({
-          route: 'contact',
-          params: {}
-        })
+        expect(goBackTo('/list')).toBeTruthy()
+        expect(back).toHaveBeenCalled()
       })
 
-      it('should match routes with parameters', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          user: '/users/:id',
-          userEdit: '/users/:id/edit',
-          post: '/posts/:postId'
-        })
+      it('should not go back to the previous entry at another href', () => {
+        const back = stubNavigationApi('/list?page=2')
 
-        navigation.push('/users/123')
-        expect($location()).toMatchObject({
-          route: 'user',
-          params: {
-            id: '123'
-          }
-        })
-
-        navigation.push('/users/456/edit')
-        expect($location()).toMatchObject({
-          route: 'userEdit',
-          params: {
-            id: '456'
-          }
-        })
-
-        navigation.push('/posts/abc-def')
-        expect($location()).toMatchObject({
-          route: 'post',
-          params: {
-            postId: 'abc-def'
-          }
-        })
+        expect(goBackTo('/list')).toBeFalsy()
+        expect(back).not.toHaveBeenCalled()
       })
 
-      it('should keep a parameter with a broken escape as it is', () => {
-        const [$location] = virtualNavigation('/discounts/100%', {
-          discount: '/discounts/:value'
-        })
+      it('should not go back to the previous entry of another document', () => {
+        const back = stubNavigationApi('/list', false)
 
-        expect($location()).toMatchObject({
-          route: 'discount',
-          params: {
-            value: '100%'
-          }
-        })
+        expect(goBackTo('/list')).toBeFalsy()
+        expect(back).not.toHaveBeenCalled()
       })
 
-      it('should match routes with optional parameters', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          blog: '/blog/:page?',
-          category: '/blog/category/:slug/:page?'
-        })
-
-        navigation.push('/blog')
-        expect($location()).toMatchObject({
-          route: 'blog',
-          params: {}
-        })
-        expect($location().params).not.toHaveProperty('page')
-
-        navigation.push('/blog/2')
-        expect($location()).toMatchObject({
-          route: 'blog',
-          params: {
-            page: '2'
-          }
-        })
-
-        navigation.push('/blog/category/tech')
-        expect($location()).toMatchObject({
-          route: 'category',
-          params: {
-            slug: 'tech'
-          }
-        })
-        expect($location().params).not.toHaveProperty('page')
-
-        navigation.push('/blog/category/tech/3')
-        expect($location()).toMatchObject({
-          route: 'category',
-          params: {
-            slug: 'tech',
-            page: '3'
-          }
-        })
-      })
-
-      it('should match routes with parameters limited to listed values', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          about: '/:lang(en|ja)/about'
-        })
-
-        navigation.push('/ja/about')
-        expect($location()).toMatchObject({
-          route: 'about',
-          params: {
-            lang: 'ja'
-          }
-        })
-
-        navigation.push('/de/about')
-        expect($location().route).toBe(null)
-      })
-
-      it('should match routes with optional parameters limited to listed values', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          garden: '/pub/:gardenId/:tab(posts|plants)?'
-        })
-
-        navigation.push('/pub/1')
-        expect($location()).toMatchObject({
-          route: 'garden',
-          params: {
-            gardenId: '1'
-          }
-        })
-        expect($location().params).not.toHaveProperty('tab')
-
-        navigation.push('/pub/1/plants')
-        expect($location()).toMatchObject({
-          route: 'garden',
-          params: {
-            gardenId: '1',
-            tab: 'plants'
-          }
-        })
-
-        navigation.push('/pub/1/users')
-        expect($location().route).toBe(null)
-      })
-
-      it('should match listed values regardless of case', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          garden: '/pub/:gardenId/:tab(posts|plants)?'
-        })
-
-        navigation.push('/pub/1/POSTS')
-        expect($location()).toMatchObject({
-          route: 'garden',
-          params: {
-            gardenId: '1',
-            tab: 'POSTS'
-          }
-        })
-      })
-
-      it('should match splat routes', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          files: '/files/*',
-          api: '/api/*'
-        })
-
-        navigation.push('/files/documents/report.pdf')
-        expect($location()).toMatchObject({
-          route: 'files',
-          params: {
-            splat: 'documents/report.pdf'
-          }
-        })
-
-        navigation.push('/api/v1/users/123')
-        expect($location()).toMatchObject({
-          route: 'api',
-          params: {
-            splat: 'v1/users/123'
-          }
-        })
-      })
-
-      it('should handle URL encoding in parameters', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          search: '/search/:query'
-        })
-
-        navigation.push('/search/hello%20world')
-        expect($location()).toMatchObject({
-          route: 'search',
-          params: {
-            query: 'hello world'
-          }
-        })
-
-        navigation.push('/search/special%2Bchars%26symbols')
-        expect($location()).toMatchObject({
-          route: 'search',
-          params: {
-            query: 'special+chars&symbols'
-          }
-        })
-      })
-
-      it('should handle special characters in route patterns', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          apiV1: '/api/v1.0/:endpoint',
-          brackets: '/data[test]/:id',
-          special: '/path+with+plus/:param'
-        })
-
-        navigation.push('/api/v1.0/test')
-        expect($location()).toMatchObject({
-          route: 'apiV1',
-          params: {
-            endpoint: 'test'
-          }
-        })
-
-        navigation.push('/data[test]/123')
-        expect($location()).toMatchObject({
-          route: 'brackets',
-          params: {
-            id: '123'
-          }
-        })
-
-        navigation.push('/path+with+plus/value')
-        expect($location()).toMatchObject({
-          route: 'special',
-          params: {
-            param: 'value'
-          }
-        })
-      })
-
-      it('should handle trailing slashes correctly', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          home: '/home',
-          users: '/users/'
-        })
-
-        navigation.push('/home/')
-        expect($location()).toMatchObject({
-          route: 'home',
-          params: {}
-        })
-
-        navigation.push('/users')
-        expect($location()).toMatchObject({
-          route: 'users',
-          params: {}
-        })
-
-        navigation.push('/users/')
-        expect($location()).toMatchObject({
-          route: 'users',
-          params: {}
-        })
-      })
-
-      it('should handle root path', () => {
-        const [$location] = virtualNavigation('/', {
-          home: '/',
-          about: '/about'
-        })
-
-        expect($location()).toMatchObject({
-          route: 'home',
-          params: {}
-        })
-      })
-
-      it('should return nomatch when no route matches', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          home: '/home',
-          about: '/about'
-        })
-
-        navigation.push('/unknown-path')
-        expect($location()).toMatchObject({
-          route: null,
-          params: {}
-        })
-      })
-
-      it('should be case insensitive', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          home: '/home',
-          about: '/about'
-        })
-
-        navigation.push('/HOME')
-        expect($location()).toMatchObject({
-          route: 'home',
-          params: {}
-        })
-
-        navigation.push('/ABOUT')
-        expect($location()).toMatchObject({
-          route: 'about',
-          params: {}
-        })
-      })
-
-      it('should prioritize exact matches over parameterized routes', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          userNew: '/users/new',
-          user: '/users/:id'
-        })
-
-        navigation.push('/users/new')
-        expect($location()).toMatchObject({
-          route: 'userNew',
-          params: {}
-        })
-      })
-
-      it('should handle complex nested routes', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          adminUserPermission: '/admin/users/:userId/permissions/:permission',
-          adminUser: '/admin/users/:id',
-          admin: '/admin'
-        })
-
-        navigation.push('/admin/users/123/permissions/read')
-        expect($location()).toMatchObject({
-          route: 'adminUserPermission',
-          params: {
-            userId: '123',
-            permission: 'read'
-          }
-        })
-      })
-
-      it('should update when pathname changes', () => {
-        const [$location, navigation] = virtualNavigation('/', {
-          home: '/home',
-          about: '/about'
-        })
-
-        navigation.push('/home')
-        expect($location()).toMatchObject({
-          route: 'home',
-          params: {}
-        })
-
-        navigation.push('/about')
-        expect($location()).toMatchObject({
-          route: 'about',
-          params: {}
-        })
-      })
-
-      it('should handle trailing slash', () => {
-        location.pathname = '/about/'
-
-        const [$location] = browserNavigation({
-          home: '/home',
-          about: '/about',
-          contact: '/contact'
-        })
-
-        expect($location()).toMatchObject({
-          route: 'about',
-          params: {}
-        })
+      it('should not go back without the Navigation API', () => {
+        expect(goBackTo('/list')).toBeFalsy()
       })
     })
 
-    describe('navigation', () => {
-      beforeEach(() => {
-        window.history.replaceState(null, '', '/')
+    describe('browserNavigation', () => {
+      it('should handle location state correctly', () => {
+        window.history.replaceState(null, '', '/test?param=value#section')
+
+        const [$location] = browserNavigation()
+        const { $pathname, $search, $hash, $href } = $location
+
+        expect($location()).toEqual({
+          pathname: '/test',
+          search: '?param=value',
+          hash: '#section',
+          href: '/test?param=value#section',
+          action: null,
+          route: null,
+          params: {}
+        })
+        expect($pathname()).toBe('/test')
+        expect($search()).toBe('?param=value')
+        expect($hash()).toBe('#section')
+        expect($href()).toBe('/test?param=value#section')
       })
 
-      afterEach(() => {
-        vi.unstubAllGlobals()
+      it('should push new state', () => {
+        window.history.replaceState(null, '', '/current')
+
+        const [$location, navigation] = browserNavigation()
+
+        navigation.push('/new-path')
+
+        expect($location.$href()).toBe('/new-path')
+        expect(window.location.pathname).toBe('/new-path')
       })
 
-      describe('goBackTo', () => {
-        it('should go back to the previous entry at the href', () => {
-          const back = stubNavigationApi('/list/')
+      it('should not push new state when href is same', () => {
+        window.history.replaceState(null, '', '/same')
 
-          expect(goBackTo('/list')).toBeTruthy()
-          expect(back).toHaveBeenCalled()
-        })
+        const lengthBefore = window.history.length
+        const [, navigation] = browserNavigation()
 
-        it('should not go back to the previous entry at another href', () => {
-          const back = stubNavigationApi('/list?page=2')
+        navigation.push('/same')
 
-          expect(goBackTo('/list')).toBeFalsy()
-          expect(back).not.toHaveBeenCalled()
-        })
-
-        it('should not go back to the previous entry of another document', () => {
-          const back = stubNavigationApi('/list', false)
-
-          expect(goBackTo('/list')).toBeFalsy()
-          expect(back).not.toHaveBeenCalled()
-        })
-
-        it('should not go back without the Navigation API', () => {
-          expect(goBackTo('/list')).toBeFalsy()
-        })
+        expect(window.history.length).toBe(lengthBefore)
       })
 
-      describe('browserRouter', () => {
-        it('should handle location state correctly', () => {
-          window.history.replaceState(null, '', '/test?param=value#section')
+      it('should push state with navigation update object', () => {
+        window.history.replaceState(null, '', '/current?old=value#old')
 
-          const [$location] = browserNavigation()
-          const { $pathname, $search, $hash, $href } = $location
+        const [$location, navigation] = browserNavigation()
 
-          expect($location()).toEqual({
-            pathname: '/test',
-            search: '?param=value',
-            hash: '#section',
-            href: '/test?param=value#section',
-            action: null,
-            route: null,
-            params: {}
-          })
-          expect($pathname()).toBe('/test')
-          expect($search()).toBe('?param=value')
-          expect($hash()).toBe('#section')
-          expect($href()).toBe('/test?param=value#section')
+        navigation.push({
+          pathname: '/new',
+          search: '?new=value'
         })
 
-        it('should push new state', () => {
-          window.history.replaceState(null, '', '/current')
+        expect($location.$href()).toBe('/new?new=value#old')
+        expect(window.location.pathname).toBe('/new')
+        expect(window.location.search).toBe('?new=value')
+        expect(window.location.hash).toBe('#old')
+      })
 
-          const [$location, navigation] = browserNavigation()
+      it('should replace state when href changes', () => {
+        window.history.replaceState(null, '', '/current')
 
-          navigation.push('/new-path')
+        const lengthBefore = window.history.length
+        const [$location, navigation] = browserNavigation()
 
-          expect($location.$href()).toBe('/new-path')
-          expect(window.location.pathname).toBe('/new-path')
+        navigation.replace('/replaced')
+
+        expect(lengthBefore).toBe(window.history.length)
+        expect($location.$href()).toBe('/replaced')
+        expect(window.location.pathname).toBe('/replaced')
+      })
+
+      it('should not replace state when href is same', () => {
+        window.history.replaceState(null, '', '/same')
+
+        const [$location, navigation] = browserNavigation()
+        const locationBefore = $location()
+
+        navigation.replace('/same')
+
+        expect($location()).toBe(locationBefore)
+      })
+
+      it('should go back instead of replacing state when the previous entry is at the href', () => {
+        window.history.replaceState(null, '', '/form')
+
+        const back = stubNavigationApi('/list')
+        const [$location, navigation] = browserNavigation()
+        const locationBefore = $location()
+
+        navigation.replace('/list')
+
+        expect(back).toHaveBeenCalled()
+        // The location comes with the traversal
+        expect($location()).toBe(locationBefore)
+        expect(window.location.pathname).toBe('/form')
+      })
+
+      it('should replace state when the previous entry is at another href', () => {
+        window.history.replaceState(null, '', '/form')
+
+        const back = stubNavigationApi('/other')
+        const [$location, navigation] = browserNavigation()
+
+        navigation.replace('/list')
+
+        expect(back).not.toHaveBeenCalled()
+        expect($location.$href()).toBe('/list')
+        expect(window.location.pathname).toBe('/list')
+      })
+
+      it('should replace state with navigation update object', () => {
+        window.history.replaceState(null, '', '/current?old=value#old')
+
+        const lengthBefore = window.history.length
+        const [$location, navigation] = browserNavigation()
+
+        navigation.replace({
+          pathname: '/replaced',
+          hash: '#new'
         })
 
-        it('should not push new state when href is same', () => {
-          window.history.replaceState(null, '', '/same')
+        expect(lengthBefore).toBe(window.history.length)
+        expect($location.$href()).toBe('/replaced?old=value#new')
+        expect(window.location.pathname).toBe('/replaced')
+        expect(window.location.search).toBe('?old=value')
+        expect(window.location.hash).toBe('#new')
+      })
 
-          const lengthBefore = window.history.length
-          const [, navigation] = browserNavigation()
+      it('should remove trailing slash from pushed paths', () => {
+        window.history.replaceState(null, '', '/current')
 
-          navigation.push('/same')
+        const [$location, navigation] = browserNavigation()
 
-          expect(window.history.length).toBe(lengthBefore)
+        navigation.push('/new-path/')
+
+        expect($location.$href()).toBe('/new-path')
+        expect(window.location.pathname).toBe('/new-path')
+      })
+
+      it('should take the pathname without its trailing slash', () => {
+        window.history.replaceState(null, '', '/about/')
+
+        const [$location] = browserNavigation({
+          about: '/about'
         })
 
-        it('should push state with navigation update object', () => {
-          window.history.replaceState(null, '', '/current?old=value#old')
-
-          const [$location, navigation] = browserNavigation()
-
-          navigation.push({
-            pathname: '/new',
-            search: '?new=value'
-          })
-
-          expect($location.$href()).toBe('/new?new=value#old')
-          expect(window.location.pathname).toBe('/new')
-          expect(window.location.search).toBe('?new=value')
-          expect(window.location.hash).toBe('#old')
-        })
-
-        it('should replace state when href changes', () => {
-          window.history.replaceState(null, '', '/current')
-
-          const lengthBefore = window.history.length
-          const [$location, navigation] = browserNavigation()
-
-          navigation.replace('/replaced')
-
-          expect(lengthBefore).toBe(window.history.length)
-          expect($location.$href()).toBe('/replaced')
-          expect(window.location.pathname).toBe('/replaced')
-        })
-
-        it('should not replace state when href is same', () => {
-          window.history.replaceState(null, '', '/same')
-
-          const [$location, navigation] = browserNavigation()
-          const locationBefore = $location()
-
-          navigation.replace('/same')
-
-          expect($location()).toBe(locationBefore)
-        })
-
-        it('should go back instead of replacing state when the previous entry is at the href', () => {
-          window.history.replaceState(null, '', '/form')
-
-          const back = stubNavigationApi('/list')
-          const [$location, navigation] = browserNavigation()
-          const locationBefore = $location()
-
-          navigation.replace('/list')
-
-          expect(back).toHaveBeenCalled()
-          // The location comes with the traversal
-          expect($location()).toBe(locationBefore)
-          expect(window.location.pathname).toBe('/form')
-        })
-
-        it('should replace state when the previous entry is at another href', () => {
-          window.history.replaceState(null, '', '/form')
-
-          const back = stubNavigationApi('/other')
-          const [$location, navigation] = browserNavigation()
-
-          navigation.replace('/list')
-
-          expect(back).not.toHaveBeenCalled()
-          expect($location.$href()).toBe('/list')
-          expect(window.location.pathname).toBe('/list')
-        })
-
-        it('should replace state with navigation update object', () => {
-          window.history.replaceState(null, '', '/current?old=value#old')
-
-          const lengthBefore = window.history.length
-          const [$location, navigation] = browserNavigation()
-
-          navigation.replace({
-            pathname: '/replaced',
-            hash: '#new'
-          })
-
-          expect(lengthBefore).toBe(window.history.length)
-          expect($location.$href()).toBe('/replaced?old=value#new')
-          expect(window.location.pathname).toBe('/replaced')
-          expect(window.location.search).toBe('?old=value')
-          expect(window.location.hash).toBe('#new')
-        })
-
-        it('should remove trailing slash from pushed paths', () => {
-          window.history.replaceState(null, '', '/current')
-
-          const [$location, navigation] = browserNavigation()
-
-          navigation.push('/new-path/')
-
-          expect($location.$href()).toBe('/new-path')
-          expect(window.location.pathname).toBe('/new-path')
-        })
-
-        it('should handle search params in navigation update', () => {
-          window.history.replaceState(null, '', '/current')
-
-          const [$location, navigation] = browserNavigation()
-          const searchParams = new URLSearchParams()
-
-          searchParams.set('param1', 'value1')
-          searchParams.set('param2', 'value2')
-
-          navigation.push({
-            searchParams
-          })
-
-          expect($location.$href()).toBe('/current?param1=value1&param2=value2')
-          expect(window.location.pathname).toBe('/current')
-          expect(window.location.search).toBe('?param1=value1&param2=value2')
-        })
-
-        it('should update location signals when navigating', () => {
-          const [$location, navigation] = browserNavigation()
-          const { $pathname, $search } = $location
-
-          expect($pathname()).toBe('/')
-          expect($search()).toBe('')
-
-          navigation.push('/new-path?param=value')
-
-          expect($pathname()).toBe('/new-path')
-          expect($search()).toBe('?param=value')
-        })
-
-        it('should navigate back and forward in browser history', () => {
-          const [, navigation] = browserNavigation()
-          const back = vi.spyOn(window.history, 'back').mockImplementation(() => {})
-          const forward = vi.spyOn(window.history, 'forward').mockImplementation(() => {})
-
-          navigation.back()
-          navigation.forward()
-
-          expect(back).toHaveBeenCalledTimes(1)
-          expect(back.mock.contexts[0]).toBe(window.history)
-          expect(forward).toHaveBeenCalledTimes(1)
-          expect(forward.mock.contexts[0]).toBe(window.history)
-
-          back.mockRestore()
-          forward.mockRestore()
-        })
-
-        it('should load the page again as a whole document', () => {
-          const [, navigation] = browserNavigation()
-          const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
-
-          navigation.reload()
-
-          expect(reload).toHaveBeenCalledOnce()
-
-          reload.mockRestore()
-        })
-
-        it('should not go back without the Navigation API', () => {
-          const [, navigation] = browserNavigation()
-
-          navigation.push('/a')
-
-          expect(navigation.$canGoBack()).toBe(false)
-        })
-
-        it('should go back as the Navigation API can', () => {
-          const navigationApi = {
-            canGoBack: false
-          }
-
-          vi.stubGlobal('navigation', navigationApi)
-
-          const [, navigation] = browserNavigation()
-
-          expect(navigation.$canGoBack()).toBe(false)
-
-          navigationApi.canGoBack = true
-          navigation.push('/a')
-
-          expect(navigation.$canGoBack()).toBe(true)
+        expect($location()).toMatchObject({
+          pathname: '/about',
+          href: '/about',
+          route: 'about'
         })
       })
 
-      describe('virtualRouter', () => {
-        it('should handle initial virtual state correctly', () => {
-          const [$location] = virtualNavigation()
-          const { $pathname, $search, $hash, $href } = $location
+      it('should keep the trailing slash of the search', () => {
+        const [$location, navigation] = browserNavigation()
 
-          expect($location()).toEqual({
-            pathname: '/',
-            search: '',
-            hash: '',
-            href: '/',
-            action: null,
-            route: null,
-            params: {}
-          })
-          expect($pathname()).toBe('/')
-          expect($search()).toBe('')
-          expect($hash()).toBe('')
-          expect($href()).toBe('/')
+        navigation.push({
+          pathname: '/login',
+          search: '?next=/garden/'
         })
 
-        it('should push new virtual state', () => {
-          const [$location, navigation] = virtualNavigation()
+        expect($location.$search()).toBe('?next=/garden/')
+        expect(window.location.search).toBe('?next=/garden/')
+      })
 
-          navigation.push('/virt-path')
+      it('should resolve a string as a link of the page', () => {
+        window.history.replaceState(null, '', '/users?page=2')
 
-          expect($location.$href()).toBe('/virt-path')
-          expect($location().action).toBe('push')
-          // Window URL is not affected by virtual navigation
-          expect(window.location.pathname).toBe('/')
+        const [$location, navigation] = browserNavigation()
+
+        navigation.push('#top')
+        expect($location.$href()).toBe('/users?page=2#top')
+
+        navigation.push('?page=3')
+        expect($location.$href()).toBe('/users?page=3')
+      })
+
+      it('should push the anchor the page is at without a new entry', () => {
+        const [$location, navigation] = browserNavigation()
+
+        navigation.push('/docs#install')
+
+        const { length } = window.history
+        const locationBefore = $location()
+
+        navigation.push('/docs#install')
+
+        expect(window.history.length).toBe(length)
+        // The location still updates, for the page to scroll to the anchor again
+        expect($location()).not.toBe(locationBefore)
+        expect($location()).toEqual(locationBefore)
+      })
+
+      it('should follow the history of the browser without a transition', () => {
+        const [$location, navigation] = browserNavigation({
+          list: '/list'
+        })
+        const transition = vi.spyOn(navigation, 'transition')
+        const stop = start($location)
+
+        window.history.replaceState(null, '', '/list')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+
+        expect($location()).toMatchObject({
+          href: '/list',
+          route: 'list',
+          action: 'pop'
+        })
+        expect(transition).not.toHaveBeenCalled()
+
+        stop()
+      })
+
+      it('should handle search params in navigation update', () => {
+        window.history.replaceState(null, '', '/current')
+
+        const [$location, navigation] = browserNavigation()
+        const searchParams = new URLSearchParams()
+
+        searchParams.set('param1', 'value1')
+        searchParams.set('param2', 'value2')
+
+        navigation.push({
+          searchParams
         })
 
-        it('should not push when href is same', () => {
-          const [$location, navigation] = virtualNavigation()
-          const before = $location()
+        expect($location.$href()).toBe('/current?param1=value1&param2=value2')
+        expect(window.location.pathname).toBe('/current')
+        expect(window.location.search).toBe('?param1=value1&param2=value2')
+      })
 
-          navigation.push('/')
+      it('should update location signals when navigating', () => {
+        const [$location, navigation] = browserNavigation()
+        const { $pathname, $search } = $location
 
-          expect($location()).toBe(before)
+        expect($pathname()).toBe('/')
+        expect($search()).toBe('')
+
+        navigation.push('/new-path?param=value')
+
+        expect($pathname()).toBe('/new-path')
+        expect($search()).toBe('?param=value')
+      })
+
+      it('should navigate back and forward in browser history', () => {
+        const [, navigation] = browserNavigation()
+        const back = vi.spyOn(window.history, 'back').mockImplementation(() => {})
+        const forward = vi.spyOn(window.history, 'forward').mockImplementation(() => {})
+
+        navigation.back()
+        navigation.forward()
+
+        expect(back).toHaveBeenCalledTimes(1)
+        expect(back.mock.contexts[0]).toBe(window.history)
+        expect(forward).toHaveBeenCalledTimes(1)
+        expect(forward.mock.contexts[0]).toBe(window.history)
+
+        back.mockRestore()
+        forward.mockRestore()
+      })
+
+      it('should load the page again as a whole document', () => {
+        const [, navigation] = browserNavigation()
+        const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+
+        navigation.reload()
+
+        expect(reload).toHaveBeenCalledOnce()
+
+        reload.mockRestore()
+      })
+
+      it('should not go back without the Navigation API', () => {
+        const [, navigation] = browserNavigation()
+
+        navigation.push('/a')
+
+        expect(navigation.$canGoBack()).toBe(false)
+      })
+
+      it('should go back as the Navigation API can', () => {
+        const navigationApi = {
+          canGoBack: false
+        }
+
+        vi.stubGlobal('navigation', navigationApi)
+
+        const [, navigation] = browserNavigation()
+
+        expect(navigation.$canGoBack()).toBe(false)
+
+        navigationApi.canGoBack = true
+        navigation.push('/a')
+
+        expect(navigation.$canGoBack()).toBe(true)
+      })
+    })
+
+    describe('virtualNavigation', () => {
+      it('should handle initial virtual state correctly', () => {
+        const [$location] = virtualNavigation()
+        const { $pathname, $search, $hash, $href } = $location
+
+        expect($location()).toEqual({
+          pathname: '/',
+          search: '',
+          hash: '',
+          href: '/',
+          action: null,
+          route: null,
+          params: {}
+        })
+        expect($pathname()).toBe('/')
+        expect($search()).toBe('')
+        expect($hash()).toBe('')
+        expect($href()).toBe('/')
+      })
+
+      it('should push new virtual state', () => {
+        const [$location, navigation] = virtualNavigation()
+
+        navigation.push('/virt-path')
+
+        expect($location.$href()).toBe('/virt-path')
+        expect($location().action).toBe('push')
+        // Window URL is not affected by virtual navigation
+        expect(window.location.pathname).toBe('/')
+      })
+
+      it('should not push when href is same', () => {
+        const [$location, navigation] = virtualNavigation()
+        const before = $location()
+
+        navigation.push('/')
+
+        expect($location()).toBe(before)
+      })
+
+      it('should push with navigation update object', () => {
+        const [$location, navigation] = virtualNavigation()
+
+        navigation.replace('/current?old=value#old')
+        navigation.push({
+          pathname: '/new',
+          search: '?new=value'
         })
 
-        it('should push with navigation update object', () => {
-          const [$location, navigation] = virtualNavigation()
+        expect($location.$href()).toBe('/new?new=value#old')
+        expect($location().pathname).toBe('/new')
+        expect($location().search).toBe('?new=value')
+        expect($location().hash).toBe('#old')
+        expect($location().action).toBe('push')
+      })
 
-          navigation.replace('/current?old=value#old')
-          navigation.push({
-            pathname: '/new',
-            search: '?new=value'
-          })
+      it('should replace state when href changes', () => {
+        const [$location, navigation] = virtualNavigation()
 
-          expect($location.$href()).toBe('/new?new=value#old')
-          expect($location().pathname).toBe('/new')
-          expect($location().search).toBe('?new=value')
-          expect($location().hash).toBe('#old')
-          expect($location().action).toBe('push')
+        navigation.push('/first')
+        navigation.replace('/replaced')
+
+        expect($location.$href()).toBe('/replaced')
+        expect($location().action).toBe('replace')
+      })
+
+      it('should not replace when href is same', () => {
+        const [$location, navigation] = virtualNavigation()
+        const snapshot = $location()
+
+        navigation.replace('/')
+
+        expect($location()).toBe(snapshot)
+      })
+
+      it('should go back instead of replacing when the previous entry is at the href', () => {
+        const [$location, navigation] = virtualNavigation()
+
+        navigation.push('/list')
+        navigation.push('/form')
+        navigation.replace('/list')
+
+        expect($location.$href()).toBe('/list')
+        expect($location().action).toBe('pop')
+
+        navigation.back()
+        expect($location.$href()).toBe('/')
+
+        navigation.forward()
+        navigation.forward()
+        expect($location.$href()).toBe('/form')
+      })
+
+      it('should remove trailing slash from pushed paths', () => {
+        const [$location, navigation] = virtualNavigation()
+
+        navigation.push('/new-path/')
+
+        expect($location.$href()).toBe('/new-path')
+        expect($location().pathname).toBe('/new-path')
+        expect($location().action).toBe('push')
+      })
+
+      it('should keep the trailing slash of the search and the hash', () => {
+        const [$location, navigation] = virtualNavigation('/login?next=/')
+
+        expect($location.$href()).toBe('/login?next=/')
+
+        navigation.push('/docs/?from=/#/guide/')
+
+        expect($location()).toMatchObject({
+          pathname: '/docs',
+          search: '?from=/',
+          hash: '#/guide/',
+          href: '/docs?from=/#/guide/'
+        })
+      })
+
+      it('should resolve a string as a link of the page', () => {
+        const [$location, navigation] = virtualNavigation('/users/1')
+
+        navigation.push('?tab=posts')
+        expect($location.$href()).toBe('/users/1?tab=posts')
+
+        navigation.push('#top')
+        expect($location.$href()).toBe('/users/1?tab=posts#top')
+
+        navigation.push('2')
+        expect($location.$href()).toBe('/users/2')
+      })
+
+      it('should push the anchor the page is at without a new entry', () => {
+        const [$location, navigation] = virtualNavigation('/docs')
+
+        navigation.push('/docs#install')
+
+        const locationBefore = $location()
+
+        navigation.push('/docs#install')
+
+        // The location still updates, for the page to scroll to the anchor again
+        expect($location()).not.toBe(locationBefore)
+        expect($location()).toEqual(locationBefore)
+
+        navigation.back()
+
+        expect($location.$href()).toBe('/docs')
+      })
+
+      it('should handle search params in navigation update', () => {
+        const [$location, navigation] = virtualNavigation()
+        const searchParams = new URLSearchParams()
+
+        searchParams.set('param1', 'value1')
+        searchParams.set('param2', 'value2')
+
+        navigation.push({
+          searchParams
         })
 
-        it('should replace state when href changes', () => {
-          const [$location, navigation] = virtualNavigation()
+        expect($location.$href()).toBe('/?param1=value1&param2=value2')
+        expect($location().pathname).toBe('/')
+        expect($location().search).toBe('?param1=value1&param2=value2')
+        expect($location().action).toBe('push')
+      })
 
-          navigation.push('/first')
-          navigation.replace('/replaced')
+      it('should update virtual location signals when navigating', () => {
+        const [$location, navigation] = virtualNavigation()
+        const { $pathname, $search } = $location
 
-          expect($location.$href()).toBe('/replaced')
-          expect($location().action).toBe('replace')
+        expect($pathname()).toBe('/')
+        expect($search()).toBe('')
+
+        navigation.push('/new-path?param=value')
+
+        expect($pathname()).toBe('/new-path')
+        expect($search()).toBe('?param=value')
+      })
+
+      it('should handle virtual history navigation methods', () => {
+        const [$location, navigation] = virtualNavigation()
+
+        navigation.push('/a')
+        navigation.push('/b')
+        navigation.push('/c')
+
+        navigation.back()
+        expect($location.$href()).toBe('/b')
+
+        navigation.back()
+        expect($location.$href()).toBe('/a')
+
+        navigation.forward()
+        expect($location.$href()).toBe('/b')
+      })
+
+      it('should stay as it is when there is nowhere to go', () => {
+        const [$location, navigation] = virtualNavigation('/docs')
+        const locationBefore = $location()
+
+        navigation.back()
+        navigation.forward()
+
+        expect($location()).toBe(locationBefore)
+      })
+
+      it('should drop the entries after the current one on push', () => {
+        const [$location, navigation] = virtualNavigation('/')
+
+        navigation.push('/a')
+        navigation.push('/b')
+        navigation.back()
+        navigation.back()
+        navigation.push('/c')
+        navigation.forward()
+
+        expect($location.$href()).toBe('/c')
+
+        navigation.back()
+
+        expect($location.$href()).toBe('/')
+      })
+
+      it('should stay where it is on reload', () => {
+        const [$location, navigation] = virtualNavigation()
+
+        navigation.push('/a')
+        navigation.reload()
+
+        expect($location.$href()).toBe('/a')
+        expect(navigation.$canGoBack()).toBe(true)
+      })
+
+      it('should go back from any entry but the first', () => {
+        const [, navigation] = virtualNavigation()
+
+        expect(navigation.$canGoBack()).toBe(false)
+
+        navigation.push('/a')
+        expect(navigation.$canGoBack()).toBe(true)
+
+        navigation.back()
+        expect(navigation.$canGoBack()).toBe(false)
+
+        navigation.forward()
+        expect(navigation.$canGoBack()).toBe(true)
+      })
+
+      it('should keep a path that the URL parser reads as a host as a path', () => {
+        const [$location] = virtualNavigation('///', {
+          home: '/'
         })
 
-        it('should not replace when href is same', () => {
-          const [$location, navigation] = virtualNavigation()
-          const snapshot = $location()
+        expect($location()).toMatchObject({
+          pathname: '//',
+          route: null
+        })
+      })
 
-          navigation.replace('/')
-
-          expect($location()).toBe(snapshot)
+      it('should read a broken absolute url as a path that no route has', () => {
+        const [$location] = virtualNavigation('http://x:99999/', {
+          home: '/'
         })
 
-        it('should go back instead of replacing when the previous entry is at the href', () => {
-          const [$location, navigation] = virtualNavigation()
+        expect($location()).toMatchObject({
+          pathname: '//x:99999',
+          route: null
+        })
+      })
 
-          navigation.push('/list')
-          navigation.push('/form')
-          navigation.replace('/list')
-
-          expect($location.$href()).toBe('/list')
-          expect($location().action).toBe('pop')
-
-          navigation.back()
-          expect($location.$href()).toBe('/')
-
-          navigation.forward()
-          navigation.forward()
-          expect($location.$href()).toBe('/form')
+      it('should not take the start of a path with two slashes for a host', () => {
+        const [$location] = virtualNavigation('//evil.example/admin', {
+          admin: '/admin'
         })
 
-        it('should remove trailing slash from pushed paths', () => {
-          const [$location, navigation] = virtualNavigation()
+        expect($location()).toMatchObject({
+          pathname: '//evil.example/admin',
+          route: null
+        })
+      })
 
-          navigation.push('/new-path/')
-
-          expect($location.$href()).toBe('/new-path')
-          expect($location().pathname).toBe('/new-path')
-          expect($location().action).toBe('push')
+      it('should take the pathname without its trailing slash', () => {
+        const [$location] = virtualNavigation('/about/', {
+          about: '/about'
         })
 
-        it('should handle search params in navigation update', () => {
-          const [$location, navigation] = virtualNavigation()
-          const searchParams = new URLSearchParams()
-
-          searchParams.set('param1', 'value1')
-          searchParams.set('param2', 'value2')
-
-          navigation.push({
-            searchParams
-          })
-
-          expect($location.$href()).toBe('/?param1=value1&param2=value2')
-          expect($location().pathname).toBe('/')
-          expect($location().search).toBe('?param1=value1&param2=value2')
-          expect($location().action).toBe('push')
-        })
-
-        it('should update virtual location signals when navigating', () => {
-          const [$location, navigation] = virtualNavigation()
-          const { $pathname, $search } = $location
-
-          expect($pathname()).toBe('/')
-          expect($search()).toBe('')
-
-          navigation.push('/new-path?param=value')
-
-          expect($pathname()).toBe('/new-path')
-          expect($search()).toBe('?param=value')
-        })
-
-        it('should handle virtual history navigation methods', () => {
-          const [$location, navigation] = virtualNavigation()
-
-          navigation.push('/a')
-          navigation.push('/b')
-          navigation.push('/c')
-
-          navigation.back()
-          expect($location.$href()).toBe('/b')
-
-          navigation.back()
-          expect($location.$href()).toBe('/a')
-
-          navigation.forward()
-          expect($location.$href()).toBe('/b')
-        })
-
-        it('should stay where it is on reload', () => {
-          const [$location, navigation] = virtualNavigation()
-
-          navigation.push('/a')
-          navigation.reload()
-
-          expect($location.$href()).toBe('/a')
-          expect(navigation.$canGoBack()).toBe(true)
-        })
-
-        it('should go back from any entry but the first', () => {
-          const [, navigation] = virtualNavigation()
-
-          expect(navigation.$canGoBack()).toBe(false)
-
-          navigation.push('/a')
-          expect(navigation.$canGoBack()).toBe(true)
-
-          navigation.back()
-          expect(navigation.$canGoBack()).toBe(false)
-
-          navigation.forward()
-          expect(navigation.$canGoBack()).toBe(true)
-        })
-
-        it('should keep a path that the URL parser reads as a host as a path', () => {
-          const [$location] = virtualNavigation('///', {
-            home: '/'
-          })
-
-          expect($location()).toMatchObject({
-            pathname: '///',
-            route: null
-          })
-        })
-
-        it('should read a broken absolute url as a path that no route has', () => {
-          const [$location] = virtualNavigation('http://x:99999/', {
-            home: '/'
-          })
-
-          expect($location()).toMatchObject({
-            pathname: '//x:99999/',
-            route: null
-          })
-        })
-
-        it('should not take the start of a path with two slashes for a host', () => {
-          const [$location] = virtualNavigation('//evil.example/admin', {
-            admin: '/admin'
-          })
-
-          expect($location()).toMatchObject({
-            pathname: '//evil.example/admin',
-            route: null
-          })
-        })
-
-        it('should keep the trailing slash in the pathname, as the browser does', () => {
-          const [$location] = virtualNavigation('/about/', {
-            about: '/about'
-          })
-
-          expect($location()).toMatchObject({
-            pathname: '/about/',
-            href: '/about',
-            route: 'about'
-          })
+        expect($location()).toMatchObject({
+          pathname: '/about',
+          href: '/about',
+          route: 'about'
         })
       })
     })

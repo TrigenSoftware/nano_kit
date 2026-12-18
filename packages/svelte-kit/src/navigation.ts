@@ -8,15 +8,13 @@ import {
   signal
 } from '@nano_kit/store'
 import {
-  type Location,
   type Navigation,
-  type RouteLocation,
   type RouteLocationRecord,
   type Routes,
   PushHistoryAction,
   ReplaceHistoryAction,
-  createCachedMatcher,
   createLocation,
+  createRouteMatcher,
   goBackTo,
   updateLocation
 } from '@nano_kit/router'
@@ -49,13 +47,9 @@ function kitGoto(href: string, replace?: boolean) {
 export function getKitNavigation<const R extends Routes = Routes>(
   routes: R = {} as R
 ): [RouteLocationRecord<R>, Navigation<R>] {
-  const match = createCachedMatcher(routes)
-  const routerLocation = (location: Location) => ({
-    ...location,
-    ...match(location.pathname)
-  }) as RouteLocation<R>
+  const match = createRouteMatcher(routes)
   const $url = signal(page.url)
-  const $location = mountable(computed(() => routerLocation(createLocation($url()))))
+  const $location = mountable(computed(() => match(createLocation($url()))))
   const sync = () => $url(page.url)
 
   afterNavigate(sync)
@@ -87,7 +81,7 @@ export function getKitNavigation<const R extends Routes = Routes>(
     },
     push: action((to) => {
       const prevLocation = $location()
-      const nextLocation = routerLocation(updateLocation(prevLocation, to, PushHistoryAction))
+      const nextLocation = match(updateLocation(prevLocation, to, PushHistoryAction))
 
       navigation.transition((location) => {
         if (location !== null) {
@@ -97,7 +91,7 @@ export function getKitNavigation<const R extends Routes = Routes>(
     }),
     replace: action((to) => {
       const prevLocation = $location()
-      const nextLocation = routerLocation(updateLocation(prevLocation, to, ReplaceHistoryAction))
+      const nextLocation = match(updateLocation(prevLocation, to, ReplaceHistoryAction))
 
       navigation.transition((location) => {
         if (location !== null && !goBackTo(location.href)) {

@@ -110,6 +110,20 @@ describe('router', () => {
       expect($page()?.default).toBe('Not Found Page')
     })
 
+    it('should render not found page for a route without a page', () => {
+      const [$location] = virtualNavigation('/feed', {
+        home: '/',
+        feed: '/feed'
+      })
+      const $page = router($location, [
+        page('home', 'Home Page'),
+        notFound('Not Found Page')
+      ])
+
+      expect($page()?.default).toBe('Not Found Page')
+      expect($page()?.statusCode).toBe(404)
+    })
+
     it('should keep status code for loadable not found page', async () => {
       const [$location, navigation] = virtualNavigation('/', {
         home: '/home'
@@ -630,6 +644,51 @@ describe('router', () => {
 
         expect($page()).toBeNull()
         expect(stores()).toEqual([])
+      })
+
+      it('should render one loadable page within each of its layouts', async () => {
+        const [$location, navigation] = virtualNavigation('/post', {
+          post: '/post',
+          adminPost: '/admin/post'
+        })
+        const Post = loadable(() => Promise.resolve({
+          default: (): string => 'Post Page'
+        }))
+        const compose = ($outlet: Accessor<(() => string) | null>, layout: string) => () => `${layout} > ${$outlet()?.()}`
+        const pages = [
+          layout('SiteLayout', [page('post', Post)]),
+          layout('AdminLayout', [page('adminPost', Post)])
+        ]
+        const $page = router($location, pages, compose)
+
+        await loadPage(pages, 'post')
+
+        expect($page()?.default?.()).toBe('SiteLayout > Post Page')
+
+        navigation.push('/admin/post')
+
+        expect($page()?.default?.()).toBe('AdminLayout > Post Page')
+      })
+
+      it('should keep the layouts of routers over the same pages apart', () => {
+        const routes = {
+          home: '/',
+          about: '/about'
+        }
+        const [$homeLocation] = virtualNavigation('/', routes)
+        const [$aboutLocation] = virtualNavigation('/about', routes)
+        const compose = ($outlet: Accessor<(() => string) | null>, layout: string) => () => `${layout} > ${$outlet()?.()}`
+        const pages = [
+          layout('SiteLayout', [
+            page('home', (): string => 'Home Page'),
+            page('about', (): string => 'About Page')
+          ])
+        ]
+        const home = router($homeLocation, pages, compose)()
+        const about = router($aboutLocation, pages, compose)()
+
+        expect(home?.default?.()).toBe('SiteLayout > Home Page')
+        expect(about?.default?.()).toBe('SiteLayout > About Page')
       })
 
       it('should be loading while the page within layout loads', async () => {

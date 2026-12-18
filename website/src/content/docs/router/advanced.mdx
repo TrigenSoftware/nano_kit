@@ -385,15 +385,17 @@ navigation.transition = (proceed, nextLocation, prevLocation) => {
   /* Proceed with the navigation */
   proceed(nextLocation)
 
-  /* Restore scroll position for the new page */
-  scrollRestorator.restore(nextLocation)
+  /* Restore scroll position for the new page, unknown on back() and forward() */
+  if (nextLocation) {
+    scrollRestorator.restore(nextLocation)
+  }
 }
 ```
 
 The arguments are:
 
 1. `proceed`: A function that must be called to complete the navigation. Pass `nextLocation` to it.
-2. `nextLocation`: The target location object (or `null` if unknown).
+2. `nextLocation`: The target location object, or `null` on `back()` and `forward()`, when it is not known yet.
 3. `prevLocation`: The current location object before navigation.
 
 The back and forward buttons of the browser do not go through `transition`.
@@ -420,7 +422,7 @@ const routes = basePath('/admin', {
 
 ### `updateHref`
 
-A utility to update parts of a URL string (pathname, search, or hash) while preserving the rest. It accepts a current href and an update object or string.
+A utility to update parts of a URL string (pathname, search, or hash) while preserving the rest. It accepts a current href and an update: an object with the parts to change, or a string resolved from the current href, as a link is.
 
 ```ts
 import { updateHref } from '@nano_kit/router'
@@ -434,6 +436,10 @@ const next = updateHref(current, { search: '?sort=date' })
 /* Update path */
 const moved = updateHref(current, { pathname: '/admins' })
 // /admins?sort=name#top
+
+/* Follow a link */
+const followed = updateHref(current, '?sort=date')
+// /users?sort=date
 ```
 
 ### `removeTrailingSlash`
