@@ -1,61 +1,27 @@
-import type { FormatContext } from '../types.js'
-import type { Format } from './types.js'
-import { intlformat } from './intlformat.js'
-
-type NameOptions = Partial<Intl.DisplayNamesOptions>
-type CodeOptions = Intl.DisplayNamesOptions & { fallback?: 'code' }
-
-// A call can disable the code fallback. The scheme still uses its original return type.
-type DisplayNameFormat<O, R = string | undefined> = false extends O
-  ? Format<string | undefined, R>
-  : {
-    <P extends NameOptions | undefined>(
-      ctx: FormatContext,
-      input: string | undefined,
-      options: P
-    ): P extends Partial<CodeOptions> | undefined ? R : string | undefined
-  } & Format<string | undefined, R, NameOptions>
+import type { AnyFormat } from './format.type.js'
+import {
+  type IntlFormat,
+  intlformat
+} from './intlformat.js'
 
 /**
- * Looks up the localized name of a code.
- * @param options - `Intl.DisplayNames` options with a required `type`, or `false` to keep the code.
- * @returns Formatter that returns the name, the code, or `undefined` for a missing value or an unavailable name with `fallback: 'none'`.
+ * Create a format of a code, like one of a currency, a language or a region: its name in the locale.
+ * @param options - `Intl.DisplayNames` options with a required `type`.
+ * @returns Format that gives the name. For a code without one it gives the code, or `undefined` with `fallback: 'none'`.
  */
-export function displayname<O extends Intl.DisplayNamesOptions | false>(
-  options: O
-): DisplayNameFormat<O>
+export function displayname(
+  options: Intl.DisplayNamesOptions & { fallback?: 'code' }
+): IntlFormat<string, Partial<Intl.DisplayNamesOptions>>
 
-/**
- * Looks up a name and keeps the code when the locale has no name for it.
- * @param fallback - Code to look up when the input is `undefined` or `null`.
- * @param options - `Intl.DisplayNames` options with the default code fallback, or `false` to keep the code.
- * @returns Formatter that returns the localized name or the code.
- */
-export function displayname<O extends false | CodeOptions>(
-  fallback: string,
-  options: O
-): DisplayNameFormat<O, string>
-
-/**
- * Looks up a name with a fallback code for missing input.
- * @param fallback - Code to look up when the input is `undefined` or `null`.
- * @param options - `Intl.DisplayNames` options, or `false` to keep the code.
- * @returns Formatter that can return `undefined` when the locale has no name for the code and `fallback` is `'none'`.
- */
-export function displayname<O extends Intl.DisplayNamesOptions | false>(
-  fallback: string,
-  options: O
-): DisplayNameFormat<O>
+export function displayname(
+  options: Intl.DisplayNamesOptions
+): IntlFormat<string, Partial<Intl.DisplayNamesOptions>, string | undefined>
 
 /* @__NO_SIDE_EFFECTS__ */
-export function displayname(
-  optionsOrFallback: Intl.DisplayNamesOptions | false | string,
-  maybeOptions?: Intl.DisplayNamesOptions | false
-) {
-  return intlformat<Intl.DisplayNames, string, Intl.DisplayNamesOptions>(
+export function displayname(options: Intl.DisplayNamesOptions): AnyFormat<unknown> {
+  return intlformat(
     Intl.DisplayNames,
-    (fmt, code) => fmt.of(code),
-    optionsOrFallback,
-    maybeOptions
+    options,
+    (names: Intl.DisplayNames) => (code: string) => names.of(code)
   )
 }

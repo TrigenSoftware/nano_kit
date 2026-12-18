@@ -13,7 +13,7 @@ import {
   useLinkComponentPreload,
   useSyncHead
 } from '@nano_kit/preact-router'
-import { text } from '@nano_kit/intl'
+import { string } from '@nano_kit/intl'
 import { Intl$ } from '#src/stores/intl'
 import { User$ } from '#src/stores/user'
 
@@ -21,13 +21,13 @@ function Messages$() {
   const { messages } = inject(Intl$)
 
   return messages('layout', {
-    title: text(),
-    events: text(),
-    newEvent: text(),
-    login: text(),
-    logout: text(),
-    language: text(),
-    loading: text()
+    title: string(),
+    events: string(),
+    newEvent: string(),
+    login: string(),
+    logout: string(),
+    language: string(),
+    loading: string()
   })
 }
 
@@ -64,7 +64,7 @@ export default function Layout() {
     $user,
     logout
   } = useInject(User$)
-  const [$t, $messagesPending] = useInject(Messages$)
+  const [$t, , $messagesPending] = useInject(Messages$)
   const locale = useSignal($locale)
   const messagesPending = useSignal($messagesPending)
   const user = useSignal($user)

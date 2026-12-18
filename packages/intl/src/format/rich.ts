@@ -1,224 +1,141 @@
 import { isFunction } from '@nano_kit/store'
-import { read } from '../utils.js'
+import type { ReadValues } from '../utils.type.js'
+import {
+  $read,
+  cached
+} from '../utils.js'
 import type {
-  FnWithParams,
+  AnyFormat,
   Format,
-  ReadValues
-} from './types.js'
+  FormatInput,
+  TextFormat,
+  TextValues
+} from './format.type.js'
+import {
+  type MessageWrapper,
+  type Values,
+  fill,
+  getTemplate,
+  markWrapper
+} from './message.js'
+import { raw } from './raw.js'
 
 export type RichChunks<T> = (string | T)[]
 
-export type RichTag<T, V = undefined> = (chunks: RichChunks<T>, index: number, values: V) => T
+/**
+ * Function that renders a tag.
+ * @param chunks - What is inside the tag, nothing for a self-closing one.
+ * @param values - Values of the call, read from signals and accessors.
+ * @param index - Number of the tag in the message, to tell it from the others, like in a `key` of React.
+ */
+export type RichTag<T, V = {}> = (chunks: RichChunks<T>, values: V, index: number) => T
 
-export type RichTags<T, V = undefined> = Record<string, RichTag<T, V>>
+export type RichTags<T, V = {}> = Record<string, RichTag<T, V>>
 
-export type RichPreformat<P, I = string | undefined> = Format<I, FnWithParams<P>>
+type RichFormat<F extends TextFormat, T> = F extends AnyFormat<(values: any) => unknown>
+  ? Format<NonNullable<FormatInput<F>>, (values: TextValues<F>) => RichChunks<T>, (values: TextValues<F>) => RichChunks<T> | undefined>
+  : Format<NonNullable<FormatInput<F>>, RichChunks<T>>
+
+// Parts that a tag takes: the text before it, the closing slash, the name and the self-closing slash
+const CLOSING = 1
+const NAME = 2
+const SELF_CLOSING = 3
+const PARTS = 4
+const splits = /* @__PURE__ */ new Map<string, string[]>()
 
 /**
- * Creates a rich-text formatter.
- * @param tags - Tag handlers used to map rich-text tags to output chunks.
- * @returns Formatter that returns mapped chunks or `undefined`.
+ * Render the tags of a text. Only a tag with a handler is one: of another only the text inside is kept.
+ * The text is split before the values go in, so a value is never read as a tag.
+ * @param text - Text with tags.
+ * @param tags - Handlers of the tags.
+ * @param toChunk - Function that fills a piece of the text.
+ * @param values - Values of the call.
+ * @returns The pieces of the text and what the handlers returned.
  */
-export function rich<T>(
-  tags: RichTags<T>
-): Format<string | undefined, RichChunks<T> | undefined>
-
-/**
- * Creates a rich-text formatter with a fallback message.
- * @param fallback - Message used when the input is `undefined` or `null`.
- * @param tags - Tag handlers used to map rich-text tags to output chunks.
- * @returns Formatter that returns mapped chunks.
- */
-export function rich<T>(
-  fallback: string,
-  tags: RichTags<T>
-): Format<string | undefined, RichChunks<T>>
-
-/**
- * Creates a rich-text formatter that fills values into the message through a preformat.
- * The preformat gets the whole message, so it can be `params`, `plural`, `match` or a composition of them.
- * Only the tags of the message are mapped: values filled in by the preformat are never parsed as tags.
- * @param tags - Tag handlers used to map rich-text tags to output chunks. Each gets the values of the call, read from signals and accessors, as its third argument.
- * @param preformat - Formatter of the message, like `params`, `plural` or `match`.
- * @returns Formatter that returns a message function of the preformat parameters.
- */
-export function rich<T, P, I = string | undefined>(
-  tags: RichTags<T, ReadValues<P>>,
-  preformat: RichPreformat<P, I>
-): Format<I, (params: P) => RichChunks<T> | undefined>
-
-/**
- * Creates a rich-text formatter with a fallback message that fills values into the message through a preformat.
- * The preformat gets the whole message, so it can be `params`, `plural`, `match` or a composition of them.
- * Only the tags of the message are mapped: values filled in by the preformat are never parsed as tags.
- * @param fallback - Message used when the input is `undefined` or `null`.
- * @param tags - Tag handlers used to map rich-text tags to output chunks. Each gets the values of the call, read from signals and accessors, as its third argument.
- * @param preformat - Formatter of the message, like `params`, `plural` or `match`.
- * @returns Formatter that returns a message function of the preformat parameters.
- */
-export function rich<T, P, I = string | undefined>(
-  fallback: string,
-  tags: RichTags<T, ReadValues<P>>,
-  preformat: RichPreformat<P, I>
-): Format<I, (params: P) => RichChunks<T>>
-
-/**
- * Creates a rich-text formatter.
- * @param fallbackOrTags - Fallback message or tag handlers.
- * @param tagsOrPreformat - Tag handlers used when fallback is provided, or the preformat.
- * @param maybePreformat - Formatter of the message used when fallback is provided.
- * @returns Formatter that returns mapped chunks, a message function of them or `undefined`.
- */
-export function rich<T, P, I = string | undefined>(
-  fallbackOrTags: string | RichTags<T, ReadValues<P>> | undefined,
-  tagsOrPreformat?: RichTags<T, ReadValues<P>> | RichPreformat<P, I>,
-  maybePreformat?: RichPreformat<P, I>
-): Format<I, RichChunks<T> | ((params: P) => RichChunks<T> | undefined) | undefined>
-
-/* @__NO_SIDE_EFFECTS__ */
-export function rich<T, P, I = string | undefined>(
-  fallbackOrTags: string | RichTags<T, ReadValues<P>> | undefined,
-  tagsOrPreformat?: RichTags<T, ReadValues<P>> | RichPreformat<P, I>,
-  maybePreformat?: RichPreformat<P, I>
-): Format<I, RichChunks<T> | ((params: P) => RichChunks<T> | undefined) | undefined> {
-  let fallback: string | undefined
-  let tags = fallbackOrTags as RichTags<T, ReadValues<P>>
-  let preformat = maybePreformat
-
-  if (isFunction(tagsOrPreformat)) {
-    preformat = tagsOrPreformat
-  } else if (tagsOrPreformat) {
-    fallback = fallbackOrTags as string
-    tags = tagsOrPreformat
-  }
-
-  return (ctx, input) => {
-    const text = input ?? fallback
-
-    if (preformat) {
-      // The preformat chooses the message, while `params`, `match` and `plural` in it leave their placeholders
-      // and hand over their fills: the tags are found in the text of the message alone, and the values go in after
-      const fills: ((text: string) => string)[] = []
-      const message = preformat({
-        ...ctx,
-        d: fills
-      }, text as I)
-
-      return (params) => {
-        const chosen = message(params)
-        // The fills of this call alone, as a tag handler may call the message again
-        const callFills = fills.splice(0)
-
-        return chosen === undefined
-          ? chosen
-          : parseTags(
-            chosen,
-            tags,
-            read(params) as ReadValues<P>,
-            piece => callFills.reduce((filled, fill) => fill(filled), piece)
-          )
-      }
-    }
-
-    return text === undefined ? text : parseTags(text as string, tags)
-  }
-}
-
-const tagRegex = /<(\/?)([A-Za-z][\w.-]*)\s*(\/?)>/g
-
-interface RichFrame<T> {
-  tag: string
-  chunks: RichChunks<T>
-}
-
-/**
- * Maps the tags of a message to chunks.
- * @param input - Message.
- * @param tags - Tag handlers used to map known tags.
- * @param values - Values of the call, passed to the tag handlers.
- * @param formatText - Formatter of each text piece between the tags, applied before the tag handlers get it.
- * @returns Mapped chunks.
- */
-/* @__NO_SIDE_EFFECTS__ */
-function parseTags<T, V>(
-  input: string,
-  tags: RichTags<T, V>,
-  values?: V,
-  formatText: (text: string) => string = String
-): RichChunks<T> {
-  const root: RichFrame<T> = {
-    tag: '',
-    chunks: []
-  }
-  const stack = [root]
-  let lastIndex = 0
+function parse(
+  text: string,
+  tags: RichTags<unknown, unknown>,
+  toChunk: (piece: string) => string,
+  values: unknown
+) {
+  const parts = cached(splits, text, () => text.split(/<(\/?)([A-Za-z][\w.-]*)\s*(\/?)>/))
+  const chunks: RichChunks<unknown> = []
+  const opened: string[] = []
+  const starts: number[] = []
   let index = 0
-  let match: RegExpExecArray | null
 
-  // reset the shared regex state possibly clobbered by an interrupted outer call
-  tagRegex.lastIndex = 0
+  for (let i = 0; i < parts.length; i += PARTS) {
+    const piece = parts[i]
+    const tag = parts[i + NAME]
 
-  while (match = tagRegex.exec(input)) {
-    const [, closing, tag, selfClosing] = match
-    const current = stack[stack.length - 1]
-
-    if (match.index > lastIndex) {
-      current.chunks.push(formatText(input.slice(lastIndex, match.index)))
+    if (piece) {
+      chunks.push(toChunk(piece))
     }
 
-    lastIndex = tagRegex.lastIndex
+    if (tag && Object.hasOwn(tags, tag)) {
+      const closing = parts[i + CLOSING]
 
-    // An own handler only, not a method like `valueOf` that every object has
-    if (Object.hasOwn(tags, tag)) {
-      if (closing) {
-        if (current.tag === tag) {
-          stack.pop()
-          stack[stack.length - 1].chunks.push(
-            tags[tag](current.chunks, index++, values as V)
-          )
+      if (!closing) {
+        starts[opened.push(tag) - 1] = chunks.length
+      }
+
+      if (closing || parts[i + SELF_CLOSING]) {
+        const opening = opened.lastIndexOf(tag)
+
+        if (opening >= 0) {
+          // What has come since the opening tag goes inside, with the chunks of the tags left open in it
+          opened.length = opening
+          chunks.push(tags[tag](chunks.splice(starts[opening]), values, index++))
         }
-      } else if (selfClosing) {
-        current.chunks.push(tags[tag]([], index++, values as V))
-      } else {
-        stack.push({
-          tag,
-          chunks: []
-        })
       }
     }
-
-    // restore the shared regex state possibly clobbered by a nested call in a tag handler
-    tagRegex.lastIndex = lastIndex
   }
 
-  if (lastIndex < input.length) {
-    stack[stack.length - 1].chunks.push(formatText(input.slice(lastIndex)))
-  }
-
-  // The chunks of a tag left open follow the chunks of its parent, so they go to the root in one pass,
-  // not through each parent, which copies them again for every level
-  for (let i = 1; i < stack.length; i++) {
-    root.chunks.push(...stack[i].chunks)
-  }
-
-  return root.chunks
+  // A tag left open is no tag, its chunks stay
+  return chunks
 }
 
 /**
- * Maps rich-text tags in a string to chunks using provided tag handlers.
- * Each handler call receives an unique index, usable as a key for framework nodes.
- * Self-closing tags are mapped with empty chunks.
- * Unknown or malformed tags are ignored as markup and only their text content is kept.
- * @param input - Rich-text input string.
- * @param tags - Tag handlers used to map known tags.
- * @param formatText - Formatter of each text piece between the tags, applied before the tag handlers get it.
- * @returns Mapped chunks.
+ * Create a format of a text with tags.
+ * @param tags - Functions that render the tags by their names.
+ * @returns Format that gives the pieces of the text and what the functions returned.
  */
+export function rich<T = any>(
+  tags: RichTags<T>
+): Format<string, RichChunks<T>>
+
+/**
+ * Create a format of tags in the text of another format.
+ * @param tags - Functions that render the tags by their names.
+ * @param format - Format of the text, like `params`, `plural` or `match`.
+ * @returns Format that gives a function of the values. Values are never read as tags.
+ */
+export function rich<T = any, F extends TextFormat = TextFormat>(
+  tags: RichTags<T, ReadValues<TextValues<F>>>,
+  format: F
+): RichFormat<F, T>
+
 /* @__NO_SIDE_EFFECTS__ */
-export function mapTags<T>(
-  input: string,
-  tags: RichTags<T>,
-  formatText?: (text: string) => string
-): RichChunks<T> {
-  return parseTags(input, tags, undefined, formatText)
+export function rich(tags: RichTags<any, any>, format: AnyFormat<unknown> = raw()): AnyFormat<unknown> {
+  return (input, locale) => {
+    const message = format(input, locale)
+    const render: MessageWrapper = (values: Values) => {
+      const [text, formats] = getTemplate(message, values)
+
+      return text === undefined || text === null
+        ? undefined
+        : parse(
+          text,
+          tags,
+          piece => (formats ? fill(piece, formats, locale, values) : piece),
+          $read(values)
+        )
+    }
+
+    if (import.meta.env.DEV) {
+      markWrapper(render, message)
+    }
+
+    return isFunction(message) ? render : render({})
+  }
 }

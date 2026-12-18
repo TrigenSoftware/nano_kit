@@ -41,15 +41,22 @@ Translation objects become reactive, typed messages: a message is a plain string
 ## Structure
 
 - Group translation data by namespace (a page, a layout, a feature) and bind each namespace with `messages(namespace, scheme)` in a small injectable factory next to the page that uses it. Components read `$t` through the framework hook.
-- Choose the loader by bundle shape: a full-data loader (`resolved` or a query) for small translations shipped together, a namespace loader when translations should split by route or feature. With a namespace loader the context `$loading` is meaningless; use the `$pending` returned per namespace. A full-data loader keeps the previous locale on screen until the next one loads: show a small indicator from `$loading` next to the language switch rather than covering the page.
-- A scheme entry is needed only where a key needs a format: parameters, plural forms, cases, Intl formatting. Keys without a format come back raw and typed from the translation data.
-- Logic deciding how a message renders from its parameters, like a template that applies only when every part is present, belongs in the scheme through `wrap(...)`, not in helpers at the call sites: the message keeps its inferred type. Variants that translators word differently stay `match` or `plural` cases.
-- `format(...)` messages format application values and take a value argument; `params(...)` messages fill placeholders in translated text and take an object of parameters. Pass application state to a `format()` message as the signal itself, `$t.eventDate($startsAt)`: the message follows it, and `null` formats like a missing value while the data loads.
-- `plural` and `match` fill in their value as it is. A count with thousands takes `params({ count: number() }, plural('count'))`: `plural` picks the form by the value, and `params` fills in the placeholder. A message wrapped this way takes an object, not the bare value.
-- A rich message with values, plural forms or cases takes them as its preformat: `rich(tags, params({ ... }))`, `rich(tags, plural('count'))` or `rich(tags, params({ count: number() }, plural('count')))`. Tags are read before values go in, so values never turn into tags. Tags go around the whole message: `params(..., rich(...))` and `rich` inside `forms(...)` or `cases(...)` do not work, as they fill text and `rich` returns chunks.
-- A tag that needs a value the text does not show, like `dateTime` of a `<time>`, takes it from the values of the call, the third argument of its handler, not from a `wrap` that rebuilds the chunks. Put the values in `params` around `plural` or `match`, so the handler gets an object rather than the bare value.
-- A value shown in one of several formats depending on the value itself, like a recent time as relative and an older one as a date, is `choose(formats, (t, value) => ...)`: the function calls the format it picks. `match` with a computed key does not fit: it reads translations and takes a `Date` for an object of parameters.
-- When currency, precision or time zone comes with a value, pass it in the second argument of a bound Intl formatter. Each option accepts a value, a signal or an accessor in `$t().amount(value, options)`, `$t.amount($value, options)` and `t.amount(value, options)` inside `choose`. Keep shared defaults in the scheme. When they come together as one object, like a price with its currency, declare its type in the function of `wrap`, `wrap(format(number()), (message, price: Price) => message(price.amount, { ... }))`, rather than use `choose` with a single format.
+- Choose the loader by bundle shape: a full-data loader (`resolved` or a query) for small translations shipped together, a namespace loader when translations should split by route or feature. Both keep the previous locale on screen until the next one loads, so show a small indicator next to the language switch rather than cover the page: from `$loading` of `intl()` with a full-data loader, from `$pending` of `messages()` with a namespace loader, where `intl()` has no `$loading`.
+- `messages()` returns `[$t, $error, $pending]`, the order of `resolved` and of queries. `$error` is a message, a string or `null`, with `resolved` too: render it as it is.
+- A scheme entry is needed only where a key needs a format: values, plural forms, cases, tags. Keys without a format give their translations, typed from the translation data, so `string()` in a scheme is only for anonymous data.
+
+## Formats
+
+- A format formats what stands in its place: the translation in a scheme, the value of the placeholder in `params`, the value of the call in `format(...)`. `format(...)` is for a value of the app shown on its own: `$t().eventDate(date)`. Pass it state as the signal itself, `$t.eventDate($startsAt)`: the message follows it, and `null` gives `undefined` while the data loads.
+- Formats of a text nest in one order: `rich` or `markup` around `params` around `plural` or `match`, as in `rich(tags, params({ name: string() }, plural('count')))`. The types reject tags inside `params(...)`, `forms(...)` and `cases(...)`. `wrap` of a message with values goes outside them too: `wrap(params(...), fn)`.
+- Every message with values takes one object, `$t().attendees({ count })`, also `plural` and `match` alone.
+- `plural` formats its number itself. Rounding, fraction digits and `type: 'ordinal'` go into its options, `plural('rating', { minimumFractionDigits: 1 })`, so the form agrees with the number shown. Do not round in `params` around it. A year takes no thousands separator: `plural('year', { useGrouping: false })`, which keeps the digits of the locale. `match` puts its value in as it is.
+- A default for a missing translation or value is `fallback(format, value)` around any format: `params({ name: fallback(string(), 'Guest') })`. The other formats take only their own options.
+- A range takes a ready format: `range(datetime({ dateStyle: 'medium' }))`.
+- A tag handler takes `(chunks, values, index)`, and one of `markup` `(text, values, index)`. `index` makes a `key`. A tag that needs a value the text does not show, like `dateTime` of a `<time>`, takes it from `values`, not from a `wrap` that rebuilds the chunks.
+- Logic deciding how a message renders, like a template that applies only when every part is present, belongs in the scheme through `wrap(format, fn)`, not in helpers at the call sites. Variants that translators word differently stay `match` or `plural` cases.
+- A value shown in one of several formats depending on the value itself, like a recent time as relative and an older one as a date, is `wrap` of an object: `wrap({ ago: format(relativetime()), date: format(datetime()) }, (t, date: Date) => ...)`. The formats work as in a scheme, so each takes the translation under its key, and one for a value of the call needs `format(...)`.
+- When currency, precision or time zone comes with a value, pass it in the second argument of the call: `$t().amount(value, options)`, or `$t.amount($value, options)`, where each option accepts a value, a signal or an accessor. Keep shared defaults in the scheme. When they come together as one object, like a price with its currency, declare its type in the function of `wrap`: `wrap(format(number()), (message, price: Price) => message(price.amount, { ... }))`.
 
 ## Locale
 
@@ -69,7 +76,8 @@ Translation objects become reactive, typed messages: a message is a plain string
 
 ## Pitfalls
 
-- A scheme key missing from the loaded data receives `undefined`; `text()` then yields `undefined` and `text('x')` the fallback.
-- Use `displayname({ type: 'currency' })` for a localized currency name. In `displayname('GBP', options)`, the first argument supplies a missing code. Set `options.fallback` to `'none'` to get `undefined` for a valid code with no name.
+- A scheme key missing from the loaded data gives `undefined`, or the default of `fallback(...)`, and a warning in development.
+- Names of placeholders are case-sensitive: `{Name}` does not take the value of `name`.
+- Use `displayname({ type: 'currency' })` for a localized currency name. Set its `fallback` option to `'none'` to get `undefined` for a valid code with no name.
 - Read `$t` reactively (effects, hooks, `$t.$key`); a value cached in module scope misses locale and data changes.
 - `Intl.DurationFormat` and `Intl.ListFormat` depend on the runtime; check Node and browser support before relying on `duration` and `list`.

@@ -95,9 +95,9 @@ const { messages, $loading, $error } = intl(
 )
 ```
 
-With a full-data loader, `$loading` and `$error` describe the current locale data load.
+With a full-data loader, `$loading` and `$error` describe the current locale data load. `$error` is a string, as in queries: the `message` of the error the load failed with, or `null` without one.
 
-When `$locale` changes, the context keeps showing the previous locale and its translations until the next locale loads, then switches messages and formats together. Meanwhile `$loading` is `true`, so a small indicator next to the language switch is enough: the page keeps its text. If the next locale fails to load, the previous one stays and `$error` holds the failure. The `$locale` returned by `intl()` is the locale shown, so feed it to `lang()` and `direction()` to switch the page language with the text.
+When `$locale` changes, `messages` keep showing the previous locale and its translations until the next locale loads, then switches messages and formats together. Meanwhile `$loading` is `true`, so a small indicator next to the language switch is enough: the page keeps its text. If the next locale fails to load, the previous one stays and `$error` holds the failure. The `$locale` returned by `intl()` is the locale shown, so feed it to `lang()` and `direction()` to switch the page language with the text.
 
 Since `resolved` keeps its factory unstarted until the first read, translation loading does not begin at `intl(...)` creation. It starts on the first read of `$t`, `$loading` or `$error`.
 
@@ -115,13 +115,13 @@ const { messages } = intl(
 )
 ```
 
-With a namespace loader, the global `$loading` is settled because there is no single global translation request. Each `messages()` call returns its own `$pending` and `$error`.
+There is no single request of translations here, so `intl()` returns no `$loading` and `$error`. Each `messages()` call returns its own:
 
 ```ts
-const [$t, $pending, $error] = messages('home', {
-  title: text()
-})
+const [$t, $error, $pending] = messages('home')
 ```
+
+A namespace keeps showing the previous locale, its translations and formats together, until the translations of the next one load.
 
 ## Typed Translation Data
 
@@ -164,7 +164,7 @@ If translations are anonymous, for example `AnyTranslationData` from dynamically
 ```ts
 import {
   raw,
-  text,
+  string,
   plural
 } from '@nano_kit/intl'
 
@@ -174,7 +174,7 @@ const { messages } = intl(
 )
 
 const [$t] = messages('home', {
-  title: text(),
+  title: string(),
   categories: raw<Record<string, string>>(),
   attendees: plural('count')
 })
@@ -191,14 +191,14 @@ $t().categories?.conference
 `messages(namespace, scheme)` returns a tuple:
 
 ```ts
-const [$t, $pending, $error] = messages('common', {
+const [$t, $error, $pending] = messages('common', {
   greeting: params({
-    name: text()
+    name: string()
   })
 })
 ```
 
-Use `$t()` to read the whole namespace. Messages are also available as signal properties like `$t.$title`. For parameterized messages, `$t.key(params)` creates a computed signal. If params contain signals, the computed message subscribes to them, and the value of a [`format()`](/intl/api/#formattype) message can be a signal or an accessor itself.
+Use `$t()` to read the whole namespace. Messages are also available as signal properties like `$t.$title`. For messages with values, `$t.key(values)` creates a computed signal. The values can be signals or accessors, and the message follows them.
 
 ```ts
 $t().title
@@ -220,7 +220,7 @@ A scheme maps message keys to formats.
 ```ts
 const [$t] = messages('event', {
   pageTitle: params({
-    title: text()
+    title: string()
   }),
   attendees: format(number()),
   eventDate: format(capitalize(datetime({
@@ -230,23 +230,34 @@ const [$t] = messages('event', {
 })
 ```
 
-Formats are checked against the translation value type when translation data is typed. For example, `duration()` expects a `Duration` object, so using it directly for a string translation field is a type error, while `datetime()` accepts a `Date`, a timestamp or a date string.
+A format in a scheme formats the translation under its key, and inside `format()` it formats a value of the call. Formats are checked against the type of the translation when translation data is typed: `duration()` expects a `Duration` object, so using it for a string translation is a type error.
 
 ## Formats
 
-`@nano_kit/intl` exports small formats:
+`@nano_kit/intl` exports small formats that fit into one another:
 
-- **`raw`** - returns the input value as-is.
-- **`text`** - string values and string fallbacks.
-- **`uppercase`**, **`lowercase`**, **`capitalize`** - locale-aware text transforms.
-- **`params`** - replaces `{name}` placeholders with formatted parameters.
-- **`number`**, **`datetime`**, **`relativetime`**, **`duration`**, **`list`**, **`displayname`** - wrappers around Intl formatters.
-- **`range`** - range formatting for date and number formatters.
-- **`format`** - turns a format into a callable message. A second argument can override Intl options for one call. Each option accepts a value, a signal or an accessor.
-- **`choose`** - binds a set of formats just like `format` and lets a function decide which to call for each value.
-- **`plural`** - selects an LDML plural form with `Intl.PluralRules`.
-- **`match`** - selects a case by parameter value.
-- **`rich`** and **`markup`** - map lightweight tags inside translated strings.
-- **`wrap`** - wraps any message with a function that decides what it renders.
+- **`string`**, **`raw`** - give a text or any value as it is.
+- **`number`**, **`datetime`**, **`relativetime`**, **`duration`**, **`list`**, **`displayname`** - format a value with the `Intl` API of the platform.
+- **`range`** - formats a range of numbers or dates.
+- **`uppercase`**, **`lowercase`**, **`capitalize`** - change the case of a text.
+- **`fallback`** - takes a value in place of a missing one, around any format.
+- **`params`** - replaces `{name}` placeholders with formatted values.
+- **`plural`** - picks a plural form by a number and formats the number in it.
+- **`match`** - picks a text by a value.
+- **`rich`** and **`markup`** - render lightweight tags inside translated strings.
+- **`format`** - formats a value of the call instead of a translation.
+- **`wrap`** - puts a function of your own around one message or several.
 
-See [API](/intl/api) for format signatures, callable formatter messages, and composition patterns.
+Formats of a text nest in one order: tags around values, values around a form or a case.
+
+```ts
+const [$t] = messages('garden', {
+  plants: rich({
+    b: (chunks, _, index) => <b key={index}>{chunks}</b>
+  }, params({
+    name: string()
+  }, plural('count')))
+})
+```
+
+See [API](/intl/api) for every format with its options and examples.

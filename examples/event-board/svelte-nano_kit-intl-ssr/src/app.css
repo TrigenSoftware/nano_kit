@@ -433,12 +433,14 @@ a {
 
 @media (max-width: 680px) {
   .header__inner,
+  .footer__inner,
   .toolbar,
   .form__row {
     grid-template-columns: 1fr;
   }
 
-  .header__inner {
+  .header__inner,
+  .footer__inner {
     display: grid;
     align-items: start;
     padding: 16px 0;

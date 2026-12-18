@@ -1423,6 +1423,42 @@ describe('Event Board App', async () => {
           page.off('request', onRequest)
         }
       })
+
+      it('should tell about the error when translations fail to load', async () => {
+        const heading = page.getByRole('heading', {
+          name: 'Найдите следующее frontend-событие'
+        })
+        const notice = page.locator('.notice_error')
+
+        await page.route(TRANSLATION_ASSET_PATTERN, route => route.abort())
+
+        try {
+          await openPage(page, url)
+          await page.waitForLoadState('networkidle', {
+            timeout: UI_TIMEOUT
+          })
+          await page.getByRole('button', {
+            name: 'EN'
+          }).click()
+
+          await notice.waitFor({
+            state: 'visible',
+            timeout: UI_TIMEOUT
+          })
+
+          await page.getByRole('button', {
+            name: 'RU'
+          }).click()
+
+          await notice.waitFor({
+            state: 'detached',
+            timeout: UI_TIMEOUT
+          })
+          expect(await heading.isVisible()).toBe(true)
+        } finally {
+          await page.unroute(TRANSLATION_ASSET_PATTERN)
+        }
+      })
     }
   })
 })

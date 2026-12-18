@@ -1,4 +1,4 @@
-import type { UnionToIntersection } from './types.js'
+import type { UnionToIntersection } from './utils.type.js'
 
 type Split<
   T extends string,
@@ -92,40 +92,11 @@ export type DeflatFromDepth<T extends Record<string, unknown>> = Simplify<{
 }>
 
 function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null
-    && typeof value === 'object'
-    && Object.getPrototypeOf(value) === Object.prototype
+  return value !== undefined && value !== null && Object.getPrototypeOf(value) === Object.prototype
 }
 
-function ensure(
-  target: Record<string, unknown>,
-  path: string[],
-  offset = 0
-) {
-  let container = target
-
-  for (let i = 0, len = path.length - offset, key; i < len; i++) {
-    key = path[i]
-
-    if (!isObject(container[key])) {
-      container[key] = {}
-    }
-
-    container = container[key] as Record<string, unknown>
-  }
-
-  return container
-}
-
-function set(
-  target: Record<string, unknown>,
-  path: string[],
-  value: unknown
-) {
-  const key = path[path.length - 1]
-  const container = ensure(target, path, 1)
-
-  container[key] = value
+function ensure(target: Record<string, unknown>, key: string) {
+  return isObject(target[key]) ? target[key] : target[key] = {}
 }
 
 function assign(
@@ -134,18 +105,17 @@ function assign(
   depth: number,
   level: number
 ) {
-  for (const [key, value] of Object.entries(source)) {
+  for (const key in source) {
+    const value = source[key]
     const path = level >= depth ? key.split('.') : [key]
+    const nextLevel = level + path.length
+    const name = path.pop()!
+    const container = path.reduce(ensure, target)
 
     if (isObject(value)) {
-      assign(
-        ensure(target, path),
-        value,
-        depth,
-        level + path.length
-      )
+      assign(ensure(container, name), value, depth, nextLevel)
     } else {
-      set(target, path, value)
+      container[name] = value
     }
   }
 }

@@ -1,95 +1,82 @@
-import { isFunction } from '@nano_kit/store'
-import { memo } from '../utils.js'
 import type {
   AnyFormat,
-  Format,
+  FormatsInput,
   MessageFormat,
-  FormatsInput
-} from './types.js'
+  TextFormat
+} from './format.type.js'
+import { intlformat } from './intlformat.js'
 import {
-  type MatchFn,
-  type CasesFn,
-  match,
-  cases
+  type Cases,
+  type MatchValues,
+  cases,
+  pick
 } from './match.js'
-
-export type PluralForm = Intl.LDMLPluralRule
-
-export type PluralKey = PluralForm | `${number}`
-
-export { cases as forms }
+import { number } from './number.js'
 
 /**
- * Creates a plural formatter.
- * @param param - Parameter name used to select plural form and replace `{param}` placeholders.
- * @param forms - Plural form formatters keyed by LDML plural rule or exact numeric value.
- * @returns Formatter that resolves plural forms and returns a parameterized message function.
+ * Key of a plural form: a category of the language, or an exact number, which goes first.
  */
-export function plural<
-  const K extends string,
-  const B extends Partial<Record<PluralKey, AnyFormat>>
->(
-  param: K,
-  forms?: CasesFn<K, B>
-): MessageFormat<
-  FormatsInput<B> | string,
-  MatchFn<K, B>
->
+export type PluralKey = Intl.LDMLPluralRule | `${number}`
+
+export type FormsFormats = Partial<Record<PluralKey, TextFormat>>
 
 /**
- * Creates a plural formatter with `Intl.PluralRules` options.
- * @param param - Parameter name used to select plural form and replace `{param}` placeholders.
- * @param options - `Intl.PluralRules` options.
- * @param forms - Plural form formatters keyed by LDML plural rule or exact numeric value.
- * @returns Formatter that resolves plural forms and returns a parameterized message function.
+ * Options of `number`, for the form to follow the number as it is shown, and the `type` of the form.
  */
-export function plural<
-  const K extends string,
-  const B extends Partial<Record<PluralKey, AnyFormat>>
->(
+export type PluralOptions = Intl.PluralRulesOptions & Intl.NumberFormatOptions
+
+/**
+ * Give formats to the forms of `plural`.
+ * @param formats - Formats of texts by the plural categories of the language or by exact numbers.
+ * @returns Formats for `plural`.
+ */
+export const forms: <const C extends FormsFormats>(formats: C) => Cases<C> = cases
+
+/**
+ * Create a format that picks one of the plural forms by a number and formats the number in it.
+ * @param param - Name of the parameter that picks the form and fills the `{param}` placeholder.
+ * @param options - Options of the number and of the form, like `type: 'ordinal'` or `minimumFractionDigits`.
+ * @returns Format that gives a function of the values. A translation can be one text for all the forms.
+ */
+export function plural<const K extends string>(
   param: K,
-  options: Intl.PluralRulesOptions,
-  forms?: CasesFn<K, B>
-): MessageFormat<
-  FormatsInput<B> | string,
-  MatchFn<K, B>
->
+  options?: PluralOptions
+): MessageFormat<Partial<Record<PluralKey, string>> | string, MatchValues<K, {}, number>>
+
+/**
+ * Create a format that picks one of the plural forms by a number and formats the number in it.
+ * @param param - Name of the parameter that picks the form and fills the `{param}` placeholder.
+ * @param forms - Formats of the forms, made by `forms`.
+ * @returns Format that gives a function of the values. A translation can be one text for all the forms.
+ */
+export function plural<const K extends string, const C extends FormsFormats>(
+  param: K,
+  forms: Cases<C>
+): MessageFormat<FormatsInput<C> | string, MatchValues<K, C, number>>
+
+/**
+ * Create a format that picks one of the plural forms by a number and formats the number in it.
+ * @param param - Name of the parameter that picks the form and fills the `{param}` placeholder.
+ * @param options - Options of the number and of the form, like `type: 'ordinal'` or `minimumFractionDigits`.
+ * @param forms - Formats of the forms, made by `forms`.
+ * @returns Format that gives a function of the values. A translation can be one text for all the forms.
+ */
+export function plural<const K extends string, const C extends FormsFormats>(
+  param: K,
+  options: PluralOptions,
+  forms: Cases<C>
+): MessageFormat<FormatsInput<C> | string, MatchValues<K, C, number>>
 
 /* @__NO_SIDE_EFFECTS__ */
-export function plural<
-  const K extends string,
-  const B extends Partial<Record<PluralKey, AnyFormat>>
->(
-  param: K,
-  optionsOrForms?: Intl.PluralRulesOptions | CasesFn<K, B>,
-  maybeForms?: CasesFn<K, B>
-): Format<
-  FormatsInput<B> | string,
-  MatchFn<K, B>
-> {
-  let options: Intl.PluralRulesOptions | undefined
-  let forms: CasesFn<K, B> | undefined
+export function plural(
+  param: string,
+  options?: PluralOptions | Cases<FormsFormats>,
+  forms?: Cases<FormsFormats>
+): AnyFormat<unknown> {
+  const select = intlformat(Intl.PluralRules, options, rules => (count: number) => rules.select(count))
 
-  if (isFunction(optionsOrForms)) {
-    forms = optionsOrForms
-  } else {
-    options = optionsOrForms
-    forms = maybeForms
-  }
-
-  const rules = memo((locale: string) => new Intl.PluralRules(locale, options))
-
-  return match(param, forms, (count, locale, forms) => {
-    if (count in forms) {
-      return count as string
-    }
-
-    let form = rules(locale).select(count as number)
-
-    if (!(form in forms)) {
-      form = 'other' in forms ? 'other' : 'many'
-    }
-
-    return form
-  })
+  // `options` can be the forms: `Intl` ignores their `f`, and `pick` finds none in the options
+  return pick(param, forms ?? options as Cases<FormsFormats>, (count: number, locale, known) => (
+    [count, select(count, locale), 'other', 'many'].find(key => key in known)!
+  ), number(options as PluralOptions))
 }

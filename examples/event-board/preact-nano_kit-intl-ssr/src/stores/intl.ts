@@ -29,10 +29,7 @@ export function Intl$() {
     path: '/',
     sameSite: 'lax'
   }, intlService.defaultLocale, localeCodec(supportedLocales))
-  const {
-    messages,
-    $loading
-  } = intl(
+  const { messages } = intl(
     $locale,
     namespace => query(TranslationsKey, [$locale, namespace], load)
   )
@@ -40,7 +37,6 @@ export function Intl$() {
   return {
     supportedLocales,
     messages,
-    $locale,
-    $loading
+    $locale
   }
 }

@@ -25,7 +25,7 @@ A lightweight internationalization library for Nano Kit applications.
 
 - **Reactive**. Locale changes update messages through `@nano_kit/store` signals.
 - **Type-safe**. Message schemes are checked against translation data.
-- **Composable**. Build messages from small formats like `text`, `params`, `plural`, `match`, and `number`.
+- **Composable**. Build messages from small formats like `string`, `params`, `plural`, `match`, and `number`.
 - **Tree-shakeable**. Import only the formats your app uses.
 - **SSR-ready**. Use `@nano_kit/query` for cached translation loading and dehydration.
 
@@ -52,7 +52,7 @@ import {
   intl,
   params,
   plural,
-  text
+  string
 } from '@nano_kit/intl'
 
 const $locale = signal<'en' | 'de'>('en')
@@ -62,10 +62,10 @@ const { messages } = intl(
   resolved(() => fetch(`/locales/${$locale()}.json`).then(res => res.json()))
 )
 
-const [$t, $loading] = messages('common', {
-  title: text(),
+const [$t, $error, $pending] = messages('common', {
+  title: string(),
   greeting: params({
-    name: text()
+    name: string()
   }),
   unread: plural('count')
 })
@@ -73,7 +73,7 @@ const [$t, $loading] = messages('common', {
 /* Text message */
 $t().title
 
-/* Parameterized message */
+/* Message with values */
 $t().greeting({
   name: 'Ada'
 })

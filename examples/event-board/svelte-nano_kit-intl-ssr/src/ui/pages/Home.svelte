@@ -170,7 +170,7 @@
         <p>{event.description}</p>
         <div class="event-card__footer">
           <span>{event.location}</span>
-          <span>{$t.attendees(event.attendees)}</span>
+          <span>{$t.attendees({ count: event.attendees })}</span>
         </div>
       </article>
     {/each}

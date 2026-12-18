@@ -13,7 +13,7 @@ import {
   format,
   number,
   params,
-  text,
+  string,
   capitalize
 } from '@nano_kit/intl'
 import {
@@ -28,10 +28,10 @@ function Messages$() {
 
   return messages('event', {
     eventPageTitle: params({
-      title: text()
+      title: string()
     }),
     notFoundDescription: params({
-      slug: text()
+      slug: string()
     }),
     attendees: format(number()),
     eventDate: format(capitalize(datetime({

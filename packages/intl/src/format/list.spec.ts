@@ -3,12 +3,9 @@ import {
   expect,
   it
 } from 'vitest'
-import type { FormatContext } from '../types.js'
 import { list } from './list.js'
 
-const ctx: FormatContext = {
-  $locale: () => 'en-US'
-}
+const locale = 'en-US'
 const value = ['red', 'green', 'blue']
 
 describe('intl', () => {
@@ -17,13 +14,13 @@ describe('intl', () => {
       it('should format lists using current locale', () => {
         const format = list()
 
-        expect(format(ctx, value)).toBe('red, green, and blue')
+        expect(format(value, locale)).toBe('red, green, and blue')
       })
 
-      it('should return undefined for empty input without fallback', () => {
+      it('should return undefined for empty input', () => {
         const format = list()
 
-        expect(format(ctx)).toBeUndefined()
+        expect(format(undefined, locale)).toBeUndefined()
       })
 
       it('should format lists with Intl.ListFormat options', () => {
@@ -31,27 +28,7 @@ describe('intl', () => {
           type: 'disjunction'
         })
 
-        expect(format(ctx, value)).toBe('red, green, or blue')
-      })
-
-      it('should return raw values when options are disabled', () => {
-        const format = list(false)
-
-        expect(format(ctx, value)).toBe(value)
-      })
-
-      it('should return raw fallback when options are disabled', () => {
-        const format = list(value, false)
-
-        expect(format(ctx)).toBe(value)
-      })
-
-      it('should format fallback values', () => {
-        const format = list(value, {
-          type: 'disjunction'
-        })
-
-        expect(format(ctx)).toBe('red, green, or blue')
+        expect(format(value, locale)).toBe('red, green, or blue')
       })
     })
   })

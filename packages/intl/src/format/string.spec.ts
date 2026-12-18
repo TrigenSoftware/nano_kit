@@ -3,54 +3,46 @@ import {
   expect,
   it
 } from 'vitest'
-import type { FormatContext } from '../types.js'
 import {
   capitalize,
   lowercase,
-  text,
+  string,
   uppercase
-} from './text.js'
+} from './string.js'
 import { number } from './number.js'
 import { format } from './format.js'
 import { params } from './params.js'
 import { plural } from './plural.js'
+import { markup } from './markup.js'
 
-const ctx: FormatContext = {
-  $locale: () => 'en-US'
-}
+const locale = 'en-US'
 
 describe('intl', () => {
   describe('format', () => {
-    describe('text', () => {
-      it('should return text input', () => {
-        const format = text()
+    describe('string', () => {
+      it('should return the text as it is', () => {
+        const format = string()
 
-        expect(format(ctx, 'Hello')).toBe('Hello')
+        expect(format('Hello', locale)).toBe('Hello')
       })
 
-      it('should return fallback for empty input', () => {
-        const format = text('Fallback')
+      it('should return undefined for empty input', () => {
+        const format = string()
 
-        expect(format(ctx)).toBe('Fallback')
-      })
-
-      it('should return undefined without fallback', () => {
-        const format = text()
-
-        expect(format(ctx)).toBeUndefined()
+        expect(format(undefined, locale)).toBeUndefined()
       })
 
       it('should uppercase text formatter output', () => {
-        const format = uppercase(text())
+        const format = uppercase(string())
 
-        expect(format(ctx, 'Hello')).toBe('HELLO')
+        expect(format('Hello', locale)).toBe('HELLO')
       })
 
       it('should apply the text transform after the options of a call', () => {
         const amount = format(lowercase(number({
           style: 'currency',
           currencyDisplay: 'code'
-        })))(ctx)
+        })))(undefined, locale)
 
         expect(amount(12, {
           currency: 'GBP'
@@ -58,54 +50,68 @@ describe('intl', () => {
       })
 
       it('should lowercase text formatter output', () => {
-        const format = lowercase(text())
+        const format = lowercase(string())
 
-        expect(format(ctx, 'Hello')).toBe('hello')
+        expect(format('Hello', locale)).toBe('hello')
       })
 
       it('should capitalize text formatter output', () => {
-        const format = capitalize(text())
+        const format = capitalize(string())
 
-        expect(format(ctx, 'hello')).toBe('Hello')
+        expect(format('hello', locale)).toBe('Hello')
+      })
+
+      it('should keep the case of tags for the format that renders them', () => {
+        const tags = {
+          link: (text: string) => `[${text}]`
+        }
+
+        expect(markup(tags, uppercase(string()))('Read <link>the docs</link> if 1 < 2<br/>', locale))
+          .toBe('READ [THE DOCS] IF 1 < 2')
+        expect(markup(tags, params({
+          userName: string()
+        }, lowercase(string())))('Hi, <link>{userName}</link>', locale)({
+          userName: 'Ada'
+        })).toBe('hi, [Ada]')
       })
 
       it('should preserve undefined transformed output', () => {
-        const format = capitalize(text())
+        const format = capitalize(string())
 
-        expect(format(ctx)).toBeUndefined()
+        expect(format(undefined, locale)).toBeUndefined()
       })
 
       it('should transform the text of a message function', () => {
         const upper = uppercase(params({
-          name: text()
+          name: string()
         }))
         const lower = lowercase(params({
           count: number()
         }, plural('count')))
         const capital = capitalize(params({
-          name: text()
+          name: string()
         }))
 
-        expect(upper(ctx, 'Hello {name}')({
+        expect(upper('Hello {name}', locale)({
           name: 'Ada'
         })).toBe('HELLO ADA')
-        expect(lower(ctx, {
+        expect(lower({
           one: '{count} ITEM',
           other: '{count} ITEMS'
-        })({
+        }, locale)({
           count: 1284
         })).toBe('1,284 items')
-        expect(capital(ctx, '{name} joined')({
+        expect(capital('{name} joined', locale)({
           name: 'ada'
         })).toBe('Ada joined')
       })
 
       it('should preserve undefined text of a message function', () => {
         const format = capitalize(params({
-          name: text()
+          name: string()
         }))
 
-        expect(format(ctx)({
+        expect(format(undefined, locale)({
           name: 'Ada'
         })).toBeUndefined()
       })

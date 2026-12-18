@@ -22,11 +22,11 @@
   }
 
   export function Head$() {
-    const { $locale: locale } = inject(Intl$)
+    const { $shownLocale: shownLocale } = inject(Intl$)
     const [t] = inject(Messages$)
 
     return [
-      lang(locale),
+      lang(shownLocale),
       title(t.$title),
       meta({
         charSet: 'utf-8'
@@ -51,6 +51,7 @@
 
   const {
     $locale: locale,
+    $error: error,
     $loading: loading,
     supportedLocales
   } = getInject(Intl$)
@@ -98,6 +99,12 @@
 
   <footer class="footer">
     <div class="container footer__inner">
+      {#if $error}
+        <div class="notice notice_error">
+          {$error}
+        </div>
+      {/if}
+
       <div class="locale-field">
         <span>{$t.language}</span>
 

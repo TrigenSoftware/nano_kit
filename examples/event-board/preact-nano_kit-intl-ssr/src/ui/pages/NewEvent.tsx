@@ -8,7 +8,7 @@ import { title } from '@nano_kit/preact-router'
 import { inject } from '@nano_kit/store'
 import {
   raw,
-  text
+  string
 } from '@nano_kit/intl'
 import { eventCategories } from '#src/services/events'
 import { NewEventForm$ } from '#src/stores/events'
@@ -18,23 +18,23 @@ function Messages$() {
   const { messages } = inject(Intl$)
 
   return messages('newEvent', {
-    pageTitle: text(),
-    eyebrow: text(),
-    title: text(),
-    description: text(),
-    shortcut: text(),
-    titleLabel: text(),
-    titlePlaceholder: text(),
-    descriptionLabel: text(),
-    descriptionPlaceholder: text(),
-    startsAtLabel: text(),
-    categoryLabel: text(),
+    pageTitle: string(),
+    eyebrow: string(),
+    title: string(),
+    description: string(),
+    shortcut: string(),
+    titleLabel: string(),
+    titlePlaceholder: string(),
+    descriptionLabel: string(),
+    descriptionPlaceholder: string(),
+    startsAtLabel: string(),
+    categoryLabel: string(),
     categories: raw<Record<string, string>>(),
-    locationLabel: text(),
-    locationPlaceholder: text(),
+    locationLabel: string(),
+    locationPlaceholder: string(),
     errors: raw<Record<string, string>>(),
-    creating: text(),
-    create: text()
+    creating: string(),
+    create: string()
   })
 }
 
@@ -54,7 +54,7 @@ export function Head$() {
 
 export default function NewEventPage() {
   const form = useInject(NewEventForm$)
-  const [$t, $messagesPending] = useInject(Messages$)
+  const [$t, $messagesError, $messagesPending] = useInject(Messages$)
   const titleValue = useSignal(form.$title)
   const description = useSignal(form.$description)
   const startsAt = useSignal(form.$startsAt)
@@ -64,6 +64,7 @@ export default function NewEventPage() {
   const valid = useSignal(form.$valid)
   const createError = useSignal(form.$createError)
   const loading = useSignal(form.$createLoading)
+  const messagesError = useSignal($messagesError)
   const messagesPending = useSignal($messagesPending)
   const t = useSignal($t)
   const onSubmit = (event: TargetedEvent<HTMLFormElement>) => {
@@ -89,6 +90,16 @@ export default function NewEventPage() {
 
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [form])
+
+  if (messagesError) {
+    return (
+      <section className='page message-block' aria-busy={messagesPending}>
+        <div className='notice notice_error'>
+          {messagesError}
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section

@@ -28,7 +28,9 @@ export function Intl$() {
     sameSite: 'lax'
   }, intlService.defaultLocale, localeCodec(supportedLocales))
   const {
+    $locale: $shownLocale,
     messages,
+    $error,
     $loading
   } = intl(
     $locale,
@@ -39,6 +41,8 @@ export function Intl$() {
     supportedLocales,
     messages,
     $locale,
+    $shownLocale,
+    $error,
     $loading
   }
 }

@@ -4,8 +4,14 @@ import {
   expectTypeOf,
   it
 } from 'vitest'
-import type { FormatContext } from '../types.js'
-import { text } from './text.js'
+import {
+  computed,
+  signal
+} from '@nano_kit/store'
+import { fallback } from './fallback.js'
+import { number } from './number.js'
+import { params } from './params.js'
+import { string } from './string.js'
 import {
   plural,
   forms
@@ -17,23 +23,21 @@ import {
 } from './match.js'
 import { rich } from './rich.js'
 
-const ctx: FormatContext = {
-  $locale: () => 'en-US'
-}
+const locale = 'en-US'
 
 describe('intl', () => {
   describe('format', () => {
     describe('match', () => {
       it('should select case by param value', () => {
         const format = match('gender', cases({
-          male: text(),
-          female: text()
+          male: string(),
+          female: string()
         }))
 
-        expect(format(ctx, {
+        expect(format({
           male: 'He invited {gender}.',
           female: 'She invited {gender}.'
-        })({
+        }, locale)({
           gender: 'female'
         })).toBe('She invited female.')
       })
@@ -41,10 +45,10 @@ describe('intl', () => {
       it('should select input case without cases resolver', () => {
         const format = match('gender')
 
-        expect(format(ctx, {
+        expect(format({
           male: 'He invited {gender}.',
           female: 'She invited {gender}.'
-        })({
+        }, locale)({
           gender: 'female'
         })).toBe('She invited female.')
       })
@@ -52,85 +56,40 @@ describe('intl', () => {
       it('should put a value with replacement patterns in as it is', () => {
         const format = match('gender')
 
-        expect(format(ctx, 'Invited {gender}.')({
+        expect(format('Invited {gender}.', locale)({
           gender: '$&$\''
         })).toBe('Invited $&$\'.')
       })
 
-      it('should leave its placeholder and hand its fill over to a surrounding rich', () => {
-        const fills: ((text: string) => string)[] = []
-        const format = match('gender')
-
-        expect(format({
-          ...ctx,
-          d: fills
-        }, 'Invited {gender}.')({
-          gender: 'female'
-        })).toBe('Invited {gender}.')
-        expect(fills.map(fill => fill('Met {gender}.'))).toEqual(['Met female.'])
-      })
-
-      it('should select case by argument value', () => {
-        const format = match('gender', cases({
-          male: text(),
-          female: text()
-        }))
-
-        expect(format(ctx, {
-          male: 'He invited {gender}.',
-          female: 'She invited {gender}.'
-        })('female')).toBe('She invited female.')
-      })
-
-      it('should select input case by argument value without cases resolver', () => {
-        const format = match('gender')
-
-        expect(format(ctx, {
-          male: 'He invited {gender}.',
-          female: 'She invited {gender}.'
-        })('female')).toBe('She invited female.')
-      })
-
-      it('should use case formatter fallbacks', () => {
-        const format = match('status', cases({
-          active: text('Active {status}'),
-          disabled: text('Disabled {status}')
-        }))
-
-        expect(format(ctx)({
-          status: 'active'
-        })).toBe('Active active')
-      })
-
       it('should return undefined for missing case', () => {
         const format = match('status', cases({
-          active: text()
+          active: string()
         }))
 
-        expect(format(ctx, {
+        expect(format({
           active: 'Active'
-        })({
+        }, locale)({
           status: 'disabled'
         })).toBeUndefined()
       })
 
       it('should fallback to default key for missing case', () => {
         const format = match('role', cases({
-          admin: text(),
-          user: text()
+          admin: string(),
+          user: string()
         }), other('user'))
 
-        expect(format(ctx, {
+        expect(format({
           admin: 'Admin area',
           user: 'User area'
-        })({
+        }, locale)({
           role: 'guest'
         })).toBe('User area')
 
-        expect(format(ctx, {
+        expect(format({
           admin: 'Admin area',
           user: 'User area'
-        })({
+        }, locale)({
           role: 'admin'
         })).toBe('Admin area')
       })
@@ -138,26 +97,26 @@ describe('intl', () => {
       it('should fallback to default key without cases resolver', () => {
         const format = match('role', other('user'))
 
-        expect(format(ctx, {
+        expect(format({
           admin: 'Admin area',
           user: 'User area'
-        })({
+        }, locale)({
           role: 'guest'
         })).toBe('User area')
 
-        expect(format(ctx, {
+        expect(format({
           admin: 'Admin area',
           user: 'User area'
-        })({
+        }, locale)({
           role: 'admin'
         })).toBe('Admin area')
       })
 
       it('should return undefined for a value that names an inherited property', () => {
-        const format = match('role')(ctx, {
+        const format = match('role')({
           admin: 'Admin area',
           user: 'User area'
-        })
+        }, locale)
 
         expect(format({
           role: 'constructor'
@@ -172,12 +131,12 @@ describe('intl', () => {
 
       it('should fallback to default key for a value that names an inherited property', () => {
         const format = match('role', cases({
-          admin: text(),
-          user: text()
-        }), other('user'))(ctx, {
+          admin: string(),
+          user: string()
+        }), other('user'))({
           admin: 'Admin area',
           user: 'User area'
-        })
+        }, locale)
 
         for (const role of [
           'constructor',
@@ -193,10 +152,10 @@ describe('intl', () => {
       })
 
       it('should select an own case named as an inherited property', () => {
-        const format = match('kind', other('other'))(ctx, {
+        const format = match('kind', other('other'))({
           constructor: 'A constructor',
           other: 'Something else'
-        })
+        }, locale)
 
         expect(format({
           kind: 'constructor'
@@ -210,16 +169,16 @@ describe('intl', () => {
         const format = match(
           'role',
           cases({
-            admin: text(),
-            user: text()
+            admin: string(),
+            user: string()
           }),
           role => (role === 'admin' ? 'admin' : 'user')
         )
 
-        expect(format(ctx, {
+        expect(format({
           admin: 'Admin area',
           user: 'User area'
-        })({
+        }, locale)({
           role: 'guest'
         })).toBe('User area')
       })
@@ -228,16 +187,16 @@ describe('intl', () => {
         const format = match(
           'case',
           cases({
-            en: text(),
-            other: text()
+            en: string(),
+            other: string()
           }),
           (_value, locale) => (locale.startsWith('en') ? 'en' : 'other')
         )
 
-        expect(format(ctx, {
+        expect(format({
           en: 'English',
           other: 'Other'
-        })({
+        }, locale)({
           case: 'ignored'
         })).toBe('English')
       })
@@ -245,30 +204,43 @@ describe('intl', () => {
       it('should compose nested select and plural formatters', () => {
         const format = match('gender', cases({
           male: plural('count', forms({
-            one: text('He has one task'),
-            other: text('He has {count} tasks')
+            one: string(),
+            other: string()
           })),
           female: plural('count', forms({
-            one: text('She has one task'),
-            other: text('She has {count} tasks')
+            one: string(),
+            other: string()
           })),
           other: plural('count', forms({
-            one: text('They have one task'),
-            other: text('They have {count} tasks')
+            one: string(),
+            other: string()
           }))
-        }))
+        }))({
+          male: {
+            one: 'He has one task',
+            other: 'He has {count} tasks'
+          },
+          female: {
+            one: 'She has one task',
+            other: 'She has {count} tasks'
+          },
+          other: {
+            one: 'They have one task',
+            other: 'They have {count} tasks'
+          }
+        }, locale)
 
-        expect(format(ctx)({
+        expect(format({
           gender: 'male',
           count: 1
         })).toBe('He has one task')
 
-        expect(format(ctx)({
+        expect(format({
           gender: 'female',
           count: 3
         })).toBe('She has 3 tasks')
 
-        expect(format(ctx)({
+        expect(format({
           gender: 'other',
           count: 2
         })).toBe('They have 2 tasks')
@@ -280,7 +252,7 @@ describe('intl', () => {
           other: match('gender')
         }))
 
-        expect(format(ctx, {
+        expect(format({
           one: {
             male: 'He has one task',
             female: 'She has one task'
@@ -289,7 +261,7 @@ describe('intl', () => {
             male: 'He has {count} tasks',
             female: 'She has {count} tasks'
           }
-        })({
+        }, locale)({
           gender: 'female',
           count: 3
         })).toBe('She has 3 tasks')
@@ -298,20 +270,18 @@ describe('intl', () => {
       it('should use a string translation for every case', () => {
         const format = match('gender')
 
-        expect(format(ctx, 'Invited {gender}.')({
+        expect(format('Invited {gender}.', locale)({
           gender: 'female'
         })).toBe('Invited female.')
-
-        expect(format(ctx, 'Invited {gender}.')('male')).toBe('Invited male.')
       })
 
       it('should use a string translation for every case with cases resolver', () => {
         const format = match('status', cases({
-          active: text('Active {status}'),
-          disabled: text('Disabled {status}')
+          active: string(),
+          disabled: string()
         }))
 
-        expect(format(ctx, 'Status {status}')({
+        expect(format('Status {status}', locale)({
           status: 'active'
         })).toBe('Status active')
       })
@@ -319,9 +289,30 @@ describe('intl', () => {
       it('should use a string translation for every case with default key resolver', () => {
         const format = match('role', other('user'))
 
-        expect(format(ctx, 'Area of {role}')({
+        expect(format('Area of {role}', locale)({
           role: 'guest'
         })).toBe('Area of guest')
+      })
+
+      it('should put a string translation through the format of the case', () => {
+        const format = match('gender', cases({
+          male: plural('count'),
+          female: params({
+            count: number({
+              minimumFractionDigits: 1
+            })
+          })
+        }))
+        const message = format('{count} tasks', locale)
+
+        expect(message({
+          gender: 'male',
+          count: 1234
+        })).toBe('1,234 tasks')
+        expect(message({
+          gender: 'female',
+          count: 1234
+        })).toBe('1,234.0 tasks')
       })
 
       it('should take only cases that render text', () => {
@@ -330,10 +321,105 @@ describe('intl', () => {
         }
 
         expectTypeOf(cases({
-          admin: text(),
+          admin: string(),
           // @ts-expect-error tags of a rich message map around the whole message, `rich(tags, match(...))`
           member: rich(tags)
-        })).toBeFunction()
+        })).toHaveProperty('f')
+      })
+
+      it('should fill the value in as it is', () => {
+        const format = match('year')
+
+        expect(format('Season of {year}', locale)({
+          year: 2026
+        })).toBe('Season of 2026')
+      })
+
+      it('should fall back to the text of a case without a translation', () => {
+        const format = match('status', cases({
+          active: fallback(string(), 'Active {status}'),
+          disabled: string()
+        }))({
+          disabled: 'Disabled'
+        }, locale)
+
+        expect(format({
+          status: 'active'
+        })).toBe('Active active')
+        expect(format({
+          status: 'disabled'
+        })).toBe('Disabled')
+      })
+
+      it('should pick the default case when the translation has no declared one', () => {
+        const format = match('type', cases({
+          notFound: string(),
+          forbidden: params({
+            role: string()
+          }),
+          unknown: string()
+        }), other('unknown'))
+        const message = format({
+          unknown: 'Something went wrong'
+        }, locale)
+
+        expect(message({
+          type: 'notFound',
+          role: 'guest'
+        })).toBe('Something went wrong')
+        expect(message({
+          type: 'forbidden',
+          role: 'guest'
+        })).toBe('Something went wrong')
+      })
+
+      it('should pick the default case when the translation has no nested one', () => {
+        const format = match('unit', cases({
+          piece: plural('count'),
+          box: plural('count'),
+          unknown: string()
+        }), other('unknown'))
+        const message = format({
+          piece: {
+            one: '{count} piece',
+            other: '{count} pieces'
+          },
+          unknown: 'Some'
+        }, locale)
+
+        expect(message({
+          unit: 'piece',
+          count: 2
+        })).toBe('2 pieces')
+        expect(message({
+          unit: 'box',
+          count: 2
+        })).toBe('Some')
+      })
+
+      it('should select a case by the value of a signal', () => {
+        const $role = signal('admin')
+        const format = match('role')({
+          admin: 'Admin area',
+          user: 'User area'
+        }, locale)
+        const $message = computed(() => format({
+          role: $role
+        }))
+
+        expect($message()).toBe('Admin area')
+
+        $role('user')
+
+        expect($message()).toBe('User area')
+      })
+
+      it('should return undefined for empty input', () => {
+        const format = match('role')
+
+        expect(format(undefined, locale)({
+          role: 'admin'
+        })).toBeUndefined()
       })
     })
   })

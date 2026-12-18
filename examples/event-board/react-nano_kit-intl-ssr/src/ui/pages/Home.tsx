@@ -182,7 +182,9 @@ export default function Home() {
             <div className='event-card__footer'>
               <span>{event.location}</span>
               <span>
-                {t.attendees(event.attendees)}
+                {t.attendees({
+                  count: event.attendees
+                })}
               </span>
             </div>
           </article>
