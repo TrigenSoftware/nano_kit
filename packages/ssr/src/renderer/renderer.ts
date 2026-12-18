@@ -40,11 +40,7 @@ import {
 export type * from './renderer.types.js'
 
 // oxlint-disable-next-line typescript/consistent-type-imports
-let platformWebPromise: Promise<typeof import('@nano_kit/platform-web')>
-
-async function platformWeb() {
-  return await (platformWebPromise ??= import('@nano_kit/platform-web'))
-}
+let platformWeb: typeof import('@nano_kit/platform-web')
 
 /**
  * A base class for renderers. It provides methods to load the manifest, preload the pages, and render the view. The actual rendering logic should be implemented in the subclasses.
@@ -67,11 +63,17 @@ export abstract class Renderer extends Manifest {
    * Generates a script to set the dehydrated state on the client.
    * The state is read with `JSON.parse`, not as an object literal, so a `__proto__` key in it stays a plain key, as it is on the server.
    * `<` is escaped so that a value containing `</script>` cannot close the tag.
+   * The string is in single quotes: JSON is full of double ones, and they go as they are.
    * @param dehydrated - The dehydrated state to be sent to the client.
    * @returns A string containing the script to set the dehydrated state on the client.
    */
   dehydratedScript(dehydrated: [string, unknown][]) {
-    return `window.__DEHYDRATED__=JSON.parse(${JSON.stringify(JSON.stringify(dehydrated)).replace(/</g, '\\u003c')})`
+    const json = JSON.stringify(dehydrated)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, '\\\'')
+      .replace(/</g, '\\u003c')
+
+    return `window.__DEHYDRATED__=JSON.parse('${json}')`
   }
 
   /**
@@ -151,39 +153,35 @@ export abstract class Renderer extends Manifest {
       provide(Page$, $page),
       provide(Pages$, pages)
     ]
+    const {
+      cookieStore,
+      browserLocale,
+      userAgent
+    } = inject
+    // Given only by a server that forwards headers, so it needs no option to enable
+    const forwarded = headers?.forwarded
     let virtualCookieStore
 
-    if (inject.cookieStore) {
-      const {
-        CookieStore$,
-        VirtualCookieStore
-      } = await platformWeb()
+    if (cookieStore || browserLocale || userAgent || forwarded) {
+      // The package is optional, so it is loaded by the first request that needs it
+      platformWeb ??= await import('@nano_kit/platform-web')
 
-      virtualCookieStore = new VirtualCookieStore(headers?.cookie, url)
+      if (cookieStore) {
+        virtualCookieStore = new platformWeb.VirtualCookieStore(headers?.cookie, url)
+        dependecies.push(provide(platformWeb.CookieStore$, virtualCookieStore))
+      }
 
-      dependecies.push(provide(CookieStore$, virtualCookieStore))
-    }
+      if (browserLocale) {
+        dependecies.push(provide(platformWeb.Locales$, platformWeb.parseLocales(headers?.acceptLanguage)))
+      }
 
-    if (inject.browserLocale) {
-      const {
-        Locales$,
-        parseLocales
-      } = await platformWeb()
+      if (userAgent) {
+        dependecies.push(provide(platformWeb.UserAgent$, headers?.userAgent ?? ''))
+      }
 
-      dependecies.push(provide(Locales$, parseLocales(headers?.acceptLanguage)))
-    }
-
-    if (inject.userAgent) {
-      const { UserAgent$ } = await platformWeb()
-
-      dependecies.push(provide(UserAgent$, headers?.userAgent ?? ''))
-    }
-
-    // Given only by a server that forwards headers, so it needs no option to enable
-    if (headers?.forwarded) {
-      const { ForwardedHeaders$ } = await platformWeb()
-
-      dependecies.push(provide(ForwardedHeaders$, headers.forwarded))
+      if (forwarded) {
+        dependecies.push(provide(platformWeb.ForwardedHeaders$, forwarded))
+      }
     }
 
     const context = new InjectionContext(dependecies)
