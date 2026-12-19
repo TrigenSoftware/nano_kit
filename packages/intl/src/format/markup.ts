@@ -1,96 +1,58 @@
-import { isFunction } from '@nano_kit/store'
+import type { ReadValues } from '../utils.type.js'
 import type {
+  AnyFormat,
   Format,
-  ReadValues
-} from './types.js'
+  FormatInput,
+  TextFormat,
+  TextValues
+} from './format.type.js'
 import {
-  type RichPreformat,
   type RichTags,
   rich
 } from './rich.js'
-
-export type MarkupTag<V = undefined> = (chunks: string, values: V) => string
-
-export type MarkupTags<V = undefined> = Record<string, MarkupTag<V>>
+import { transform } from './string.js'
 
 /**
- * Creates a markup formatter.
- * @param tags - Tag handlers used to map markup tags to strings.
- * @returns Formatter that returns a mapped string or `undefined`.
+ * Function that renders a tag to a text.
+ * @param text - Text inside the tag, empty for a self-closing one.
+ * @param values - Values of the call, read from signals and accessors.
+ * @param index - Number of the tag in the message, to tell it from the others.
+ */
+export type MarkupTag<V = {}> = (text: string, values: V, index: number) => string
+
+export type MarkupTags<V = {}> = Record<string, MarkupTag<V>>
+
+type MarkupFormat<F extends TextFormat> = F extends AnyFormat<(values: any) => unknown>
+  ? Format<NonNullable<FormatInput<F>>, (values: TextValues<F>) => string, (values: TextValues<F>) => string | undefined>
+  : Format<NonNullable<FormatInput<F>>, string>
+
+/**
+ * Create a format that renders the tags of a text to a text.
+ * @param tags - Functions that render the tags by their names.
+ * @returns Format that gives the text.
  */
 export function markup(
   tags: MarkupTags
-): Format<string | undefined, string | undefined>
+): Format<string, string>
 
 /**
- * Creates a markup formatter with a fallback message.
- * @param fallback - Message used when the input is `undefined` or `null`.
- * @param tags - Tag handlers used to map markup tags to strings.
- * @returns Formatter that returns a mapped string.
+ * Create a format that renders the tags in the text of another format to a text.
+ * @param tags - Functions that render the tags by their names.
+ * @param format - Format of the text, like `params`, `plural` or `match`.
+ * @returns Format that gives a function of the values. Values are never read as tags.
  */
-export function markup(
-  fallback: string,
-  tags: MarkupTags
-): Format<string | undefined, string>
-
-/**
- * Creates a markup formatter that fills values into the message through a preformat.
- * The preformat gets the whole message, so it can be `params`, `plural`, `match` or a composition of them.
- * Only the tags of the message are mapped: values filled in by the preformat are never parsed as tags.
- * @param tags - Tag handlers used to map markup tags to strings. Each gets the values of the call, read from signals and accessors, as its second argument.
- * @param preformat - Formatter of the message, like `params`, `plural` or `match`.
- * @returns Formatter that returns a message function of the preformat parameters.
- */
-export function markup<P, I = string | undefined>(
-  tags: MarkupTags<ReadValues<P>>,
-  preformat: RichPreformat<P, I>
-): Format<I, (params: P) => string | undefined>
-
-/**
- * Creates a markup formatter with a fallback message that fills values into the message through a preformat.
- * The preformat gets the whole message, so it can be `params`, `plural`, `match` or a composition of them.
- * Only the tags of the message are mapped: values filled in by the preformat are never parsed as tags.
- * @param fallback - Message used when the input is `undefined` or `null`.
- * @param tags - Tag handlers used to map markup tags to strings. Each gets the values of the call, read from signals and accessors, as its second argument.
- * @param preformat - Formatter of the message, like `params`, `plural` or `match`.
- * @returns Formatter that returns a message function of the preformat parameters.
- */
-export function markup<P, I = string | undefined>(
-  fallback: string,
-  tags: MarkupTags<ReadValues<P>>,
-  preformat: RichPreformat<P, I>
-): Format<I, (params: P) => string>
+export function markup<F extends TextFormat>(
+  tags: MarkupTags<ReadValues<TextValues<F>>>,
+  format: F
+): MarkupFormat<F>
 
 /* @__NO_SIDE_EFFECTS__ */
-export function markup<P, I = string | undefined>(
-  fallbackOrTags: string | MarkupTags<ReadValues<P>>,
-  tagsOrPreformat?: MarkupTags<ReadValues<P>> | RichPreformat<P, I>,
-  maybePreformat?: RichPreformat<P, I>
-): Format<I, string | ((params: P) => string | undefined) | undefined> {
-  let fallback: string | undefined
-  let tags = fallbackOrTags as MarkupTags<ReadValues<P>>
-  let preformat = maybePreformat
+export function markup(tags: MarkupTags<any>, format?: TextFormat): AnyFormat<unknown> {
+  const richTags: RichTags<string, any> = {}
 
-  if (isFunction(tagsOrPreformat)) {
-    preformat = tagsOrPreformat
-  } else if (tagsOrPreformat) {
-    fallback = fallbackOrTags as string
-    tags = tagsOrPreformat
+  for (const tag in tags) {
+    richTags[tag] = (chunks, values, index) => tags[tag](chunks.join(''), values, index)
   }
 
-  const richTags: RichTags<string, ReadValues<P>> = {}
-
-  for (const [tag, format] of Object.entries(tags)) {
-    richTags[tag] = (chunks, _, values) => format(chunks.join(''), values)
-  }
-
-  const richFormat = rich(fallback, richTags, preformat)
-
-  return (ctx, input) => {
-    const chunks = richFormat(ctx, input)
-
-    return isFunction(chunks)
-      ? params => chunks(params)?.join('')
-      : chunks?.join('')
-  }
+  return transform(rich(richTags, format!), chunks => (chunks as unknown as string[]).join(''))
 }

@@ -5,8 +5,11 @@ import {
   expectTypeOf,
   it
 } from 'vitest'
-import type { Signalish } from '@nano_kit/store'
-import type { FormatContext } from '../types.js'
+import {
+  type Signalish,
+  computed,
+  signal
+} from '@nano_kit/store'
 import { datetime } from './datetime.js'
 import { format } from './format.js'
 import { number } from './number.js'
@@ -15,48 +18,44 @@ import {
   plural
 } from './plural.js'
 import { params } from './params.js'
-import { text } from './text.js'
+import { relativetime } from './relativetime.js'
+import { string } from './string.js'
 import { wrap } from './wrap.js'
 
-const ctx: FormatContext = {
-  $locale: () => 'en-US'
-}
-const trCtx: FormatContext = {
-  $locale: () => 'tr'
-}
+const locale = 'en-US'
 
 describe('intl', () => {
   describe('format', () => {
     describe('wrap', () => {
       describe('message function', () => {
         const place = wrap(params({
-          city: text(),
-          country: text()
+          city: string(),
+          country: string()
         }), (message, values) => (values.city && values.country ? message(values) : values.city || values.country))
 
         it('should render the wrapped message when the function calls it', () => {
-          expect(place(ctx, '{city}, {country}')({
+          expect(place('{city}, {country}', locale)({
             city: 'Kyoto',
             country: 'Japan'
           })).toBe('Kyoto, Japan')
         })
 
         it('should render what the function returns instead of the wrapped message', () => {
-          expect(place(ctx, '{city}, {country}')({
+          expect(place('{city}, {country}', locale)({
             city: 'Kyoto',
             country: ''
           })).toBe('Kyoto')
         })
 
         it('should pass values read from accessors', () => {
-          expect(place(ctx, '{city}, {country}')({
+          expect(place('{city}, {country}', locale)({
             city: () => '',
             country: () => 'Japan'
           })).toBe('Japan')
         })
 
         it('should not replace placeholders in a returned value', () => {
-          expect(place(ctx, '{city}, {country}')({
+          expect(place('{city}, {country}', locale)({
             city: 'Lyon {country}',
             country: ''
           })).toBe('Lyon {country}')
@@ -66,45 +65,49 @@ describe('intl', () => {
           const message = vi.fn(() => 'Hello')
           const format = wrap(() => message, () => 'Bye')
 
-          expect(format(ctx)({})).toBe('Bye')
+          expect(format(undefined, locale)({})).toBe('Bye')
           expect(message).not.toHaveBeenCalled()
         })
 
         it('should render the wrapped message with values the function passes', () => {
           const format = wrap(params({
-            city: text()
+            city: string()
           }), (message, values) => message({
             city: values.city?.trim()
           }))
 
-          expect(format(ctx, 'in {city}')({
+          expect(format('in {city}', locale)({
             city: '  Kyoto  '
           })).toBe('in Kyoto')
         })
 
-        it('should pass the value of a call made with the value itself', () => {
-          const format = wrap(plural('count'), (message, count) => (count ? message(count) : undefined))
-          const message = format(ctx, {
+        it('should render nothing when the function returns nothing', () => {
+          const format = wrap(plural('count'), (message, values) => (values.count ? message(values) : undefined))
+          const message = format({
             one: '{count} view',
             other: '{count} views'
-          })
+          }, locale)
 
-          expect(message(2)).toBe('2 views')
-          expect(message(0)).toBeUndefined()
+          expect(message({
+            count: 2
+          })).toBe('2 views')
+          expect(message({
+            count: 0
+          })).toBeUndefined()
         })
 
         it('should wrap a message composed with plural', () => {
           const format = wrap(params({
-            name: text()
+            name: string()
           }, plural('count', forms({
-            one: text(),
-            other: text()
+            one: string(),
+            other: string()
           }))), (message, values) => message(values))
 
-          expect(format(ctx, {
+          expect(format({
             one: '{name} has {count} plant',
             other: '{name} has {count} plants'
-          })({
+          }, locale)({
             name: 'Ada',
             count: 2
           })).toBe('Ada has 2 plants')
@@ -114,10 +117,10 @@ describe('intl', () => {
           const format = wrap(params({
             count: number()
           }, plural('count')), (message, values) => (values.count === 0 ? 'No plants' : message(values)))
-          const message = format(ctx, {
+          const message = format({
             one: '{count} plant',
             other: '{count} plants'
-          })
+          }, locale)
 
           expect(message({
             count: 1284
@@ -133,15 +136,15 @@ describe('intl', () => {
             timeZone: 'UTC'
           })), (message, date) => message(date))
 
-          expect(formatDate(ctx)(new Date('2024-01-02T00:00:00.000Z'))).toBe('Jan 2, 2024')
+          expect(formatDate(undefined, locale)(new Date('2024-01-02T00:00:00.000Z'))).toBe('Jan 2, 2024')
         })
 
         it('should pass the active locale', () => {
           const format = wrap(params({
-            city: text()
+            city: string()
           }), (message, values, locale) => message(values)?.toLocaleUpperCase(locale))
 
-          expect(format(trCtx, '{city}')({
+          expect(format('{city}', 'tr')({
             city: 'izmir'
           })).toBe('İZMİR')
         })
@@ -161,20 +164,20 @@ describe('intl', () => {
         }))
 
         it('should take the values the function declares instead of those of the message', () => {
-          expect(price(ctx)({
+          expect(price(undefined, locale)({
             cents: 1250,
             currency: 'GBP'
           })).toBe('£12.50')
-          expectTypeOf(price(ctx)).toBeCallableWith({
+          expectTypeOf(price(undefined, locale)).toBeCallableWith({
             cents: 1250,
             currency: 'GBP'
           })
           // @ts-expect-error the message takes a price, not the number its format does
-          expectTypeOf(price(ctx)).toBeCallableWith(12)
+          expectTypeOf(price(undefined, locale)).toBeCallableWith(12)
         })
 
         it('should read the declared values from accessors', () => {
-          expect(price(ctx)({
+          expect(price(undefined, locale)({
             cents: () => 1250,
             currency: () => 'USD'
           })).toBe('$12.50')
@@ -186,13 +189,13 @@ describe('intl', () => {
             timeZone: 'UTC'
           })), (message, seconds: number) => message(new Date(seconds * 1000)))
 
-          expect(year(ctx)(1704153600)).toBe('2024')
-          expectTypeOf(year(ctx)).parameter(0).toEqualTypeOf<Signalish<number>>()
+          expect(year(undefined, locale)(1704153600)).toBe('2024')
+          expectTypeOf(year(undefined, locale)).parameter(0).toEqualTypeOf<Signalish<number>>()
         })
 
         it('should take other values than the params of the message', () => {
           const greeting = wrap(params({
-            name: text()
+            name: string()
           }), (message, user: {
             first: string
             last: string
@@ -200,7 +203,7 @@ describe('intl', () => {
             name: `${user.first} ${user.last}`
           }))
 
-          expect(greeting(ctx, 'Hello, {name}')({
+          expect(greeting('Hello, {name}', locale)({
             first: 'Ada',
             last: 'Lovelace'
           })).toBe('Hello, Ada Lovelace')
@@ -213,7 +216,127 @@ describe('intl', () => {
             return message(value)
           })
 
-          expect(amount(ctx)(1284)).toBe('1,284')
+          expect(amount(undefined, locale)(1284)).toBe('1,284')
+        })
+      })
+
+      describe('several messages', () => {
+        const minute = 60_000
+        const now = Date.parse('2026-06-15T12:00:00.000Z')
+        const when = wrap({
+          ago: format(relativetime({
+            relativeTo: now,
+            numeric: 'auto'
+          })),
+          date: format(datetime({
+            dateStyle: 'medium',
+            timeZone: 'UTC'
+          }))
+        }, (t, date: number) => (now - date < 60 * minute ? t.ago(date) : t.date(date)))
+
+        it('should render the message the function calls', () => {
+          const message = when(undefined, locale)
+
+          expect(message(now - 5 * minute)).toBe('5 minutes ago')
+          expect(message(Date.UTC(2020, 2, 4))).toBe('Mar 4, 2020')
+        })
+
+        it('should read the value from a signal', () => {
+          const $date = signal(now - minute)
+          const $message = computed(() => when(undefined, locale)($date))
+
+          expect($message()).toBe('1 minute ago')
+
+          $date(Date.UTC(2020, 2, 4))
+
+          expect($message()).toBe('Mar 4, 2020')
+        })
+
+        it('should give each format the translation under its key', () => {
+          const format = wrap({
+            none: string(),
+            some: plural('count')
+          }, (t, values: { count: number }) => (values.count ? t.some(values) : t.none))
+          const message = format({
+            none: 'No plants',
+            some: {
+              one: '{count} plant',
+              other: '{count} plants'
+            }
+          }, locale)
+
+          expect(message({
+            count: 0
+          })).toBe('No plants')
+          expect(message({
+            count: 2
+          })).toBe('2 plants')
+        })
+
+        it('should read each value of a plain object', () => {
+          const format = wrap({
+            from: params({
+              date: datetime({
+                dateStyle: 'medium',
+                timeZone: 'UTC'
+              })
+            })
+          }, (t, values: { at: number }, locale) => `${t.from({
+            date: values.at
+          })} ${locale}`)
+
+          expect(format({
+            from: 'Since {date}'
+          }, locale)({
+            at: signal(Date.UTC(2020, 2, 4))
+          })).toBe('Since Mar 4, 2020 en-US')
+        })
+
+        it('should read a signal of a plain object', () => {
+          const price = wrap({
+            amount: format(number())
+          }, ({ amount }, { cents }: Record<'cents', number>) => amount(cents / 100))(undefined, locale)
+
+          expect(price(signal({
+            cents: 1250
+          }))).toBe('12.5')
+        })
+
+        it('should read an option signal in a message', () => {
+          const $timeZone = signal('UTC')
+          const message = wrap({
+            date: format(datetime({
+              dateStyle: 'medium'
+            }))
+          }, (t, date: number) => t.date(date, {
+            timeZone: $timeZone
+          }))(undefined, locale)
+
+          expect(message(Date.UTC(2020, 2, 4))).toBe('Mar 4, 2020')
+
+          $timeZone('America/New_York')
+
+          expect(message(Date.UTC(2020, 2, 4))).toBe('Mar 3, 2020')
+        })
+
+        it('should give a function even when no message takes values', () => {
+          const format = wrap({
+            on: string(),
+            off: string()
+          }, (t, enabled: boolean) => (enabled ? t.on : t.off))
+
+          expect(format({
+            on: 'Enabled',
+            off: 'Disabled'
+          }, locale)(true)).toBe('Enabled')
+        })
+
+        it('should render nothing for a translation that has not loaded', () => {
+          const format = wrap({
+            on: string()
+          }, (t, enabled: boolean) => (enabled ? t.on : undefined))
+
+          expect(format(undefined, locale)(true)).toBeUndefined()
         })
       })
 
@@ -222,7 +345,7 @@ describe('intl', () => {
           const amount = format(wrap(number({
             style: 'currency',
             currency: 'USD'
-          }), price => `Total ${price}`))(ctx)
+          }), price => `Total ${price}`))(undefined, locale)
 
           expect(amount(12, {
             currency: 'GBP'
@@ -230,9 +353,9 @@ describe('intl', () => {
         })
 
         it('should pass the formatted value as is with the active locale', () => {
-          const format = wrap(text(), (message, locale) => message?.toLocaleUpperCase(locale))
+          const format = wrap(string(), (message, locale) => message?.toLocaleUpperCase(locale))
 
-          expect(format(trCtx, 'izmir')).toBe('İZMİR')
+          expect(format('izmir', 'tr')).toBe('İZMİR')
         })
 
         it('should wrap a format of a callable message', () => {
@@ -241,7 +364,7 @@ describe('intl', () => {
             timeZone: 'UTC'
           }), (message, locale) => message?.toLocaleUpperCase(locale)))
 
-          expect(formatDate(ctx)(new Date('2024-01-02T00:00:00.000Z'))).toBe('JAN 2, 2024')
+          expect(formatDate(undefined, locale)(new Date('2024-01-02T00:00:00.000Z'))).toBe('JAN 2, 2024')
         })
       })
     })

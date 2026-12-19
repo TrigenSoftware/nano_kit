@@ -1,59 +1,83 @@
-import type { FormatContext } from '../types.js'
-import { memo } from '../utils.js'
-import type { IntlFormat } from './types.js'
-import { raw } from './raw.js'
+import { identity } from '@nano_kit/store'
+import type { Nullish } from '../utils.type.js'
+import { cached } from '../utils.js'
+import type { Format } from './format.type.js'
 
-export type IntlFormatConstructor<F, O> = new (
-  locale: string,
-  options: O
-) => F
+type IntlConstructor<T = unknown> = new (locale: string, options: any) => T
 
-export type IntlFormatFn<F, I, O, R = string> = (
-  fmt: F,
-  value: I,
-  options: O | undefined
-) => R
-
-export function defaultFormat<F extends IntlFormat<I>, I>(
-  fmt: F,
-  value: I
-) {
-  return fmt.format(value)
+interface Formattable<O> {
+  format: (value: unknown) => O
 }
 
-export function intlformat<F, I, O>(
-  IntlFormat: IntlFormatConstructor<NoInfer<F>, O>,
-  format: IntlFormatFn<F, I, O, string | undefined>,
-  optionsOrFallback?: O | false | I,
-  maybeOptions?: O | false
+/**
+ * Format of a value through one of the `Intl` constructors.
+ */
+export type IntlFormat<I, P, O = string> = Format<I, O, O | undefined, P> & {
+  // What the format is made of: `range` makes a format of two values from it
+  a: [Intl: IntlConstructor, options: P | undefined, parse: (value: I) => unknown]
+}
+
+const instances = /* @__PURE__ */ new Map<string, unknown>()
+
+/**
+ * Create a format of a value. Making an instance of an `Intl` constructor takes tens of microseconds, and a server makes
+ * the formats anew for every request, so the instances are shared between all the formats.
+ * @internal
+ * @param Intl - Constructor of the instances.
+ * @param options - Options of the constructor.
+ * @param getRender - Function that returns the one formatting a value with the instance, `format` of it by default.
+ * @param parse - Function that turns the value into one the instance takes.
+ * @returns The format.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export function intlformat<I, P extends object, O = string, T = unknown>(
+  Intl: IntlConstructor<T>,
+  options: P | undefined,
+  getRender: (instance: T, options?: P) => (value: any) => O = instance => (instance as Formattable<O>).format,
+  parse: (value: I) => unknown = identity
 ) {
-  const options = maybeOptions ?? optionsOrFallback as O | false
-  const fallback = maybeOptions === undefined ? undefined : optionsOrFallback as I
+  const create = (locale: string, options?: P) => {
+    let key = Intl.name + locale
 
-  if (options === false) {
-    return raw(fallback)
-  }
-
-  const fmt = memo((locale: string) => new IntlFormat(locale, options))
-
-  return (ctx: FormatContext, input?: I, overrides?: Partial<O>) => {
-    const value = input ?? fallback
-
-    if (value === undefined) {
-      return value
+    for (const option in options) {
+      key += option + (options[option] as string)
     }
 
-    const locale = ctx.$locale()
+    return getRender(cached(instances, key, () => new Intl(locale, options)) as T, options)
+  }
+  let shownLocale: string | undefined
+  let render: (value: unknown) => O
+  const format = (value: I | Nullish, locale: string, callOptions?: P) => {
+    if (value === undefined || value === null) {
+      return undefined
+    }
 
-    if (overrides) {
-      const merged = {
+    if (callOptions) {
+      return create(locale, {
         ...options,
-        ...overrides
-      }
-
-      return format(new IntlFormat(locale, merged), value, merged)
+        ...callOptions
+      })(parse(value))
     }
 
-    return format(fmt(locale), value, options)
+    if (locale !== shownLocale) {
+      render = create(shownLocale = locale, options)
+    }
+
+    return render(parse(value))
   }
+
+  format.a = [Intl, options, parse]
+
+  return format as IntlFormat<I, P, O>
+}
+
+/**
+ * Get the formatting function of an instance whose `format` is a plain method.
+ * @internal
+ * @param instance - The instance.
+ * @returns Function that formats a value.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export function bindFormat<T>(instance: { format(value: T): string }) {
+  return (value: T) => instance.format(value)
 }

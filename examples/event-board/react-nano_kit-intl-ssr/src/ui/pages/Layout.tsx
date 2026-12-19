@@ -30,11 +30,11 @@ export function Stores$() {
 }
 
 export function Head$() {
-  const { $locale } = inject(Intl$)
+  const { $shownLocale } = inject(Intl$)
   const [$t] = inject(Messages$)
 
   return [
-    lang($locale),
+    lang($shownLocale),
     title($t.$title),
     meta({
       charSet: 'utf-8'
@@ -49,6 +49,7 @@ export function Head$() {
 export default function Layout() {
   const {
     $locale,
+    $error,
     $loading,
     supportedLocales
   } = useInject(Intl$)
@@ -58,6 +59,7 @@ export default function Layout() {
   } = useInject(User$)
   const [$t] = useInject(Messages$)
   const locale = useSignal($locale)
+  const error = useSignal($error)
   const loading = useSignal($loading)
   const user = useSignal($user)
   const t = useSignal($t)
@@ -103,6 +105,12 @@ export default function Layout() {
 
       <footer className='footer'>
         <div className='container footer__inner'>
+          {error && (
+            <div className='notice notice_error'>
+              {error}
+            </div>
+          )}
+
           <div className='locale-field'>
             <span>{t.language}</span>
 

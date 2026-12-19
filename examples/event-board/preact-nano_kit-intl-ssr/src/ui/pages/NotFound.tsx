@@ -7,18 +7,18 @@ import {
   title
 } from '@nano_kit/preact-router'
 import { inject } from '@nano_kit/store'
-import { text } from '@nano_kit/intl'
+import { string } from '@nano_kit/intl'
 import { Intl$ } from '#src/stores/intl'
 
 function Messages$() {
   const { messages } = inject(Intl$)
 
   return messages('notFound', {
-    pageTitle: text(),
-    eyebrow: text(),
-    title: text(),
-    description: text(),
-    backToEvents: text()
+    pageTitle: string(),
+    eyebrow: string(),
+    title: string(),
+    description: string(),
+    backToEvents: string()
   })
 }
 
@@ -37,9 +37,20 @@ export function Head$() {
 }
 
 export default function NotFoundPage() {
-  const [$t, $messagesPending] = useInject(Messages$)
+  const [$t, $messagesError, $messagesPending] = useInject(Messages$)
   const t = useSignal($t)
+  const messagesError = useSignal($messagesError)
   const messagesPending = useSignal($messagesPending)
+
+  if (messagesError) {
+    return (
+      <section className='page message-block' aria-busy={messagesPending}>
+        <div className='notice notice_error'>
+          {messagesError}
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section

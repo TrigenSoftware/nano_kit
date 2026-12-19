@@ -13,8 +13,8 @@ import { Tabs, TabItem, Code } from '@astrojs/starlight/components'
 `@nano_kit/intl` is a lightweight internationalization library for [@nano_kit/store](/store). It keeps translations reactive, lets message types flow from translation data, and composes small formatters instead of introducing a separate message syntax runtime.
 
 - **Reactive**. Locale changes update messages through [@nano_kit/store](/store) signals.
-- **Type-safe**. Message schemas are checked against translation namespace data.
-- **Composable**. Build messages from formats like `text`, `params`, `plural`, `match`, `number`, and `datetime`.
+- **Type-safe**. Message schemes are checked against translation namespace data.
+- **Composable**. Build messages from formats like `string`, `params`, `plural`, `match`, `number`, and `datetime`.
 - **Tree-shakeable**. Import only the formats your app uses.
 - **SSR-ready**. Use [@nano_kit/query](/query) for cached translation loading and dehydration.
 
@@ -47,7 +47,7 @@ import {
   intl,
   params,
   plural,
-  text
+  string
 } from '@nano_kit/intl'
 
 const $locale = signal<'en' | 'de'>('en')
@@ -82,7 +82,7 @@ const { messages } = intl(
 
 const [$t] = messages('common', {
   greeting: params({
-    name: text()
+    name: string()
   }),
   unread: plural('count')
 })

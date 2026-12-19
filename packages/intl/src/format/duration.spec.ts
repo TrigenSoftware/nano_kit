@@ -3,12 +3,9 @@ import {
   expect,
   it
 } from 'vitest'
-import type { FormatContext } from '../types.js'
 import { duration } from './duration.js'
 
-const ctx: FormatContext = {
-  $locale: () => 'en-US'
-}
+const locale = 'en-US'
 const value = {
   hours: 1,
   minutes: 30
@@ -20,13 +17,13 @@ describe('intl', () => {
       it('should format durations using current locale', () => {
         const format = duration()
 
-        expect(format(ctx, value)).toBe('1 hr, 30 min')
+        expect(format(value, locale)).toBe('1 hr, 30 min')
       })
 
-      it('should return undefined for empty input without fallback', () => {
+      it('should return undefined for empty input', () => {
         const format = duration()
 
-        expect(format(ctx)).toBeUndefined()
+        expect(format(undefined, locale)).toBeUndefined()
       })
 
       it('should format durations with Intl.DurationFormat options', () => {
@@ -34,27 +31,7 @@ describe('intl', () => {
           style: 'long'
         })
 
-        expect(format(ctx, value)).toBe('1 hour, 30 minutes')
-      })
-
-      it('should return raw values when options are disabled', () => {
-        const format = duration(false)
-
-        expect(format(ctx, value)).toBe(value)
-      })
-
-      it('should return raw fallback when options are disabled', () => {
-        const format = duration(value, false)
-
-        expect(format(ctx)).toBe(value)
-      })
-
-      it('should format fallback values', () => {
-        const format = duration(value, {
-          style: 'long'
-        })
-
-        expect(format(ctx)).toBe('1 hour, 30 minutes')
+        expect(format(value, locale)).toBe('1 hour, 30 minutes')
       })
     })
   })

@@ -4,195 +4,149 @@ import {
   identity,
   isFunction
 } from '@nano_kit/store'
-import type { FormatContext } from '../types.js'
+import type {
+  Nullish,
+  UnionToIntersection
+} from '../utils.type.js'
 import type {
   AnyFormat,
-  FnWithParams,
-  Format,
-  MessageFormat,
   FormatsInput,
-  UnionToIntersection,
-  ParamsOf
-} from './types.js'
+  MessageFormat,
+  TextFormat,
+  TextValues
+} from './format.type.js'
+import {
+  createMessage,
+  getTemplate
+} from './message.js'
 
-type CaseParams<F> = F extends AnyFormat<infer O> ? ParamsOf<O> : {}
-
-export type MatchParams<
-  K extends string,
-  B extends Partial<Record<string, AnyFormat>>
-> = {
-  [P in K]: Signalish<number | string>
-} & UnionToIntersection<CaseParams<B[keyof B]>>
-
-export type ArgMatchFn = FnWithParams<Signalish<number | string>>
-
-export type MatchFn<
-  K extends string,
-  B extends Partial<Record<string, AnyFormat>>
-> = FnWithParams<MatchParams<K, B> | Signalish<number | string>>
-
-export type CasesFn<
-  K extends string,
-  B extends Partial<Record<string, AnyFormat>>
-> = ((
-  ctx: FormatContext,
-  input: FormatsInput<B> | undefined,
-  resolvedCases: Record<string, string | undefined | MatchFn<K, B>>
-) => void) & {
-  s: true
-}
-
-// A case renders text: tags of a rich message are mapped around the whole message, `rich(tags, match(...))`
-type CaseFormat = AnyFormat<string | undefined | FnWithParams<any>>
-
-type GetKey = (
-  param: any,
-  locale: string,
-  cases: Record<string, unknown>
-) => string
+export type CasesFormats = Partial<Record<string, TextFormat>>
 
 /**
- * Creates a reusable cases resolver for `match`.
- * @param cases - Case formatters keyed by possible resolved values.
- * @returns Resolver that formats all cases for the current context and translation input.
+ * Values that pick a case and fill the placeholders of the cases.
+ */
+export type MatchValues<K extends string, C extends CasesFormats, T = string | number> = {
+  [P in K]: Signalish<T>
+} & UnionToIntersection<TextValues<C[keyof C]>>
+
+/**
+ * Formats of cases, made by `cases` or `forms`.
+ */
+export interface Cases<C extends CasesFormats> {
+  f: C
+}
+
+/**
+ * Function that picks a case.
+ */
+export type GetKey = (value: any, locale: string, cases: Record<string, unknown>) => string | number
+
+/**
+ * Give formats to the cases of `match`.
+ * @param formats - Formats of texts by the values of the parameter.
+ * @returns Formats for `match`.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function cases<
-  const K extends string,
-  const B extends Partial<Record<string, CaseFormat>>
->(
-  cases: B
-): CasesFn<K, B> {
-  const entries = Object.entries(cases)
-  const fn = ((ctx, input, resolvedCases) => {
-    for (const [key, format] of entries) {
-      resolvedCases[key] = format!(ctx, input?.[key]) as string | undefined | MatchFn<K, B>
-    }
-  }) as CasesFn<K, B>
-
-  fn.s = true
-
-  return fn
+export function cases<const C extends CasesFormats>(formats: C): Cases<C> {
+  return {
+    f: formats
+  }
 }
 
 /**
- * Creates a case key resolver that falls back to a known case when the parameter value is missing.
- * @param key - Case key used when the parameter value does not exist in resolved cases.
- * @returns Resolver that keeps existing case keys and falls back to `key` for unknown values.
+ * Pick a case by the value, or a default one for a value without a case.
+ * @param key - Key of the default case.
+ * @returns Function for `match` that picks a case.
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function other(key: string): GetKey {
-  return (param: string, _, cases) => (param in cases ? param : key)
+  return (value: string, _, cases) => (value in cases ? value : key)
 }
 
 /**
- * Creates a formatter that selects one case by parameter value.
- * @param param - Parameter name used to select a case and replace `{param}` placeholders.
- * @param getKey - Optional resolver used to map the parameter value to a case key.
- * @returns Formatter that resolves cases and returns a parameterized message function.
- */
-export function match<
-  const K extends string,
-  const B extends Partial<Record<string, AnyFormat>>
->(
-  param: K,
-  getKey?: GetKey
-): MessageFormat<
-  FormatsInput<B> | string,
-  MatchFn<K, B>
->
-
-/**
- * Creates a formatter that selects one case by parameter value.
- * @param param - Parameter name used to select a case and replace `{param}` placeholders.
- * @param cases - Case formatters keyed by possible resolved values.
- * @param getKey - Optional resolver used to map the parameter value to a case key.
- * @returns Formatter that resolves cases and returns a parameterized message function.
- */
-export function match<
-  const K extends string,
-  const B extends Partial<Record<string, AnyFormat>>
->(
-  param: K,
-  cases?: CasesFn<K, B>,
-  getKey?: GetKey
-): MessageFormat<
-  FormatsInput<B> | string,
-  MatchFn<K, B>
->
-
-/**
- * Creates a formatter that selects one case by parameter value.
- * @param param - Parameter name used to select a case and replace `{param}` placeholders.
- * @param cases - Case formatters keyed by possible resolved values.
- * @param getKey - Optional resolver used to map the parameter value to a case key.
- * @returns Formatter that resolves cases and returns a parameterized message function.
+ * Create a format that picks one of the texts by a value.
+ * @internal
+ * @param param - Name of the parameter.
+ * @param casesOrGetKey - Formats of the texts, or the function that picks the case.
+ * @param getKey - Function that picks the case.
+ * @param format - Format of the `{param}` placeholder.
+ * @returns The format.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function match<
-  const K extends string,
-  const B extends Partial<Record<string, AnyFormat>>
->(
-  param: K,
-  casesOrGetKey?: CasesFn<K, B> | GetKey & {
-    s?: never
-  },
-  maybeGetKey?: GetKey
-): Format<
-  FormatsInput<B> | string,
-  MatchFn<K, B>
-> {
-  const valuePattern = new RegExp(`{${param}}`, 'gi')
-  // A function puts the value in as it is: a string would read `$&` or `$'` in it as patterns
-  const fill = (text: string, value: unknown) => text.replace(valuePattern, () => value as string)
-  let cases: CasesFn<K, B> | undefined
-  let getKey: GetKey
+export function pick(
+  param: string,
+  casesOrGetKey?: Partial<Cases<CasesFormats>> | GetKey,
+  getKey: GetKey = identity,
+  format?: AnyFormat
+): AnyFormat {
+  const pickKey = isFunction(casesOrGetKey) ? casesOrGetKey : getKey
+  // A function has no `f`, so it gives no cases
+  const formats = (casesOrGetKey as Partial<Cases<CasesFormats>> | undefined)?.f
 
-  if (casesOrGetKey?.s) {
-    cases = casesOrGetKey
-    getKey = maybeGetKey ?? identity
-  } else {
-    getKey = maybeGetKey ?? casesOrGetKey ?? identity
-  }
+  return (input: string | Record<string, unknown> | Nullish, locale) => {
+    // One text serves every case
+    const plain = typeof input === 'string' ? input : undefined
+    const texts: Record<string, unknown> = {
+      // No prototype: a value like `constructor` would pick an inherited property
+      // oxlint-disable-next-line trigen/naming-convention
+      __proto__: null,
+      ...plain === undefined && input as object
+    }
 
-  return (ctx, input: FormatsInput<B> | string | undefined) => {
-    const locale = ctx.$locale()
-    const isString = typeof input === 'string'
-    // A surrounding `params` that lists the param replaces its placeholder itself
-    const filled = ctx.f?.[param]
-    // The cases have no prototype, so a value that names an inherited property, as `constructor`
-    // or `__proto__` does, is no case. A string never reaches the lookups below, so it is stored as is
-    const resolvedCases = (
-      isString
-        ? input
-        : {
-          // oxlint-disable-next-line trigen/naming-convention
-          __proto__: null,
-          ...input
+    for (const key in formats) {
+      const message = formats[key]!(plain ?? texts[key], locale)
+
+      // A case without a translation is no case, so that another one is picked
+      if (getTemplate(message)[0] !== undefined) {
+        texts[key] = message
+      }
+    }
+
+    return createMessage((values) => {
+      if (!values) {
+        return [input as string]
+      }
+
+      const message = formats || plain === undefined
+        ? texts[pickKey($get(values[param]), locale, texts)] ?? plain
+        : plain
+      const [text, inner] = getTemplate(message, values)
+
+      return [
+        text,
+        {
+          [param]: format,
+          ...inner
         }
-    ) as unknown as Record<string, string | undefined | FnWithParams<unknown>>
-
-    if (cases && !isString) {
-      cases(ctx, input, resolvedCases)
-    }
-
-    return (params) => {
-      const value = $get(typeof params === 'object' ? params[param] : params)
-      const resolvedCase = isString ? input : resolvedCases[getKey(value, locale, resolvedCases)]
-      const message = isFunction(resolvedCase) ? resolvedCase(params) : resolvedCase
-
-      if (filled) {
-        return message
-      }
-
-      // Inside `rich` the value goes in only after the tags of the message are found, so it is never read as a tag
-      if (ctx.d) {
-        ctx.d.push(piece => fill(piece, value))
-
-        return message
-      }
-
-      return message && fill(message, value)
-    }
+      ]
+    }, locale)
   }
 }
+
+interface Match {
+  /**
+   * Create a format that picks one of the texts by a value.
+   * @param param - Name of the parameter that picks the case and fills the `{param}` placeholder.
+   * @param getKey - Function that picks the case, like `other`. By default the value is the key of the case.
+   * @returns Format that gives a function of the values. A translation can be one text for all the cases.
+   */
+  <const K extends string>(
+    param: K,
+    getKey?: GetKey
+  ): MessageFormat<Partial<Record<string, string>> | string, MatchValues<K, {}>>
+
+  /**
+   * Create a format that picks one of the texts by a value.
+   * @param param - Name of the parameter that picks the case and fills the `{param}` placeholder.
+   * @param cases - Formats of the texts, made by `cases`.
+   * @param getKey - Function that picks the case, like `other`. By default the value is the key of the case.
+   * @returns Format that gives a function of the values. A translation can be one text for all the cases.
+   */
+  <const K extends string, const C extends CasesFormats>(
+    param: K,
+    cases: Cases<C>,
+    getKey?: GetKey
+  ): MessageFormat<FormatsInput<C> | string, MatchValues<K, C>>
+}
+
+export const match = pick as Match

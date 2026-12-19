@@ -1,14 +1,12 @@
 import {
   describe,
   expect,
+  expectTypeOf,
   it
 } from 'vitest'
-import type { FormatContext } from '../types.js'
 import { number } from './number.js'
 
-const ctx: FormatContext = {
-  $locale: () => 'en-US'
-}
+const locale = 'en-US'
 
 describe('intl', () => {
   describe('format', () => {
@@ -16,13 +14,13 @@ describe('intl', () => {
       it('should format numbers using current locale', () => {
         const format = number()
 
-        expect(format(ctx, 1234.5)).toBe('1,234.5')
+        expect(format(1234.5, locale)).toBe('1,234.5')
       })
 
-      it('should return undefined for empty input without fallback', () => {
+      it('should return undefined for empty input', () => {
         const format = number()
 
-        expect(format(ctx)).toBeUndefined()
+        expect(format(undefined, locale)).toBeUndefined()
       })
 
       it('should format numbers with Intl.NumberFormat options', () => {
@@ -31,27 +29,40 @@ describe('intl', () => {
           currency: 'USD'
         })
 
-        expect(format(ctx, 12)).toBe('$12.00')
+        expect(format(12, locale)).toBe('$12.00')
       })
 
-      it('should return raw values when options are disabled', () => {
-        const format = number(false)
+      it('should format a decimal string without losing its precision', () => {
+        const format = number()
 
-        expect(format(ctx, 1234.5)).toBe(1234.5)
+        expect(format('12345678901234567890.5', locale)).toBe('12,345,678,901,234,567,890.5')
       })
 
-      it('should return raw fallback when options are disabled', () => {
-        const format = number(42, false)
+      it('should follow the locale of each call', () => {
+        const format = number()
 
-        expect(format(ctx)).toBe(42)
+        expect(format(1234.5, 'en-US')).toBe('1,234.5')
+        expect(format(1234.5, 'de-DE')).toBe('1.234,5')
+        expect(format(1234.5, 'en-US')).toBe('1,234.5')
       })
 
-      it('should format fallback values', () => {
-        const format = number(42, {
-          minimumFractionDigits: 2
+      it('should override options for one call', () => {
+        const format = number({
+          style: 'currency',
+          currency: 'USD'
         })
 
-        expect(format(ctx)).toBe('42.00')
+        expect(format(12, locale, {
+          currency: 'GBP'
+        })).toBe('£12.00')
+        expect(format(12, locale)).toBe('$12.00')
+      })
+
+      it('should be typed to give a text for a value and undefined for a missing one', () => {
+        const format = number()
+
+        expectTypeOf(format(12, locale)).toEqualTypeOf<string>()
+        expectTypeOf(format(null, locale)).toEqualTypeOf<string | undefined>()
       })
     })
   })

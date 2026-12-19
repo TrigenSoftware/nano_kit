@@ -3,39 +3,27 @@ import {
   computed
 } from '@nano_kit/store'
 
-export const rtlLocales = new Set([
-  'ar', // Arabic
-  'arc', // Aramaic
-  'dv', // Divehi
-  'fa', // Persian
-  'ha', // Hausa
-  'he', // Hebrew
-  'khw', // Khowar
-  'ks', // Kashmiri
-  'ku', // Kurdish
-  'ps', // Pashto
-  'ur', // Urdu
-  'yi' // Yiddish
-])
+export type Direction = 'ltr' | 'rtl'
+
+// Scripts of living languages that run right to left
+const rtlScripts = /Adlm|Arab|Armi|Hebr|Mand|Nkoo|Rohg|Samr|Syrc|Thaa|Yezi/
 
 /**
- * Resolves text direction for a locale.
- * @param locale - BCP 47 locale code.
- * @returns `rtl` for right-to-left languages, otherwise `ltr`.
+ * Get the text direction of a locale by its script: the one it names, as `uz-Arab` does, or the usual one of its language.
+ * @param locale - Locale.
+ * @returns The direction.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function getDirection(locale: string) {
-  const lang = new Intl.Locale(locale).language
-
-  return rtlLocales.has(lang) ? 'rtl' : 'ltr'
+export function getDirection(locale: string): Direction {
+  return rtlScripts.test(new Intl.Locale(locale).maximize().script!) ? 'rtl' : 'ltr'
 }
 
 /**
- * Creates a computed text direction from a locale accessor.
- * @param $locale - Active locale accessor.
- * @returns Signal with `rtl` or `ltr` direction.
+ * Create a signal of the text direction.
+ * @param $locale - Active locale.
+ * @returns Signal of the direction.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function direction<T extends string>($locale: Accessor<T>) {
+export function direction($locale: Accessor<string>) {
   return computed(() => getDirection($locale()))
 }

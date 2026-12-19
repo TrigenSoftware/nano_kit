@@ -2,26 +2,31 @@ import {
   vi,
   describe,
   expect,
+  expectTypeOf,
   it
 } from 'vitest'
 import {
+  effect,
   resolved,
   signal,
   task,
   waitTasks
 } from '@nano_kit/store'
-import type { NamespaceLoader } from './types.js'
-import { IntlContext } from './context.js'
-import { choose } from './format/choose.js'
 import { datetime } from './format/datetime.js'
+import { fallback } from './format/fallback.js'
 import { format } from './format/format.js'
+import { markup } from './format/markup.js'
 import { number } from './format/number.js'
 import { params } from './format/params.js'
+import { plural } from './format/plural.js'
+import { rich } from './format/rich.js'
 import {
-  text,
+  string,
   uppercase
-} from './format/text.js'
+} from './format/string.js'
 import { wrap } from './format/wrap.js'
+import type { NamespaceLoader } from './intl.type.js'
+import { intl } from './intl.js'
 
 interface Translations {
   user: {
@@ -65,16 +70,16 @@ const localeTranslations = {
 }
 
 describe('intl', () => {
-  describe('context', () => {
+  describe('intl', () => {
     describe('loader', () => {
       it('should expose static full data loader state', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
 
         expect(ctx.$loading()).toBe(false)
-        expect(ctx.$error()).toBeUndefined()
+        expect(ctx.$error()).toBeNull()
       })
 
       it('should resolve async full data loader state', async () => {
@@ -82,50 +87,69 @@ describe('intl', () => {
           promise,
           resolve
         } = Promise.withResolvers<Translations>()
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(promise)
         )
 
         expect(ctx.$loading()).toBe(true)
-        expect(ctx.$error()).toBeUndefined()
+        expect(ctx.$error()).toBeNull()
 
         resolve(staticTranslations)
         await promise
 
         expect(ctx.$loading()).toBe(false)
-        expect(ctx.$error()).toBeUndefined()
+        expect(ctx.$error()).toBeNull()
       })
 
-      it('should expose rejected full data loader errors', async () => {
+      it('should expose the message of the error a full data loader is rejected with', async () => {
         const error = new Error('translations failed')
         const {
           promise,
           reject
         } = Promise.withResolvers<Translations>()
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(promise)
         )
 
         expect(ctx.$loading()).toBe(true)
-        expect(ctx.$error()).toBeUndefined()
+        expect(ctx.$error()).toBeNull()
 
         reject(error)
         await promise.catch(() => {})
 
         expect(ctx.$loading()).toBe(false)
-        expect(ctx.$error()).toBe(error)
+        expect(ctx.$error()).toBe('translations failed')
       })
 
-      it('should keep global loader state settled for namespace loaders', () => {
-        const ctx = new IntlContext(
+      it('should expose the message of the error a namespace loader is rejected with', async () => {
+        const promise = Promise.reject(new Error('user failed'))
+        const ctx = intl(
           () => 'en-US',
-          (namespace => resolved(staticTranslations[namespace])) as NamespaceLoader<Translations>
+          (() => resolved(promise)) as NamespaceLoader<Translations>
+        )
+        const [, $error] = ctx.messages('user')
+
+        expect($error()).toBeNull()
+
+        await promise.catch(() => {})
+
+        expect($error()).toBe('user failed')
+      })
+
+      it('should expose an error that is a string already as it is', () => {
+        const $error = signal<string | null>(null)
+        const ctx = intl(
+          () => 'en-US',
+          [signal(staticTranslations), $error, signal(false)]
         )
 
-        expect(ctx.$loading()).toBe(false)
-        expect(ctx.$error()).toBeUndefined()
+        expect(ctx.$error()).toBeNull()
+
+        $error('Offline')
+
+        expect(ctx.$error()).toBe('Offline')
       })
 
       it('should resolve async namespace loader state', async () => {
@@ -140,38 +164,34 @@ describe('intl', () => {
           settings: staticTranslations.settings,
           stats: staticTranslations.stats
         }
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           (namespace => resolved(namespaceData[namespace])) as NamespaceLoader<Translations>
         )
-        const [$t, $pending, $error] = ctx.messages('user', {
-          title: text()
+        const [$t, $error, $pending] = ctx.messages('user', {
+          title: string()
         })
 
-        expect(ctx.$loading()).toBe(false)
-        expect(ctx.$error()).toBeUndefined()
         expect($pending()).toBe(true)
-        expect($error()).toBeUndefined()
+        expect($error()).toBeNull()
         expect($t().title).toBeUndefined()
 
         resolve(staticTranslations.user)
         await promise
 
-        expect(ctx.$loading()).toBe(false)
-        expect(ctx.$error()).toBeUndefined()
         expect($pending()).toBe(false)
-        expect($error()).toBeUndefined()
+        expect($error()).toBeNull()
         expect($t().title).toBe('Profile')
       })
 
       it('should react to locale changes in full data loader', () => {
         const $locale = signal<keyof typeof localeTranslations>('en-US')
-        const ctx = new IntlContext(
+        const ctx = intl(
           $locale,
           resolved(() => localeTranslations[$locale()])
         )
         const [$t] = ctx.messages('user', {
-          title: text()
+          title: string()
         })
 
         expect($t().title).toBe('Profile')
@@ -182,7 +202,7 @@ describe('intl', () => {
       })
 
       it('should use the given locale until the first translations load', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(Promise.withResolvers<Translations>().promise)
         )
@@ -191,12 +211,12 @@ describe('intl', () => {
       })
 
       it('should show cached translations read first while they revalidate', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           [signal(localeTranslations['en-US']), signal(undefined), signal(true)] as const
         )
         const [$t] = ctx.messages('user', {
-          title: text()
+          title: string()
         })
 
         expect($t().title).toBe('Profile')
@@ -206,12 +226,12 @@ describe('intl', () => {
         const $locale = signal<keyof typeof localeTranslations>('en-US')
         const $data = signal<Translations | null>(localeTranslations['en-US'])
         const $loading = signal(false)
-        const ctx = new IntlContext(
+        const ctx = intl(
           $locale,
           [$data, signal(undefined), $loading] as const
         )
         const [$user] = ctx.messages('user', {
-          title: text()
+          title: string()
         })
         const [$stats] = ctx.messages('stats', {
           count: number()
@@ -242,7 +262,7 @@ describe('intl', () => {
           resolve
         } = Promise.withResolvers<Translations>()
         const $locale = signal<keyof typeof localeTranslations>('en-US')
-        const ctx = new IntlContext(
+        const ctx = intl(
           $locale,
           resolved(() => ($locale() === 'en-US' ? localeTranslations['en-US'] : promise))
         )
@@ -268,12 +288,12 @@ describe('intl', () => {
         const $locale = signal<keyof typeof localeTranslations>('en-US')
         const $data = signal<Translations | null>(localeTranslations['en-US'])
         const $error = signal<unknown>(undefined)
-        const ctx = new IntlContext(
+        const ctx = intl(
           $locale,
           [$data, $error, signal(false)] as const
         )
         const [$t] = ctx.messages('user', {
-          title: text()
+          title: string()
         })
 
         expect($t().title).toBe('Profile')
@@ -286,15 +306,68 @@ describe('intl', () => {
         expect($t().title).toBe('Profile')
       })
 
+      it('should keep the previous locale when the promise of the next one is rejected', async () => {
+        const $locale = signal('en-US')
+        const loader = resolved(() => (
+          $locale() === 'en-US'
+            ? Promise.resolve(staticTranslations)
+            : Promise.reject(new Error('Offline'))
+        ))
+        const ctx = intl($locale, loader)
+        const [$t] = ctx.messages('stats', {
+          count: number()
+        })
+        const off = effect(() => {
+          $t()
+        })
+
+        await waitTasks($t)
+
+        expect($t().count).toBe('1,234.5')
+
+        $locale('de-DE')
+        await waitTasks($t)
+
+        expect(ctx.$error()).toBe('Offline')
+        expect(ctx.$locale()).toBe('en-US')
+        expect($t().count).toBe('1,234.5')
+
+        $locale('en-US')
+        await waitTasks($t)
+
+        expect(ctx.$error()).toBeNull()
+        expect(ctx.$locale()).toBe('en-US')
+        off()
+      })
+
+      it('should switch to the translations that a failed refresh leaves', () => {
+        const $locale = signal('en-US')
+        const $data = signal<Translations>(localeTranslations['en-US'])
+        const $error = signal<unknown>()
+        const ctx = intl($locale, [$data, $error, signal(false)])
+        const [$t] = ctx.messages('user', {
+          title: string()
+        })
+
+        expect($t().title).toBe('Profile')
+
+        $error(new Error('Offline'))
+        $locale('de-DE')
+        $data(localeTranslations['de-DE'])
+
+        expect($t().title).toBe('Profil')
+        expect(ctx.$locale()).toBe('de-DE')
+      })
+
       it('should wait for the translations while they load', async () => {
         const $data = signal<Translations | null>(null)
         const $loading = signal(false)
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           [$data, signal(undefined), $loading] as const
         )
         const [$t] = ctx.messages('user', {
-          title: text()
+          title: string()
         })
 
         expect($t().title).toBeUndefined()
@@ -314,23 +387,74 @@ describe('intl', () => {
 
         expect($t().title).toBe('Profile')
       })
+
+      it('should keep the previous locale of a namespace until its translations load', async () => {
+        const {
+          promise,
+          resolve
+        } = Promise.withResolvers<Translations['stats']>()
+        const $locale = signal<keyof typeof localeTranslations>('en-US')
+        const ctx = intl(
+          $locale,
+          ((namespace: keyof Translations) => resolved(() => {
+            const locale = $locale()
+
+            return namespace === 'stats' && locale === 'de-DE' ? promise : localeTranslations[locale][namespace] as Translations['stats']
+          })) as NamespaceLoader<Translations>
+        )
+        const [$user] = ctx.messages('user', {
+          title: string()
+        })
+        const [$stats, , $pending] = ctx.messages('stats', {
+          count: number(),
+          amount: format(number())
+        })
+
+        expect($user().title).toBe('Profile')
+        expect($stats().count).toBe('1,234.5')
+
+        $locale('de-DE')
+
+        expect(ctx.$locale()).toBe('de-DE')
+        expect($user().title).toBe('Profil')
+        expect($pending()).toBe(true)
+        expect($stats().count).toBe('1,234.5')
+        expect($stats().amount(0.5)).toBe('0.5')
+
+        resolve(localeTranslations['de-DE'].stats)
+        await promise
+
+        expect($pending()).toBe(false)
+        expect($stats().count).toBe('1.234,5')
+        expect($stats().amount(0.5)).toBe('0,5')
+      })
+
+      it('should be typed to have no common state with a namespace loader', () => {
+        const ctx = intl(
+          () => 'en-US',
+          (namespace => resolved(staticTranslations[namespace])) as NamespaceLoader<Translations>
+        )
+
+        expectTypeOf(ctx).not.toHaveProperty('$loading')
+        expectTypeOf(ctx).not.toHaveProperty('$error')
+      })
     })
 
     describe('messages', () => {
       it('should create formatted messages from static full data loader', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
-        const [$t, $pending, $error] = ctx.messages('user', {
-          title: text(),
+        const [$t, $error, $pending] = ctx.messages('user', {
+          title: string(),
           greeting: params({
-            name: text()
+            name: string()
           })
         })
 
         expect($pending()).toBe(false)
-        expect($error()).toBeUndefined()
+        expect($error()).toBeNull()
         expect($t().title).toBe('Profile')
         expect($t().greeting({
           name: 'Ada'
@@ -338,29 +462,29 @@ describe('intl', () => {
       })
 
       it('should create fallback messages from missing values', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
-        const [$t, $pending, $error] = ctx.messages('settings', {
-          title: text('Fallback'),
-          missing: text('Missing')
+        const [$t, $error, $pending] = ctx.messages('settings', {
+          title: fallback(string(), 'Fallback'),
+          missing: fallback(string(), 'Missing')
         })
 
         expect($pending()).toBe(false)
-        expect($error()).toBeUndefined()
+        expect($error()).toBeNull()
         expect($t().title).toBe('Settings')
         expect($t().missing).toBe('Missing')
       })
 
       it('should warn about a missing message', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
         const [$t] = ctx.messages('settings', {
-          missing: text('Missing')
+          missing: fallback(string(), 'Missing')
         })
 
         expect($t().missing).toBe('Missing')
@@ -368,9 +492,71 @@ describe('intl', () => {
         warn.mockRestore()
       })
 
+      it('should warn about a missing message with values', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const ctx = intl(
+          () => 'en-US',
+          resolved(staticTranslations)
+        )
+        const [$t] = ctx.messages('settings', {
+          plants: plural('count')
+        })
+
+        expect($t().plants({
+          count: 2
+        })).toBeUndefined()
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('"settings.plants" for locale "en-US"'))
+        warn.mockRestore()
+      })
+
+      it('should warn about a missing message inside a format that renders it', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const ctx = intl(
+          () => 'en-US',
+          resolved(staticTranslations)
+        )
+        const greeting = params({
+          name: string()
+        })
+        const [$t] = ctx.messages('settings', {
+          tags: rich({}, greeting),
+          html: markup({}, greeting),
+          upper: uppercase(greeting)
+        })
+
+        expect($t().html({
+          name: 'Ada'
+        })).toBeUndefined()
+        expect(warn.mock.calls.map(([message]) => (message as string).match(/"(.+?)"/)![1])).toEqual([
+          'settings.tags',
+          'settings.html',
+          'settings.upper'
+        ])
+        warn.mockRestore()
+      })
+
+      it('should not warn before the translations load', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const ctx = intl(
+          () => 'en-US',
+          resolved(Promise.withResolvers<Translations>().promise)
+        )
+        const [$t] = ctx.messages('settings', {
+          title: string(),
+          plants: plural('count')
+        })
+
+        expect($t().title).toBeUndefined()
+        expect($t().plants({
+          count: 2
+        })).toBeUndefined()
+        expect(warn).not.toHaveBeenCalled()
+        warn.mockRestore()
+      })
+
       it('should not warn about a formatter message', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
@@ -383,18 +569,18 @@ describe('intl', () => {
         warn.mockRestore()
       })
 
-      it('should not warn about a chosen message', () => {
+      it('should not warn about a message of several formats of the call', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
         const [$t] = ctx.messages('settings', {
-          number: choose({
-            integer: number({
+          number: wrap({
+            integer: format(number({
               maximumFractionDigits: 0
-            }),
-            decimal: number()
+            })),
+            decimal: format(number())
           }, (t, value: number) => (value > 1000 ? t.integer(value) : t.decimal(value)))
         })
 
@@ -406,7 +592,7 @@ describe('intl', () => {
 
       it('should not warn about a wrapped formatter message', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
@@ -421,7 +607,7 @@ describe('intl', () => {
 
       it('should not warn about an uppercased formatter message', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
@@ -438,18 +624,18 @@ describe('intl', () => {
       })
 
       it('should expose raw messages from partial scheme', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
-        const [$t, $pending, $error] = ctx.messages('user', {
+        const [$t, $error, $pending] = ctx.messages('user', {
           greeting: params({
-            name: text()
+            name: string()
           })
         })
 
         expect($pending()).toBe(false)
-        expect($error()).toBeUndefined()
+        expect($error()).toBeNull()
         expect($t().title).toBe('Profile')
         expect($t.$title()).toBe('Profile')
         expect($t().greeting({
@@ -461,58 +647,58 @@ describe('intl', () => {
       })
 
       it('should expose raw messages from empty scheme', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
-        const [$t, $pending, $error] = ctx.messages('settings')
+        const [$t, $error, $pending] = ctx.messages('settings')
 
         expect($pending()).toBe(false)
-        expect($error()).toBeUndefined()
+        expect($error()).toBeNull()
         expect($t().title).toBe('Settings')
         expect($t.$title()).toBe('Settings')
       })
 
       it('should create computed messages without translation values', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
-        const [$t, $pending, $error] = ctx.messages('settings', {
-          title: text(),
+        const [$t, $error, $pending] = ctx.messages('settings', {
+          title: string(),
           number: format(number())
         })
 
         expect($pending()).toBe(false)
-        expect($error()).toBeUndefined()
+        expect($error()).toBeNull()
         expect($t().title).toBe('Settings')
         expect($t().number(1234.5)).toBe('1,234.5')
       })
 
       it('should create formatted messages from static namespace loader', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           (namespace => resolved(staticTranslations[namespace])) as NamespaceLoader<Translations>
         )
-        const [$t, $pending, $error] = ctx.messages('user', {
-          title: text()
+        const [$t, $error, $pending] = ctx.messages('user', {
+          title: string()
         })
 
         expect($pending()).toBe(false)
-        expect($error()).toBeUndefined()
+        expect($error()).toBeNull()
         expect($t().title).toBe('Profile')
       })
 
       it('should expose signal props and param shortcuts', () => {
         const $locale = signal<keyof typeof localeTranslations>('en-US')
-        const ctx = new IntlContext(
+        const ctx = intl(
           $locale,
           resolved(() => localeTranslations[$locale()])
         )
         const [$t] = ctx.messages('user', {
-          title: text(),
+          title: string(),
           greeting: params({
-            name: text()
+            name: string()
           })
         })
 
@@ -530,7 +716,7 @@ describe('intl', () => {
       })
 
       it('should subscribe a param shortcut of a formatter message to a signal', () => {
-        const ctx = new IntlContext(
+        const ctx = intl(
           () => 'en-US',
           resolved(staticTranslations)
         )
@@ -549,7 +735,7 @@ describe('intl', () => {
 
       it('should keep call options as the value and locale of a shortcut change', () => {
         const $locale = signal('en-US')
-        const ctx = new IntlContext($locale, resolved(staticTranslations))
+        const ctx = intl($locale, resolved(staticTranslations))
         const [$t] = ctx.messages('settings', {
           amount: format(number({
             minimumFractionDigits: 1
@@ -576,7 +762,7 @@ describe('intl', () => {
       })
 
       it('should follow signals and accessors in the options of a formatter shortcut', () => {
-        const ctx = new IntlContext(() => 'en-US', resolved(staticTranslations))
+        const ctx = intl(() => 'en-US', resolved(staticTranslations))
         const [$t] = ctx.messages('settings', {
           amount: format(number({
             style: 'currency',
@@ -604,9 +790,88 @@ describe('intl', () => {
         expect($t().amount(12)).toBe('$12.00')
       })
 
+      it('should expose messages named as properties of a function', () => {
+        const ctx = intl(() => 'en-US', resolved({
+          plant: {
+            name: 'Plant {name}',
+            length: 'Height {length}'
+          }
+        }))
+        const [$t] = ctx.messages('plant', {
+          name: params({
+            name: string()
+          }),
+          length: params({
+            length: number()
+          })
+        })
+
+        expect($t.name({
+          name: 'Monstera'
+        })()).toBe('Plant Monstera')
+        expect($t.length({
+          length: 1200
+        })()).toBe('Height 1,200')
+        expect($t.$name()({
+          name: 'Monstera'
+        })).toBe('Plant Monstera')
+      })
+
+      it('should return the same signal of a message', () => {
+        const ctx = intl(() => 'en-US', resolved(staticTranslations))
+        const [$t] = ctx.messages('user')
+
+        expect($t.$title).toBe($t.$title)
+      })
+
+      it('should not be taken for a promise', async () => {
+        const ctx = intl(() => 'en-US', resolved(staticTranslations))
+        const [$t] = ctx.messages('user')
+
+        expect(await $t).toBe($t)
+      })
+
+      it('should be listened as a signal', () => {
+        const $locale = signal<keyof typeof localeTranslations>('en-US')
+        const ctx = intl($locale, resolved(() => localeTranslations[$locale()]))
+        const [$t] = ctx.messages('user')
+        const titles: (string | undefined)[] = []
+        const stop = effect(() => {
+          titles.push($t().title)
+        })
+
+        $locale('de-DE')
+        stop()
+
+        expect(titles).toEqual(['Profile', 'Profil'])
+      })
+
+      it('should be typed by the scheme and the translations', () => {
+        const ctx = intl(() => 'en-US', resolved(staticTranslations))
+        const [$t] = ctx.messages('user', {
+          greeting: params({
+            name: string()
+          }),
+          amount: format(number())
+        })
+
+        expectTypeOf($t().title).toEqualTypeOf<string | undefined>()
+        expectTypeOf($t.$title()).toEqualTypeOf<string | undefined>()
+        expectTypeOf($t().greeting({
+          name: 'Ada'
+        })).toEqualTypeOf<string | undefined>()
+        expectTypeOf($t.amount(12)()).toEqualTypeOf<string>()
+        expectTypeOf($t.amount(null)()).toEqualTypeOf<string | undefined>()
+        expectTypeOf($t).not.toHaveProperty('title')
+        ctx.messages('stats', {
+          // @ts-expect-error the count is a number, not a text
+          count: string()
+        })
+      })
+
       it('should react to locale changes in message formats', () => {
         const $locale = signal('en-US')
-        const ctx = new IntlContext(
+        const ctx = intl(
           $locale,
           resolved(staticTranslations)
         )

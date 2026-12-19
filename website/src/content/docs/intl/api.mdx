@@ -8,13 +8,13 @@ sidebar:
   order: 3
 ---
 
-This page describes the public building blocks exported by `@nano_kit/intl`: context helpers, message formats, translation utilities, and common composition patterns.
+This page describes the public building blocks exported by `@nano_kit/intl`: the `intl` function, message formats, translation utilities, and common composition patterns.
 
-## Context
+## Setup
 
 ### `intl($locale, loader)`
 
-Creates an internationalization context with a bound `messages` method.
+Creates internationalization of an app with a bound `messages` method.
 
 ```ts
 import { intl } from '@nano_kit/intl'
@@ -25,24 +25,41 @@ const { messages, $loading, $error } = intl(
 )
 ```
 
-The loader can return full translation data or load namespaces on demand.
+The loader is either the data of [all the translations of a locale](/intl/core-concepts/#full-data-loader) or a function that [loads one namespace](/intl/core-concepts/#namespace-loader). `$loading` and `$error` describe the load of a whole locale, so with a namespace loader they are not there: each namespace returns its own. `$error` is the message of the error, or `null`, whatever the loader rejects with.
 
 ### `messages(namespace, scheme?)`
 
-Creates reactive messages for a namespace.
+Creates reactive messages of a namespace.
 
 ```ts
-const [$t, $pending, $error] = messages('home', {
-  title: text(),
+const [$t, $error, $pending] = messages('home', {
   attendees: plural('count')
 })
 ```
 
-## Basic Formats
+The tuple has the order of [`resolved`](/store/advanced/#async-state) and of [queries](/query/core-concepts/#query). A key without a format gives its translation as it is.
 
-### `raw(fallback?)`
+## Formats
 
-Returns the input value as-is. Use it for objects, arrays, dictionaries, or values that do not need formatting.
+A format formats what stands in its place: in a scheme it is the translation, in `params` the value of the placeholder, and in `format` the value of the call. The same `number()` works in all the three.
+
+### `string()`
+
+Gives a text as it is.
+
+```ts
+const [$t] = messages('home', {
+  greeting: params({
+    name: string()
+  })
+})
+```
+
+In a scheme it is needed only for [anonymous translations](/intl/core-concepts/#anonymous-translation-data), to declare the type of a message.
+
+### `raw<T>()`
+
+Gives any value as it is. Use it for objects, arrays, dictionaries, or values that do not need formatting.
 
 ```ts
 const [$t] = messages('home', {
@@ -52,33 +69,46 @@ const [$t] = messages('home', {
 $t().categories?.conference
 ```
 
-### `text(fallback?)`
+### `fallback(format, value)`
 
-Formats string messages and optional string fallbacks.
+Takes a value in place of a missing one, `null` or `undefined`. It goes around any format, and the message is typed to be always there.
 
 ```ts
 const [$t] = messages('layout', {
-  title: text('Untitled')
+  title: fallback(string(), 'Untitled'),
+  greeting: params({
+    name: fallback(string(), 'Guest')
+  }),
+  price: format(fallback(number(), 0))
 })
 
 $t().title
-// string | 'Untitled'
+// 'Untitled' until the translation loads
+
+$t().greeting({})
+// 'Hello, Guest!'
+
+$t().price(null)
+// '0'
 ```
 
 ### `uppercase(format)`, `lowercase(format)`, `capitalize(format)`
 
-Transforms text formatter output with the active locale.
+Change the case of a text by the rules of the locale.
 
 ```ts
 const [$t] = messages('home', {
-  title: capitalize(text())
+  month: format(capitalize(datetime({
+    month: 'long'
+  })))
 })
 
-$t().title
-// 'Hello'
+// In French
+$t().month(new Date('2024-12-01'))
+// 'Décembre'
 ```
 
-A message function, like one of `params` or `plural`, is transformed as it renders, values included.
+A message function, like one of `params` or `plural`, is changed as it renders, values included.
 
 ```ts
 const translations = {
@@ -89,7 +119,7 @@ const translations = {
 
 const [$t] = messages('home', {
   greeting: uppercase(params({
-    name: text()
+    name: string()
   }))
 })
 
@@ -99,27 +129,30 @@ $t().greeting({
 // 'HELLO, ADA'
 ```
 
-## Parameterized Messages
+To leave the values as they are, or to put tags around, change the case of the text alone: `params({ name: string() }, uppercase(string()))`. The names of placeholders and tags keep their case.
 
-### `params(params, preformat?)`
+## Messages With Values
+
+### `params(params, format?)`
 
 Replaces `{name}` placeholders with formatted values.
 
 ```ts
 const [$t] = messages('home', {
   greeting: params({
-    name: text()
+    name: string()
   })
 })
 
 $t().greeting({
   name: 'Ada'
 })
+// 'Hello, Ada!'
 ```
 
-If a formatter returns `undefined`, `params` replaces just that placeholder with an empty string. For example, `Hello {name}!` becomes `Hello !` when the name is missing. Use `text('Guest')` to show `Hello Guest!` instead.
+A placeholder without a value becomes an empty string: `Hello, {name}!` gives `Hello, !`, and in development a warning names the value. Use `fallback(string(), 'Guest')` to show `Hello, Guest!` instead.
 
-`params` can preformat another formatter before replacing placeholders. That makes it possible to share parameters across nested formats.
+The second argument is a format of the text to fill, like `plural` or `match`. The message takes the values of both.
 
 ```ts
 const translations = {
@@ -133,11 +166,8 @@ const translations = {
 
 const [$t] = messages('home', {
   mailbox: params({
-    name: text()
-  }, plural('count', forms({
-    one: text(),
-    other: text()
-  })))
+    name: string()
+  }, plural('count'))
 })
 
 $t().mailbox({
@@ -147,48 +177,46 @@ $t().mailbox({
 // 'Ada has 2 messages'
 ```
 
-## Callable Formatter Messages
-
 ### `format(type)`
 
-Use `format()` when the message should format an application value instead of formatting a value from translation data. It binds another format to the current locale and returns a callable message.
+Use `format()` when the message formats a value of the app instead of a translation. It gives a function of the value in the locale shown.
 
 ```ts
 const [$t] = messages('home', {
-  formatPrice: format(number({
+  price: format(number({
     style: 'currency',
     currency: 'USD'
   })),
-  eventDate: format(capitalize(datetime({
+  eventDate: format(datetime({
     dateStyle: 'medium',
     timeZone: 'UTC'
-  })))
+  }))
 })
 
-$t().formatPrice(12)
+$t().price(12)
 // '$12.00'
 
 $t().eventDate(new Date('2024-01-02T00:00:00.000Z'))
 // 'Jan 2, 2024'
 ```
 
-An Intl formatter accepts a second argument that overrides the scheme options for one call. Each option can be a value, a signal or an accessor. A direct call reads the current values.
+The function of an Intl format takes a second argument that overrides the options of the scheme for one call. Each option can be a value, a signal or an accessor.
 
 ```ts
-$t().formatPrice(12, { currency: 'GBP' })
+$t().price(12, { currency: 'GBP' })
 // '£12.00'
 
-$t().formatPrice(12)
+$t().price(12)
 // '$12.00'
 ```
 
-The reactive shortcut tracks both the input and the options. When an API sends an integer amount and a decimal precision, use an accessor to scale the amount. Setting both fraction limits preserves the API's precision even when the currency changes.
+The reactive shortcut follows both the value and the options. When an API sends an integer amount and a decimal precision, use an accessor to scale the amount. Setting both fraction limits preserves the API's precision even when the currency changes.
 
 ```ts
 const $amount = signal(1250)
 const $decimal = signal(2)
 const $currency = signal('GBP')
-const $price = $t.formatPrice(() => $amount() / 10 ** $decimal(), {
+const $price = $t.price(() => $amount() / 10 ** $decimal(), {
   currency: $currency,
   minimumFractionDigits: $decimal,
   maximumFractionDigits: $decimal
@@ -202,11 +230,11 @@ $price()
 // '¥12.50'
 ```
 
-Keep shared options in the scheme. Calls without overrides reuse the Intl instance until the locale changes. A call with overrides creates its own instance.
+The `Intl` instances behind the formats are cached by the locale and the options, so the options of a call create one only the first time.
 
-The formats `number`, `datetime`, `relativetime`, `duration`, `list`, `displayname` and `range` accept overrides. A range takes the options of its number or date formatter. For `displayname`, the scheme supplies the required `type`, so a call can pass just `{ fallback: 'none' }`. Raw formats, including those created with `false`, take only a value.
+The formats `number`, `datetime`, `relativetime`, `duration`, `list`, `displayname` and `range` take options of a call. A range takes the options of its number or date format. For `displayname`, the scheme supplies the required `type`, so a call can pass just `{ fallback: 'none' }`.
 
-The formatter reads a signal or an accessor passed as the value, so the `$t.eventDate($startsAt)` shortcut is a computed message that follows `$startsAt`. A `null` value formats like a missing one, so data that is still loading needs no guard:
+A `null` or `undefined` value gives `undefined`, so data that is still loading needs no guard. The types follow: a message called with a date gives `string`, and one called with `Date | null` gives `string | undefined`.
 
 ```ts
 const $startsAt = signal<Date | null>(null)
@@ -220,111 +248,76 @@ $eventDate()
 // 'Jan 2, 2024'
 ```
 
-### `choose(formats, fn)`
-
-Use `choose()` when the format of a value depends on the value itself, like a recent time shown as relative and an older one as a date. The function receives the formats bound to the active locale, the value of the call and the active locale. Each format accepts the same arguments as it would in `format()`, including per-call Intl options.
-
-```ts
-const [$t] = messages('post', {
-  updated: choose({
-    time: relativetime({
-      numeric: 'auto',
-      smallestUnit: 'minute'
-    }),
-    date: datetime({
-      month: 'short',
-      day: 'numeric'
-    }),
-    year: datetime({
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    })
-  }, (t, date: Date) => {
-    const now = new Date()
-
-    if (now.getTime() - date.getTime() < 60 * 60 * 1000) {
-      return t.time(date)
-    }
-
-    return date.getFullYear() === now.getFullYear() ? t.date(date) : t.year(date)
-  })
-})
-
-$t().updated(post.updatedAt)
-// '5 minutes ago', 'Mar 4' or 'Mar 4, 2020'
-```
-
-Like `format()`, the message reads a signal or an accessor passed as the value, so `$t.updated($updatedAt)` follows `$updatedAt`. A plain object passed instead has each of its values read, for a function that needs several:
-
-```ts
-const [$t] = messages('post', {
-  updated: choose({
-    short: datetime({
-      month: 'short',
-      day: 'numeric'
-    }),
-    long: datetime({
-      dateStyle: 'long'
-    })
-  }, (t, values: { at: Date, compact: boolean }) => (values.compact ? t.short(values.at) : t.long(values.at)))
-})
-
-$t.updated({
-  at: $updatedAt,
-  compact: true
-})
-```
-
 ## Intl Formats
 
-Intl formats can be used inside `params(...)` for translated templates, or wrapped with `format(...)` or `choose(...)` when the value comes from runtime state, API data, or a database.
+An Intl format goes into `params(...)` for a value inside a translated text, or into `format(...)` for a value shown on its own.
 
-A fallback is always passed together with options, for example `number(0, {})` or `datetime(fallback, false)`: a lone argument is always read as options.
-
-### `number(fallback?, options?)`
+### `number(options?)`
 
 Formats numbers with `Intl.NumberFormat`.
 
 ```ts
 const [$t] = messages('stats', {
-  formatCount: format(number({
+  count: format(number({
     maximumFractionDigits: 1
   }))
 })
 
-$t().formatCount(1234.56)
+$t().count(1234.56)
 // '1,234.6'
 ```
 
-### `datetime(fallback?, options?)`
+### `datetime(options?)`
 
-Formats `Date` or timestamp values with `Intl.DateTimeFormat`.
+Formats a `Date`, a timestamp or a date string with `Intl.DateTimeFormat`.
 
 ```ts
 const [$t] = messages('event', {
-  formatDate: format(datetime({
+  date: format(datetime({
     dateStyle: 'medium',
     timeZone: 'UTC'
   }))
 })
 
-$t().formatDate(new Date('2024-01-02T00:00:00.000Z'))
+$t().date(new Date('2024-01-02T00:00:00.000Z'))
 // 'Jan 2, 2024'
 ```
 
-### `relativetime(fallback?, options?)`
+### `range(format)`
+
+Formats a range of values with the options of a format of one value.
+
+```ts
+const [$t] = messages('event', {
+  prices: format(range(number({
+    style: 'currency',
+    currency: 'USD'
+  }))),
+  days: format(range(datetime({
+    dateStyle: 'medium',
+    timeZone: 'UTC'
+  })))
+})
+
+$t().prices([1, 5])
+// '$1.00 – $5.00'
+
+$t().days([event.startsAt, event.endsAt])
+// 'Jan 2 – 5, 2024'
+```
+
+### `relativetime(options?)`
 
 Formats the distance from now to a date, a timestamp or a date string with `Intl.RelativeTimeFormat`, in the largest unit the distance fills: years, months, weeks, days, hours, minutes or seconds.
 
 ```ts
 const [$t] = messages('event', {
-  formatStartsIn: format(relativetime({
+  startsIn: format(relativetime({
     numeric: 'auto'
   }))
 })
 
-$t().formatStartsIn(event.startsAt)
+$t().startsIn(event.startsAt)
 // 'tomorrow' for an event that starts in 30 hours
 ```
 
@@ -332,163 +325,171 @@ $t().formatStartsIn(event.startsAt)
 
 ```ts
 const [$t] = messages('activity', {
-  formatTime: format(relativetime({
+  time: format(relativetime({
     numeric: 'auto',
     smallestUnit: 'minute'
   }))
 })
 
-$t().formatTime(comment.createdAt)
+$t().time(comment.createdAt)
 // 'now', then '5 minutes ago', 'yesterday', 'last week'
 ```
 
 `relativeTo` sets the moment to count from instead of the current time. It takes a signal or an accessor as well, so a message follows a ticking clock, for example one built on [`interval()`](/store/advanced/#interval). A month counts as 30 days and a year as 365: the unit comes from the distance, not from the calendar.
 
-### `duration(fallback?, options?)`
+### `duration(options?)`
 
 Formats duration objects with `Intl.DurationFormat`.
 
 ```ts
 const [$t] = messages('media', {
-  formatRuntime: format(duration({
+  runtime: format(duration({
     style: 'short'
   }))
 })
 
-$t().formatRuntime({
+$t().runtime({
   hours: 1,
   minutes: 30
 })
 // '1 hr, 30 min'
 ```
 
-### `list(fallback?, options?)`
+### `list(options?)`
 
 Formats string iterables with `Intl.ListFormat`.
 
 ```ts
 const [$t] = messages('filters', {
-  formatTags: format(list({
+  tags: format(list({
     type: 'conjunction'
   }))
 })
 
-$t().formatTags(['react', 'ssr', 'signals'])
+$t().tags(['react', 'ssr', 'signals'])
 // 'react, ssr, and signals'
 ```
 
-### `displayname(fallback?, options)`
+### `displayname(options)`
 
-Looks up a name in the active locale with `Intl.DisplayNames`. The required `type` selects the kind of code to look up. It can be `'currency'`, `'region'`, `'language'`, `'script'`, `'calendar'` or `'dateTimeField'`.
+Looks up the name of a code in the active locale with `Intl.DisplayNames`. The required `type` selects the kind of code to look up. It can be `'currency'`, `'region'`, `'language'`, `'script'`, `'calendar'` or `'dateTimeField'`.
 
 ```ts
 const [$t] = messages('priceForm', {
   currencyName: format(displayname({
     type: 'currency'
-  })),
-  countryName: format(displayname('GB', {
-    type: 'region',
-    fallback: 'none'
   }))
 })
 
 // In English
-$t().currencyName('GBP') // 'British Pound'
-$t().countryName(null) // 'United Kingdom'
+$t().currencyName('GBP')
+// 'British Pound'
 ```
 
-The first argument in `displayname('GB', options)` supplies a code when the input is `null` or `undefined`. If a valid code has no name in the locale, the formatter returns the code by default. Set `options.fallback` to `'none'` to return `undefined` in that case. A malformed code throws `RangeError`. Pass `false` as the options to keep the raw code.
+If a valid code has no name in the locale, the format gives the code by default. Set the `fallback` option to `'none'` to get `undefined` in that case. A malformed code throws `RangeError`.
 
-### `range(format, fallback?, options?)`
+## Plural And Match
 
-Formats ranges through an Intl formatter that supports `formatRange`.
+### `plural(param, options?, forms?)`
 
-```ts
-const [$t] = messages('price', {
-  formatAmount: format(range(number, {
-    style: 'currency',
-    currency: 'USD'
-  }))
-})
-
-$t().formatAmount([1, 5])
-// '$1.00 – $5.00'
-```
-
-## Match And Plural
-
-### `plural(param, forms?)`
-
-Matches an LDML plural form with `Intl.PluralRules`. If `forms(...)` is omitted, `plural` reads forms directly from the translation input. A plain string translation serves every form, which suits locales without plural distinctions.
+Picks one of the plural forms by a number and puts the number, formatted in the locale, into the text.
 
 ```ts
+const translations = {
+  home: {
+    attendees: {
+      one: '{count} attendee',
+      other: '{count} attendees'
+    }
+  }
+}
+
 const [$t] = messages('home', {
   attendees: plural('count')
-})
-
-$t().attendees({
-  count: 3
-})
-// '3 going'
-
-/* Also works with the value itself. */
-$t().attendees(3)
-// '3 going'
-```
-
-The value goes into the text as it is. To format it, list it in `params` around `plural`: `plural` still picks the form by the value, and `params` fills in the placeholder. `match` works the same way.
-
-```ts
-const [$t] = messages('home', {
-  attendees: params({
-    count: number()
-  }, plural('count'))
-})
-
-$t().attendees({
-  count: 1284
-})
-// '1,284 going'
-```
-
-Use `forms(...)` when nested forms need their own formatters.
-
-```ts
-const [$t] = messages('home', {
-  attendees: plural('count', forms({
-    one: text('{count} attendee'),
-    other: text('{count} attendees')
-  }))
 })
 
 $t().attendees({
   count: 1
 })
 // '1 attendee'
+
+$t().attendees({
+  count: 1284
+})
+// '1,284 attendees'
 ```
 
-Exact numeric forms are checked before plural rules.
+The forms are the categories of `Intl.PluralRules`: `zero`, `one`, `two`, `few`, `many` and `other`. A form for an exact number goes before them:
+
+```json
+{
+  "guests": {
+    "0": "No guests yet",
+    "one": "{count} guest",
+    "other": "{count} guests"
+  }
+}
+```
+
+A plain string translation serves every form, which suits languages without plural forms.
+
+The options are those of [`number`](#numberoptions) with the `type` of the form. They work on the form and on the number at once, so the text always agrees with the number it shows:
 
 ```ts
 const [$t] = messages('home', {
-  guests: plural('count', forms({
-    0: text('No guests'),
-    one: text('{count} guest'),
-    other: text('{count} guests')
-  }))
+  rating: plural('rating', {
+    minimumFractionDigits: 1
+  }),
+  place: plural('place', {
+    type: 'ordinal'
+  })
 })
 
-$t().guests({
-  count: 0
+$t().rating({
+  rating: 1
 })
-// 'No guests'
+// '1.0 stars', not '1.0 star'
+
+$t().place({
+  place: 2
+})
+// '2nd place'
 ```
 
-### `match(param, cases?)`
+That is why rounding goes into the options of `plural` rather than into `params` around it: a number rounded by `params` can disagree with the form picked for the exact one.
 
-Matches a case by parameter value. If `cases(...)` is omitted, `match` reads cases directly from the translation input. A plain string translation serves every case.
+The options also change how the number looks. A year takes no thousands separator, and keeps the digits of the locale:
 
 ```ts
+const [$t] = messages('home', {
+  since: plural('year', {
+    useGrouping: false
+  })
+})
+
+$t().since({
+  year: 2026
+})
+// 'Since 2026', not 'Since 2,026'
+```
+
+To put the number in as it is, in any locale, list it in `params`, which fills the placeholder in place of `plural`: `params({ year: raw<number>() }, plural('year'))`.
+
+### `match(param, cases?, getKey?)`
+
+Picks one of the texts by a value. The value fills the `{param}` placeholder as it is.
+
+```ts
+const translations = {
+  invite: {
+    message: {
+      male: 'He invited you',
+      female: 'She invited you',
+      other: 'They invited you'
+    }
+  }
+}
+
 const [$t] = messages('invite', {
   message: match('gender')
 })
@@ -496,88 +497,51 @@ const [$t] = messages('invite', {
 $t().message({
   gender: 'female'
 })
-// 'She invited female.'
-
-/* Also works with the value itself. */
-$t().message('female')
-// 'She invited female.'
+// 'She invited you'
 ```
 
-Use `cases(...)` when cases need their own formatters.
+A value without a case gives `undefined`. Use `other(key)` to fall back to a known case:
 
 ```ts
-const [$t] = messages('account', {
-  status: match('status', cases({
-    active: text('Active {status}'),
-    disabled: text('Disabled {status}')
-  }))
+const [$t] = messages('invite', {
+  message: match('gender', other('other'))
 })
-
-$t().status({
-  status: 'active'
-})
-// 'Active active'
 ```
 
-Use `other(key)` when unknown values should fall back to a known case instead of returning `undefined`.
+In place of `other` can be a function of your own. It receives the value, the locale and the texts by their keys, and returns the key of the case:
 
 ```ts
-const [$t] = messages('account', {
-  role: match('role', other('user'))
+const [$t] = messages('home', {
+  greeting: match('hour', hour => (hour < 12 ? 'morning' : 'evening'))
 })
-
-$t().role({
-  role: 'guest'
-})
-// 'User area'
 ```
 
-It also works together with `cases(...)`.
+A plain string translation serves every case.
+
+### `forms(formats)` and `cases(formats)`
+
+Give formats to the forms of `plural` and to the cases of `match`. They are needed when a form or a case is more than a text, like the plural forms inside the cases here:
 
 ```ts
-const [$t] = messages('account', {
-  role: match('role', cases({
-    admin: text(),
-    user: text()
-  }), other('user'))
-})
+const translations = {
+  tasks: {
+    message: {
+      male: {
+        one: 'He has one task',
+        other: 'He has {count} tasks'
+      },
+      female: {
+        one: 'She has one task',
+        other: 'She has {count} tasks'
+      }
+    }
+  }
+}
 
-$t().role({
-  role: 'guest'
-})
-// 'User area'
-```
-
-`match` can compose with `plural` when one case depends on another formatter.
-
-```ts
-const [$t] = messages('tasks', {
-  message: plural('count', forms({
-    one: match('gender'),
-    other: match('gender')
-  }))
-})
-
-$t().message({
-  gender: 'female',
-  count: 3
-})
-// 'She has 3 tasks'
-```
-
-`match` can also wrap `plural` when the translation shape starts with cases and nests forms inside them.
-
-```ts
 const [$t] = messages('tasks', {
   message: match('gender', cases({
-    male: plural('count', forms({
-      one: text('He has one task'),
-      other: text('He has {count} tasks')
-    })),
-    female: plural('count', forms({
-      one: text('She has one task'),
-      other: text('She has {count} tasks')
-    }))
+    male: plural('count'),
+    female: plural('count')
   }))
 })
 
@@ -587,18 +551,28 @@ $t().message({
 })
 // 'She has 3 tasks'
 ```
+
+The other way round works the same: `plural('count', forms({ one: match('gender'), other: match('gender') }))`.
+
+One scheme serves every language: a declared form or case that a translation lacks is skipped, and the next suitable one is picked, as if it had not been declared.
 
 ## Rich Text
 
-### `rich(tags)` / `rich(fallback, tags)`
+### `rich(tags, format?)`
 
-Maps lightweight tags inside translated strings to rich chunks. Self-closing tags like `<br/>` are supported and mapped with empty chunks. Each tag handler also receives an unique index, usable as a key for framework nodes.
+Turns lightweight tags inside a translated text into what their handlers return, and gives the pieces of the text in order.
 
 ```ts
+const translations = {
+  docs: {
+    message: 'Read <link>the docs</link><br/>today'
+  }
+}
+
 const [$t] = messages('docs', {
-  message: rich('Read <link>the docs</link><br/>today', {
-    link: (chunks, i) => <a key={i} href='/docs'>{chunks}</a>,
-    br: (_, i) => <br key={i} />
+  message: rich({
+    link: (chunks, _, index) => <a key={index} href='/docs'>{chunks}</a>,
+    br: (_chunks, _, index) => <br key={index} />
   })
 })
 
@@ -606,58 +580,38 @@ $t().message
 // ['Read ', <a href='/docs'>the docs</a>, <br />, 'today']
 ```
 
-With a preformat, like `params`, `rich` fills values into the message. Tags are read from the message before the values go in, so a value is never read as a tag: `<b>` in a name stays text.
+A handler receives what is inside the tag, the values of the call and the number of the tag in the message, which makes a key for a framework. A self-closing tag has nothing inside. A tag without a handler is dropped, and its text stays.
 
-```ts
-const translations = {
-  home: {
-    welcome: 'Welcome back, <b>{name}</b>!'
-  }
-}
-
-const [$t] = messages('home', {
-  welcome: rich({
-    b: (chunks, i) => <b key={i}>{chunks}</b>
-  }, params({
-    name: text()
-  }))
-})
-
-$t().welcome({
-  name: 'Ada'
-})
-// ['Welcome back, ', <b>Ada</b>, '!']
-```
-
-The preformat gets the whole message, so plural forms and cases fit there too: `plural`, `match` or `params` around them.
+The second argument is a format of the text: `params`, `plural`, `match` or any composition of them. Tags are read before the values go in, so a value is never read as a tag: `<b>` in a name stays text.
 
 ```ts
 const translations = {
   garden: {
     plants: {
-      one: '<b>{count}</b> plant',
-      other: '<b>{count}</b> plants'
+      one: '<b>{name}</b> has {count} plant',
+      other: '<b>{name}</b> has {count} plants'
     }
   }
 }
 
 const [$t] = messages('garden', {
   plants: rich({
-    b: (chunks, i) => <b key={i}>{chunks}</b>
+    b: (chunks, _, index) => <b key={index}>{chunks}</b>
   }, params({
-    count: number()
+    name: string()
   }, plural('count')))
 })
 
 $t().plants({
+  name: 'Ada',
   count: 1284
 })
-// [<b>1,284</b>, ' plants']
+// [<b>Ada</b>, ' has 1,284 plants']
 ```
 
-Tags map around the whole message, so `forms(...)` and `cases(...)` hold text formats and `rich` stays outside them.
+Tags go around the whole message, so `params(...)`, `forms(...)` and `cases(...)` hold formats of a text and `rich` stays outside them.
 
-Each tag handler also gets the values of the call as its third argument, read from signals and not formatted, so a tag can take an attribute from a value the text does not show.
+The values come to a handler read from signals and not formatted, so a tag can take an attribute from a value the text does not show.
 
 ```ts
 const translations = {
@@ -668,10 +622,10 @@ const translations = {
 
 const [$t] = messages('garden', {
   lastUpdate: rich({
-    time: (chunks, i, { date }) => <time key={i} dateTime={date}>{chunks}</time>
+    time: (chunks, { date }, index) => <time key={index} dateTime={date}>{chunks}</time>
   }, params({
-    when: text(),
-    date: text()
+    when: string(),
+    date: string()
   }))
 })
 
@@ -682,31 +636,22 @@ $t().lastUpdate({
 // ['Last update ', <time dateTime='2026-11-08'>14 days ago</time>]
 ```
 
-A message of `plural` or `match` alone also takes the value itself, and then its tag handlers get that value. With `params` around them, they always get an object.
+### `markup(tags, format?)`
 
-### `markup(tags)` / `markup(fallback, tags)`
-
-Maps lightweight tags to strings.
+Does the same with strings: a handler receives the text inside the tag and returns a string, and the message is a string.
 
 ```ts
-const [$t] = messages('docs', {
-  message: markup('Read <strong>the docs</strong>', {
-    strong: chunks => `<strong>${chunks}</strong>`
-  })
-})
+const translations = {
+  home: {
+    welcome: 'Welcome back, <b>{name}</b>!'
+  }
+}
 
-$t().message
-// 'Read <strong>the docs</strong>'
-```
-
-`markup` takes a preformat the same way, and its tag handlers get the values of the call as their second argument. The values land in the string as they are: when the string goes into HTML, escape them in their formats, and in a handler that puts one into an attribute.
-
-```ts
 const [$t] = messages('home', {
   welcome: markup({
-    b: chunks => `<b>${chunks}</b>`
+    b: text => `<b>${text}</b>`
   }, params({
-    name: text()
+    name: string()
   }))
 })
 
@@ -716,28 +661,15 @@ $t().welcome({
 // 'Welcome back, <b>Ada</b>!'
 ```
 
-## Wrapping Messages
+The values land in the string as they are: when the string goes into HTML, escape them in their formats, and in a handler that puts one into an attribute.
+
+## Custom Logic
 
 ### `wrap(format, fn)`
 
-Wraps a message with a function that decides what it renders. The function receives the message as the wrapped format returns it and the active locale. This keeps the logic of how a message renders in the scheme, so every call site renders the same.
+Wraps a message with a function that decides what it renders. This keeps the logic of a message in the scheme, so every call site renders the same.
 
-```ts
-const translations = {
-  post: {
-    title: 'Garden of the week'
-  }
-}
-
-const [$t] = messages('post', {
-  title: wrap(text(), (message, locale) => message?.toLocaleUpperCase(locale))
-})
-
-$t().title
-// 'GARDEN OF THE WEEK'
-```
-
-A message function, like one of `params`, `plural` or `match`, is passed as is, followed by the values of the call read from signals and accessors. The function calls the message with the values it chooses, or returns something else instead. When the message is called with the value itself, the function receives that value.
+The function receives the message, the values of the call read from signals and accessors, and the locale. It calls the message with the values it chooses, or returns something else instead.
 
 ```ts
 const translations = {
@@ -748,8 +680,8 @@ const translations = {
 
 const [$t] = messages('garden', {
   location: wrap(params({
-    city: text(),
-    country: text()
+    city: string(),
+    country: string()
   }), (message, place) => (place.city && place.country ? message(place) : place.city || place.country))
 })
 
@@ -766,17 +698,7 @@ $t().location({
 // 'Kyoto'
 ```
 
-The wrapped message renders only when the function calls it, and a value returned instead is used as is, without placeholder replacement. The values can also change before rendering:
-
-```ts
-const [$t] = messages('garden', {
-  greeting: wrap(params({
-    name: text()
-  }), (message, values) => message({
-    name: values.name?.trim()
-  }))
-})
-```
+The wrapped message renders only when the function calls it, and a value returned instead is used as it is, without placeholder replacement.
 
 The function can take values of another type than the wrapped message does: declare their type, and the message takes these values instead. This fits a value that comes as an object, like a price with its currency:
 
@@ -796,13 +718,64 @@ $t().price({
 // '£12.50'
 ```
 
-For a `format()` message, wrap the format inside it, as with `capitalize`:
+A format that gives a text rather than a message function comes to the function as that text, followed by the locale:
 
 ```ts
-const [$t] = messages('event', {
-  eventDate: format(wrap(datetime({
-    dateStyle: 'medium'
-  }), (message, locale) => message?.toLocaleUpperCase(locale)))
+const [$t] = messages('post', {
+  title: wrap(string(), (title, locale) => title?.toLocaleUpperCase(locale))
+})
+```
+
+### `wrap(formats, fn)`
+
+Wraps several messages with a function that decides which of them renders. Use it when the format of a value depends on the value itself, like a recent time shown as relative and an older one as a date.
+
+```ts
+const [$t] = messages('post', {
+  updated: wrap({
+    ago: format(relativetime({
+      numeric: 'auto',
+      smallestUnit: 'minute'
+    })),
+    date: format(datetime({
+      dateStyle: 'medium'
+    }))
+  }, (t, date: Date) => (Date.now() - date.getTime() < 60 * 60 * 1000 ? t.ago(date) : t.date(date)))
+})
+
+$t().updated(post.updatedAt)
+// '5 minutes ago' or 'Mar 4, 2020'
+```
+
+The message takes a value of the type the function declares, or a signal of it. A plain object has each of its values read, for a function that needs several:
+
+```ts
+$t.updated({
+  at: $updatedAt,
+  compact: true
+})
+```
+
+The formats work as in a scheme: each takes the translation under its key, so one message can choose between several translated texts.
+
+```ts
+const translations = {
+  garden: {
+    plants: {
+      none: 'Your garden is empty',
+      some: {
+        one: '{count} plant',
+        other: '{count} plants'
+      }
+    }
+  }
+}
+
+const [$t] = messages('garden', {
+  plants: wrap({
+    none: string(),
+    some: plural('count')
+  }, (t, values: { count: number }) => (values.count ? t.some(values) : t.none))
 })
 ```
 
@@ -823,7 +796,7 @@ const translations = deflat({
 
 ### `direction($locale)` and `getDirection(locale)`
 
-Use `direction($locale)` when the UI needs to react to left-to-right and right-to-left locales.
+Use `direction($locale)` when the UI needs to react to left-to-right and right-to-left locales. The direction follows the script of the locale: `pa` is left to right, and `pa-Arab` is right to left.
 
 ```ts
 import { direction } from '@nano_kit/intl'

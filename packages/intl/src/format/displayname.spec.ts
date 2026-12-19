@@ -15,9 +15,7 @@ import {
   params
 } from '../index.js'
 
-const ctx = {
-  $locale: () => 'en-US'
-}
+const locale = 'en-US'
 const currency = {
   type: 'currency'
 } as const
@@ -53,40 +51,31 @@ describe('intl', () => {
           languageDisplay: 'standard'
         })
 
-        expect(name(ctx, 'en-GB')).toBe('English (United Kingdom)')
+        expect(name('en-GB', locale)).toBe('English (United Kingdom)')
       })
 
-      it('should return undefined for a missing code without a fallback', () => {
+      it('should return undefined for a missing code', () => {
         const name = displayname(currency)
 
-        expect(name(ctx)).toBeUndefined()
-      })
-
-      it('should format the fallback code for a missing value', () => {
-        const name = format(displayname('GB', {
-          type: 'region'
-        }))(ctx)
-
-        expectTypeOf(name(null)).toEqualTypeOf<string>()
-        expect(name(null)).toBe('United Kingdom')
+        expect(name(undefined, locale)).toBeUndefined()
       })
 
       it('should return the code by default when it has no name', () => {
         const name = displayname(currency)
 
-        expect(name(ctx, 'QZZ')).toBe('QZZ')
+        expect(name('QZZ', locale)).toBe('QZZ')
       })
 
       it('should reflect a fallback override in the result of a direct call', () => {
-        const name = displayname('GBP', currency)
-        const missing = name(ctx, 'QZZ', {
+        const name = displayname(currency)
+        const missing = name('QZZ', locale, {
           fallback: 'none'
         })
 
         expectTypeOf(missing).toEqualTypeOf<string | undefined>()
         expect(missing).toBeUndefined()
-        expectTypeOf(name(ctx, 'QZZ')).toEqualTypeOf<string>()
-        expect(name(ctx, 'QZZ')).toBe('QZZ')
+        expectTypeOf(name('QZZ', locale)).toEqualTypeOf<string>()
+        expect(name('QZZ', locale)).toBe('QZZ')
       })
 
       it('should allow one call to disable the code fallback without repeating the type', () => {
@@ -94,7 +83,7 @@ describe('intl', () => {
           priceForm: {}
         }))
         const [$t] = messages('priceForm', {
-          currencyName: format(displayname('GBP', currency))
+          currencyName: format(displayname(currency))
         })
         const options = {
           fallback: 'none'
@@ -121,23 +110,15 @@ describe('intl', () => {
         expect($t().currencyName('QZZ')).toBe('QZZ')
       })
 
-      it('should distinguish a missing code from a code without a name', () => {
-        const name = displayname('GBP', {
+      it('should return undefined for a code without a name with fallback disabled', () => {
+        const name = displayname({
           type: 'currency',
           fallback: 'none'
         })
 
         expectTypeOf(name).returns.toEqualTypeOf<string | undefined>()
-        expect(name(ctx)).toBe('British Pound')
-        expect(name(ctx, 'QZZ')).toBeUndefined()
-      })
-
-      it('should use a fallback code for an omitted parameter', () => {
-        const message = params({
-          currency: displayname('GBP', currency)
-        })(ctx, 'Currency: {currency}')
-
-        expect(message({})).toBe('Currency: British Pound')
+        expect(name('GBP', locale)).toBe('British Pound')
+        expect(name('QZZ', locale)).toBeUndefined()
       })
 
       it('should leave the surrounding text intact when a code has no name', () => {
@@ -146,7 +127,7 @@ describe('intl', () => {
             type: 'currency',
             fallback: 'none'
           })
-        })(ctx, 'Currency: {currency}')
+        })('Currency: {currency}', locale)
 
         expect(message({
           currency: 'QZZ'
@@ -159,15 +140,7 @@ describe('intl', () => {
           fallback: 'none'
         })
 
-        expect(() => name(ctx, 'GB')).toThrow(RangeError)
-      })
-
-      it('should return the raw code when formatting is disabled', () => {
-        expect(displayname(false)(ctx, 'GBP')).toBe('GBP')
-      })
-
-      it('should return the raw fallback when formatting is disabled', () => {
-        expect(displayname('GBP', false)(ctx)).toBe('GBP')
+        expect(() => name('GB', locale)).toThrow(RangeError)
       })
     })
   })

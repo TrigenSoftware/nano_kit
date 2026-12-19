@@ -8,11 +8,13 @@ import {
   computed,
   signal
 } from '@nano_kit/store'
-import type { FormatContext } from '../types.js'
 import {
   cases,
   match
 } from './match.js'
+import { datetime } from './datetime.js'
+import { fallback } from './fallback.js'
+import { format } from './format.js'
 import { number } from './number.js'
 import {
   forms,
@@ -20,31 +22,30 @@ import {
 } from './plural.js'
 import {
   lowercase,
-  text,
+  string,
   uppercase
-} from './text.js'
+} from './string.js'
 import { markup } from './markup.js'
 import { params } from './params.js'
 import { raw } from './raw.js'
+import { rich } from './rich.js'
 import { wrap } from './wrap.js'
 
-const ctx: FormatContext = {
-  $locale: () => 'en-US'
-}
+const locale = 'en-US'
 
 describe('intl', () => {
   describe('format', () => {
     describe('params', () => {
       it('should replace placeholders with formatted params', () => {
         const format = params({
-          name: text(),
+          name: string(),
           count: number({
             style: 'unit',
             unit: 'day'
           })
         })
 
-        expect(format(ctx, 'Hello {name}, {count} left')({
+        expect(format('Hello {name}, {count} left', locale)({
           name: 'Ada',
           count: 2
         })).toBe('Hello Ada, 2 days left')
@@ -52,75 +53,64 @@ describe('intl', () => {
 
       it('should replace repeated placeholders', () => {
         const format = params({
-          name: text()
+          name: string()
         })
 
-        expect(format(ctx, '{name}, {name}!')({
+        expect(format('{name}, {name}!', locale)({
           name: 'Ada'
         })).toBe('Ada, Ada!')
       })
 
-      it('should replace placeholders in any case', () => {
-        const format = params({
-          name: text()
-        })
-
-        expect(format(ctx, 'Hello {Name}, {NAME}')({
-          name: 'Ada'
-        })).toBe('Hello Ada, Ada')
-      })
-
       it('should leave a placeholder in the value of another param as it is', () => {
         const format = params({
-          city: text(),
-          country: text()
+          city: string(),
+          country: string()
         })
 
-        expect(format(ctx, '{city}, {country}')({
+        expect(format('{city}, {country}', locale)({
           city: '{country}{COUNTRY}',
           country: 'Japan'
         })).toBe('{country}{COUNTRY}, Japan')
       })
 
-      it('should leave its placeholders and hand its fill over to a surrounding rich', () => {
-        const fills: ((text: string) => string)[] = []
+      it('should fill placeholders of any name', () => {
         const format = params({
-          name: text()
+          'user-name': string(),
+          'place.city': string(),
+          имя: string()
         })
 
-        expect(format({
-          ...ctx,
-          d: fills
-        }, 'Hello {name}')({
-          name: 'Ada'
-        })).toBe('Hello {name}')
-        expect(fills.map(fill => fill('Bye {name}'))).toEqual(['Bye Ada'])
+        expect(format('{user-name}, {place.city}, {имя}, { not one }, {}', locale)({
+          'user-name': 'Ada',
+          'place.city': 'London',
+          имя: 'Ада'
+        })).toBe('Ada, London, Ада, { not one }, {}')
       })
 
       it('should use param formatter fallbacks', () => {
         const format = params({
-          name: text('Guest')
+          name: fallback(string(), 'Guest')
         })
 
-        expect(format(ctx, 'Hello {name}')({})).toBe('Hello Guest')
+        expect(format('Hello {name}', locale)({})).toBe('Hello Guest')
       })
 
       it('should read accessor params', () => {
         const format = params({
-          name: text()
+          name: string()
         })
 
-        expect(format(ctx, 'Hello {name}')({
+        expect(format('Hello {name}', locale)({
           name: () => 'Ada'
         })).toBe('Hello Ada')
       })
 
       it('should return undefined for empty input', () => {
         const format = params({
-          name: text()
+          name: string()
         })
 
-        expect(format(ctx)({
+        expect(format(undefined, locale)({
           name: 'Ada'
         })).toBeUndefined()
       })
@@ -128,44 +118,31 @@ describe('intl', () => {
       it('should apply preformat before replacing placeholders', () => {
         const format = params(
           {
-            name: text()
+            name: string()
           },
-          text('Hello {name}')
+          fallback(string(), 'Hello {name}')
         )
 
-        expect(format(ctx)({
+        expect(format(undefined, locale)({
           name: 'Ada'
         })).toBe('Hello Ada')
-      })
-
-      it('should apply preformatted param functions', () => {
-        const format = params(
-          {
-            name: text()
-          },
-          () => params => `Hello {name}, ${String(params.name)}`
-        )
-
-        expect(format(ctx, undefined)({
-          name: 'Ada'
-        })).toBe('Hello Ada, Ada')
       })
 
       it('should compose with plural formatters', () => {
         const format = params(
           {
-            name: text()
+            name: string()
           },
           plural('count', forms({
-            one: text(),
-            other: text()
+            one: string(),
+            other: string()
           }))
         )
 
-        expect(format(ctx, {
+        expect(format({
           one: '{name} has {count} message',
           other: '{name} has {count} messages'
-        })({
+        }, locale)({
           name: 'Ada',
           count: 2
         })).toBe('Ada has 2 messages')
@@ -176,10 +153,10 @@ describe('intl', () => {
           count: number()
         }, plural('count'))
 
-        expect(format(ctx, {
+        expect(format({
           one: '{count} item',
           other: '{count} items'
-        })({
+        }, locale)({
           count: 1284
         })).toBe('1,284 items')
       })
@@ -191,25 +168,25 @@ describe('intl', () => {
           })
         }, plural('count'))
 
-        expect(format(ctx, {
+        expect(format({
           one: '{count} item',
           other: '{count} items'
-        })({
+        }, locale)({
           count: 1
         })).toBe('1.0 item')
       })
 
       it('should leave a param it does not list to a plural formatter', () => {
         const format = params({
-          name: text()
+          name: string()
         }, plural('count'))
 
-        expect(format(ctx, {
+        expect(format({
           other: '{name} has {count}'
-        })({
+        }, locale)({
           name: 'Ada',
           count: 1284
-        })).toBe('Ada has 1284')
+        })).toBe('Ada has 1,284')
       })
 
       it('should fill in the param of a plain string translation', () => {
@@ -217,7 +194,7 @@ describe('intl', () => {
           count: number()
         }, plural('count'))
 
-        expect(format(ctx, '{count} items')({
+        expect(format('{count} items', locale)({
           count: 1284
         })).toBe('1,284 items')
       })
@@ -226,11 +203,11 @@ describe('intl', () => {
         const format = params({
           count: number()
         }, plural('count', forms({
-          one: text('{count} item'),
-          other: text('{count} items')
+          one: fallback(string(), '{count} item'),
+          other: fallback(string(), '{count} items')
         })))
 
-        expect(format(ctx)({
+        expect(format({}, locale)({
           count: 1284
         })).toBe('1,284 items')
       })
@@ -243,68 +220,40 @@ describe('intl', () => {
           female: plural('count')
         })))
 
-        expect(format(ctx, {
+        expect(format({
           female: {
             other: 'She has {count} items'
           }
-        })({
+        }, locale)({
           gender: 'female',
           count: 1284
         })).toBe('She has 1,284 items')
       })
 
-      it('should fill in the param of a plural formatter inside wrap', () => {
-        const format = params({
-          count: number()
-        }, wrap(plural('count'), (message, values) => message(values)))
-
-        expect(format(ctx, {
-          one: '{count} item',
-          other: '{count} items'
-        })({
-          count: 1284
-        })).toBe('1,284 items')
-      })
-
-      it('should fill in the param of a plural formatter inside markup', () => {
-        const format = params({
-          count: number()
-        }, markup({
-          strong: chunks => `<strong>${chunks}</strong>`
-        }, plural('count')))
-
-        expect(format(ctx, {
-          one: '<strong>{count}</strong> item',
-          other: '<strong>{count}</strong> items'
-        })({
-          count: 1284
-        })).toBe('<strong>1,284</strong> items')
-      })
-
       it('should replace placeholders of a translation with transformed case', () => {
         const upper = params({
-          name: text()
-        }, uppercase(text()))
+          name: string()
+        }, uppercase(string()))
         const lower = params({
-          userName: text()
-        }, lowercase(text()))
+          userName: string()
+        }, lowercase(string()))
 
-        expect(upper(ctx, 'Hello {name}')({
+        expect(upper('Hello {name}', locale)({
           name: 'Ada'
         })).toBe('HELLO Ada')
-        expect(lower(ctx, 'Hello {userName}')({
+        expect(lower('Hello {userName}', locale)({
           userName: 'Ada'
         })).toBe('hello Ada')
       })
 
       it('should fill in the param of a match formatter', () => {
         const format = params({
-          status: text()
+          status: string()
         }, match('status'))
 
-        expect(format(ctx, {
+        expect(format({
           active: '{status} account'
-        })({
+        }, locale)({
           status: 'active'
         })).toBe('active account')
       })
@@ -312,10 +261,10 @@ describe('intl', () => {
       it('should replace a missing param with an empty string and warn', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const format = params({
-          name: text()
+          name: string()
         })
 
-        expect(format(ctx, 'Hello {name}')({
+        expect(format('Hello {name}', locale)({
           name: undefined
         })).toBe('Hello ')
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('"name"'))
@@ -325,9 +274,9 @@ describe('intl', () => {
       it('should keep the other values when a formatter returns undefined', () => {
         const $name = signal('private')
         const message = params({
-          name: wrap(text(), name => (name === 'private' ? undefined : name)),
+          name: wrap(string(), name => (name === 'private' ? undefined : name)),
           count: number()
-        })(ctx, '{name} has {count} items')
+        })('{name} has {count} items', locale)
         const $message = computed(() => message({
           name: $name,
           count: 2
@@ -344,8 +293,8 @@ describe('intl', () => {
         const message = markup({
           strong: chunks => `<strong>${chunks}</strong>`
         }, params({
-          name: text()
-        }))(ctx, '<strong>Hello {name}</strong>!')
+          name: string()
+        }))('<strong>Hello {name}</strong>!', locale)
 
         expect(message({
           name: undefined
@@ -356,9 +305,9 @@ describe('intl', () => {
         const message = params({
           count: raw<number>(),
           enabled: raw<boolean>(),
-          name: text(),
-          word: text()
-        })(ctx, '{count}/{enabled}/{name}/{word}')
+          name: string(),
+          word: string()
+        })('{count}/{enabled}/{name}/{word}', locale)
 
         expect(message({
           count: 0,
@@ -371,18 +320,96 @@ describe('intl', () => {
       it('should ignore a missing param without a placeholder in the selected case', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const format = params({
-          name: text()
+          name: string()
         }, match('role'))
 
-        expect(format(ctx, {
+        expect(format({
           member: 'Hello {name}',
           guest: 'Hello'
-        })({
+        }, locale)({
           role: 'guest',
           name: undefined
         })).toBe('Hello')
         expect(warn).not.toHaveBeenCalled()
         warn.mockRestore()
+      })
+
+      it('should format the value of the outer params when both list it', () => {
+        const format = params({
+          amount: number({
+            minimumFractionDigits: 2
+          })
+        }, params({
+          amount: number(),
+          name: string()
+        }))
+
+        expect(format('{name} owes {amount}', locale)({
+          name: 'Ada',
+          amount: 5
+        })).toBe('Ada owes 5.00')
+      })
+
+      it('should take a value of a format from the call', () => {
+        const message = params({
+          when: format(datetime({
+            year: 'numeric',
+            timeZone: 'UTC'
+          }))
+        })('Since {when}', locale)
+
+        expect(message({
+          when: Date.UTC(2026, 0, 1)
+        })).toBe('Since 2026')
+      })
+
+      it('should take the values a wrapped format declares', () => {
+        const message = params({
+          price: wrap(format(number({
+            style: 'currency'
+          })), (message, { cents, currency }: {
+            cents: number
+            currency: string
+          }) => message(cents / 100, {
+            currency
+          }))
+        })('From {price}', locale)
+
+        expect(message({
+          price: {
+            cents: 1250,
+            currency: 'GBP'
+          }
+        })).toBe('From £12.50')
+      })
+
+      it('should render a text without placeholders as it is', () => {
+        const message = params({})('Hello', locale)
+
+        expect(message({})).toBe('Hello')
+      })
+
+      it('should keep an empty translation empty', () => {
+        const message = params({
+          name: string()
+        })('', locale)
+
+        expect(message({
+          name: 'Ada'
+        })).toBe('')
+      })
+
+      it('should take only a format of a text', () => {
+        const tags = {
+          strong: (text: string) => text
+        }
+
+        // @ts-expect-error tags go around the whole message, `markup(tags, params(...))`
+        params({}, markup(tags, plural('count')))
+        // @ts-expect-error tags go around the whole message, `rich(tags, params(...))`
+        params({}, rich({}, plural('count')))
+        // @ts-expect-error a function goes around the whole message, `wrap(params(...), fn)`
+        params({}, wrap(plural('count'), (message, values) => message(values)))
       })
     })
   })

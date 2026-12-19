@@ -15,7 +15,7 @@ import {
 import { inject } from '@nano_kit/store'
 import {
   raw,
-  text,
+  string,
   datetime,
   format,
   plural,
@@ -30,20 +30,20 @@ function Messages$() {
   const { messages } = inject(Intl$)
 
   return messages('home', {
-    pageTitle: text(),
-    pageDescription: text(),
-    eyebrow: text(),
-    title: text(),
-    description: text(),
-    search: text(),
-    searchPlaceholder: text(),
-    category: text(),
-    allCategories: text(),
+    pageTitle: string(),
+    pageDescription: string(),
+    eyebrow: string(),
+    title: string(),
+    description: string(),
+    search: string(),
+    searchPlaceholder: string(),
+    category: string(),
+    allCategories: string(),
     categories: raw<Record<string, string>>(),
-    noEvents: text(),
+    noEvents: string(),
     attendees: plural('count'),
-    loadMore: text(),
-    loading: text(),
+    loadMore: string(),
+    loading: string(),
     eventDate: format(capitalize(datetime({
       dateStyle: 'medium',
       timeStyle: 'short'
@@ -83,12 +83,13 @@ export default function Home() {
     $eventsError,
     $eventsLoading
   } = useInject(EventsList$)
-  const [$t, $messagesPending] = useInject(Messages$)
+  const [$t, $messagesError, $messagesPending] = useInject(Messages$)
   const q = useSignal($q)
   const category = useSignal($category)
   const data = useSignal($events)
   const error = useSignal($eventsError)
   const loading = useSignal($eventsLoading)
+  const messagesError = useSignal($messagesError)
   const messagesPending = useSignal($messagesPending)
   const t = useSignal($t)
   const onSearch = (event: TargetedEvent<HTMLInputElement>) => {
@@ -117,6 +118,16 @@ export default function Home() {
     void fetchNext()
   }
   const events = data?.pages.flatMap(page => page.events) ?? []
+
+  if (messagesError) {
+    return (
+      <section className='page message-block' aria-busy={messagesPending}>
+        <div className='notice notice_error'>
+          {messagesError}
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section
@@ -200,7 +211,9 @@ export default function Home() {
             <div className='event-card__footer'>
               <span>{event.location}</span>
               <span>
-                {t.attendees(event.attendees)}
+                {t.attendees({
+                  count: event.attendees
+                })}
               </span>
             </div>
           </article>

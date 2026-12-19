@@ -213,12 +213,12 @@ const t = useSignal($t)
 /* ... */
 <h1>{t.title}</h1>
 <span>{t.eventDate(event.startsAt)}</span>
-<span>{t.attendees(event.attendees)}</span>
+<span>{t.attendees({ count: event.attendees })}</span>
 ```
 
 [`plural`](/intl/core-concepts) picks the right form from the `attendees` object by count, and [`datetime`](/intl/core-concepts) formats the timestamp with the locale-aware `Intl.DateTimeFormat` — the Russian home page shows «25 участников» and a Russian date without any extra code.
 
-The login page finally replaces its error map from the authentication chapter. [`match`](/intl/api#matchparam-cases) selects a translation by the error code, with a fallback case:
+The login page finally replaces its error map from the authentication chapter. [`match`](/intl/api#matchparam-cases-getkey) selects a translation by the error code, with a fallback case:
 
 ```tsx title="src/ui/pages/Login.tsx"
 import { match, other } from '@nano_kit/intl'
@@ -232,7 +232,7 @@ function Messages$() {
 }
 
 /* ... */
-{error && <p>{t.errors(error)}</p>}
+{error && <p>{t.errors({ type: error })}</p>}
 ```
 
 ## The Locale Switcher

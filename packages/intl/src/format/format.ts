@@ -1,51 +1,21 @@
-import {
-  type Signalish,
-  $get
-} from '@nano_kit/store'
-import type { FormatContext } from '../types.js'
-import { read } from '../utils.js'
+import { $get } from '@nano_kit/store'
+import { $read } from '../utils.js'
 import type {
   AnyFormat,
   Format,
-  FormatInput,
-  FormatOptions,
-  FormatOutput,
-  SignalishProps
-} from './types.js'
-
-type BoundFormat<I, O, Options> = [Options] extends [never]
-  ? (value: I) => O
-  : 'fallback' extends keyof Options
-    ? {
-      (value: I, options?: Options & { fallback?: Signalish<'code' | undefined> }): O
-      (value: I, options?: Options): O | undefined
-    }
-    : {
-      (value: I): O
-      (value: I, options?: Options): O
-    }
-
-export type Formatter<F extends AnyFormat> = BoundFormat<
-  Signalish<FormatInput<F> | null>,
-  FormatOutput<F>,
-  SignalishProps<FormatOptions<F>>
->
+  Formatter
+} from './format.type.js'
 
 /**
- * Creates a formatter value from another format.
- * @param type - Format used to format values later.
- * @returns Format that returns a value formatter bound to the current context. Intl formatters accept options that override the scheme for one call. The value and each option can be a signal or an accessor. A `null` value counts as missing.
+ * Create a message that formats a value of the call rather than the translation.
+ * @param type - Format of the value.
+ * @returns Format that gives a function of the value. The function of an `Intl` format takes options that override those of the format for one call. The value and each option can be a signal or an accessor.
  */
-export function format<F extends AnyFormat>(
+/* @__NO_SIDE_EFFECTS__ */
+export function format<F extends AnyFormat<unknown>>(
   type: F
-): Format<undefined, Formatter<F>>
-
-/* @__NO_SIDE_EFFECTS__ */
-export function format(type: AnyFormat) {
-  return (ctx: FormatContext) => bindFormat(ctx, type)
-}
-
-/* @__NO_SIDE_EFFECTS__ */
-export function bindFormat(ctx: FormatContext, type: AnyFormat) {
-  return (value: unknown, options?: object) => type(ctx, $get(value), options && read(options))
+): Format<unknown, Formatter<F>, Formatter<F>> {
+  return (_, locale) => (
+    (value: unknown, options?: object) => type($get(value), locale, options && $read(options))
+  ) as Formatter<F>
 }

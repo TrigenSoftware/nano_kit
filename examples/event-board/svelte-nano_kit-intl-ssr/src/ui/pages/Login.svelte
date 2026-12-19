@@ -93,7 +93,7 @@
 
     {#if $loginError}
       <div class="notice notice_error">
-        {$t.errors($loginError)}
+        {$t.errors({ type: $loginError })}
       </div>
     {/if}
 

@@ -10,18 +10,18 @@ import {
   useSyncHead
 } from '@nano_kit/preact-router'
 import { inject } from '@nano_kit/store'
-import { text } from '@nano_kit/intl'
+import { string } from '@nano_kit/intl'
 import { Intl$ } from '#src/stores/intl'
 
 function Messages$() {
   const { messages } = inject(Intl$)
 
   return messages('failed', {
-    pageTitle: text(),
-    eyebrow: text(),
-    title: text(),
-    description: text(),
-    tryAgain: text()
+    pageTitle: string(),
+    eyebrow: string(),
+    title: string(),
+    description: string(),
+    tryAgain: string()
   })
 }
 
@@ -50,13 +50,26 @@ export function Head$() {
 }
 
 export default function FailedPage() {
-  const [$t, $messagesPending] = useInject(Messages$)
+  const [$t, $messagesError, $messagesPending] = useInject(Messages$)
   const t = useSignal($t)
+  const messagesError = useSignal($messagesError)
   const messagesPending = useSignal($messagesPending)
   const location = useLocation()
 
   // And syncs the head, as the layout does for the other pages
   useSyncHead()
+
+  if (messagesError) {
+    return (
+      <main className='container main'>
+        <section className='page message-block' aria-busy={messagesPending}>
+          <div className='notice notice_error'>
+            {messagesError}
+          </div>
+        </section>
+      </main>
+    )
+  }
 
   return (
     <main className='container main'>

@@ -5,11 +5,7 @@ import {
   it
 } from 'vitest'
 import { signal } from '@nano_kit/store'
-import type { FormatContext } from '../types.js'
-import {
-  mapTags,
-  rich
-} from './rich.js'
+import { fallback } from './fallback.js'
 import {
   cases,
   match
@@ -17,11 +13,11 @@ import {
 import { number } from './number.js'
 import { params } from './params.js'
 import { plural } from './plural.js'
-import { text } from './text.js'
+import { rich } from './rich.js'
+import { string } from './string.js'
+import { wrap } from './wrap.js'
 
-const ctx: FormatContext = {
-  $locale: () => 'en-US'
-}
+const locale = 'en-US'
 
 interface Node {
   type: string
@@ -49,7 +45,7 @@ describe('intl', () => {
       it('should map rich tags to chunks', () => {
         const format = rich(tags)
 
-        expect(format(ctx, 'Read <link>guidelines</link>.')).toEqual([
+        expect(format('Read <link>guidelines</link>.', locale)).toEqual([
           'Read ',
           {
             type: 'link',
@@ -59,29 +55,16 @@ describe('intl', () => {
         ])
       })
 
-      it('should return undefined for empty input without fallback', () => {
+      it('should return undefined for empty input', () => {
         const format = rich(tags)
 
-        expect(format(ctx)).toBeUndefined()
-      })
-
-      it('should map fallback messages', () => {
-        const format = rich('Read <link>guidelines</link>.', tags)
-
-        expect(format(ctx)).toEqual([
-          'Read ',
-          {
-            type: 'link',
-            children: ['guidelines']
-          },
-          '.'
-        ])
+        expect(format(undefined, locale)).toBeUndefined()
       })
 
       it('should map nested rich tags', () => {
         const format = rich(tags)
 
-        expect(format(ctx, '<link>Read <strong>this</strong></link>')).toEqual([
+        expect(format('<link>Read <strong>this</strong></link>', locale)).toEqual([
           {
             type: 'link',
             children: [
@@ -96,7 +79,7 @@ describe('intl', () => {
       })
 
       it('should ignore unknown tags and keep text content', () => {
-        expect(mapTags('Read <unknown>guidelines</unknown>.', tags)).toEqual([
+        expect(rich(tags)('Read <unknown>guidelines</unknown>.', locale)).toEqual([
           'Read ',
           'guidelines',
           '.'
@@ -104,7 +87,7 @@ describe('intl', () => {
       })
 
       it('should ignore tags named like the methods every object has', () => {
-        expect(mapTags('Read <valueOf/><toString>guidelines</toString>.', tags)).toEqual([
+        expect(rich(tags)('Read <valueOf/><toString>guidelines</toString>.', locale)).toEqual([
           'Read ',
           'guidelines',
           '.'
@@ -112,7 +95,7 @@ describe('intl', () => {
       })
 
       it('should keep the chunks of nested tags left open in order', () => {
-        expect(mapTags('Read <link>the <strong>guide</strong> <strong>now', tags)).toEqual([
+        expect(rich(tags)('Read <link>the <strong>guide</strong> <strong>now', locale)).toEqual([
           'Read ',
           'the ',
           {
@@ -124,15 +107,45 @@ describe('intl', () => {
         ])
       })
 
+      it('should render a tag around another one left open', () => {
+        const format = rich(tags)
+
+        expect(format('<strong>Hello<br>world</strong> end', locale)).toEqual([
+          {
+            type: 'strong',
+            children: ['Hello', 'world']
+          },
+          ' end'
+        ])
+        expect(format('<link>a<strong>b</link>c</strong>', locale)).toEqual([
+          {
+            type: 'link',
+            children: ['a', 'b']
+          },
+          'c'
+        ])
+      })
+
       it('should ignore malformed known tags and keep text content', () => {
-        expect(mapTags('Read <link>guidelines.', tags)).toEqual([
+        expect(rich(tags)('Read <link>guidelines.', locale)).toEqual([
           'Read ',
           'guidelines.'
         ])
       })
 
+      it('should ignore a closing tag without an open one', () => {
+        expect(rich(tags)('Read</strong> <link>the</strong> guide</link>', locale)).toEqual([
+          'Read',
+          ' ',
+          {
+            type: 'link',
+            children: ['the', ' guide']
+          }
+        ])
+      })
+
       it('should map self-closing tags', () => {
-        expect(mapTags('First line<br/>second line', tags)).toEqual([
+        expect(rich(tags)('First line<br/>second line', locale)).toEqual([
           'First line',
           {
             type: 'br',
@@ -140,7 +153,7 @@ describe('intl', () => {
           },
           'second line'
         ])
-        expect(mapTags('First line<br />second line', tags)).toEqual([
+        expect(rich(tags)('First line<br />second line', locale)).toEqual([
           'First line',
           {
             type: 'br',
@@ -151,7 +164,7 @@ describe('intl', () => {
       })
 
       it('should map self-closing tags inside other tags', () => {
-        expect(mapTags('<strong>First<br/>second</strong>', tags)).toEqual([
+        expect(rich(tags)('<strong>First<br/>second</strong>', locale)).toEqual([
           {
             type: 'strong',
             children: [
@@ -167,7 +180,7 @@ describe('intl', () => {
       })
 
       it('should ignore unknown self-closing tags', () => {
-        expect(mapTags('First<hr/>second', tags)).toEqual([
+        expect(rich(tags)('First<hr/>second', locale)).toEqual([
           'First',
           'second'
         ])
@@ -178,11 +191,11 @@ describe('intl', () => {
           ...tags,
           wrap: (chunks: (string | Node)[]) => ({
             type: 'wrap',
-            children: [...chunks, ...mapTags('<strong>inner</strong>', tags)]
+            children: [...chunks, ...rich(tags)('<strong>inner</strong>', locale)]
           })
         }
 
-        expect(mapTags('<wrap>outer</wrap> and <strong>after</strong>', nestedTags)).toEqual([
+        expect(rich(nestedTags)('<wrap>outer</wrap> and <strong>after</strong>', locale)).toEqual([
           {
             type: 'wrap',
             children: [
@@ -203,19 +216,19 @@ describe('intl', () => {
 
       it('should pass unique index to tag handlers', () => {
         const indexedTags = {
-          strong: (chunks: unknown[], index: number) => ({
+          strong: (chunks: unknown[], _: unknown, index: number) => ({
             type: 'strong',
             index,
             children: chunks
           }),
-          br: (_: unknown[], index: number) => ({
+          br: (_chunks: unknown[], _: unknown, index: number) => ({
             type: 'br',
             index,
             children: []
           })
         }
 
-        expect(mapTags('<strong>First</strong><br/><strong>second</strong>', indexedTags)).toEqual([
+        expect(rich(indexedTags)('<strong>First</strong><br/><strong>second</strong>', locale)).toEqual([
           {
             type: 'strong',
             index: 0,
@@ -234,24 +247,13 @@ describe('intl', () => {
         ])
       })
 
-      it('should format text pieces with the given formatter', () => {
-        expect(mapTags('Read <link>guidelines</link>.', tags, piece => piece.toUpperCase())).toEqual([
-          'READ ',
-          {
-            type: 'link',
-            children: ['GUIDELINES']
-          },
-          '.'
-        ])
-      })
-
       it('should fill values into the message with the preformat', () => {
         const format = rich(tags, params({
-          name: text(),
-          count: text()
+          name: string(),
+          count: string()
         }))
 
-        expect(format(ctx, '<strong>{name}</strong> leads with {count}')({
+        expect(format('<strong>{name}</strong> leads with {count}', locale)({
           name: 'Rosa',
           count: '3'
         })).toEqual([
@@ -265,10 +267,10 @@ describe('intl', () => {
 
       it('should keep tags in preformatted values as text', () => {
         const format = rich(tags, params({
-          name: text()
+          name: string()
         }))
 
-        expect(format(ctx, 'By <strong>{name}</strong>')({
+        expect(format('By <strong>{name}</strong>', locale)({
           name: 'Tom <link>Jerry</link>'
         })).toEqual([
           'By ',
@@ -281,10 +283,10 @@ describe('intl', () => {
 
       it('should keep tags in preformatted values as text whatever characters are around them', () => {
         const format = rich(tags, params({
-          name: text()
+          name: string()
         }))
 
-        expect(format(ctx, 'By <strong>{name}</strong>')({
+        expect(format('By <strong>{name}</strong>', locale)({
           name: 'Tom \0<link>Jerry\0</link><strong>'
         })).toEqual([
           'By ',
@@ -305,7 +307,7 @@ describe('intl', () => {
                 ...chunks,
                 ...message({
                   name: 'Jerry'
-                })!
+                })
               ])
 
             return {
@@ -314,8 +316,8 @@ describe('intl', () => {
             }
           }
         }, params({
-          name: text()
-        }))(ctx, '<link>{name}</link> and {name}')
+          name: string()
+        }))('<link>{name}</link> and {name}', locale)
 
         expect(message({
           name: 'Tom'
@@ -335,38 +337,22 @@ describe('intl', () => {
         ])
       })
 
-      it('should format fallback messages with the preformat', () => {
-        const format = rich('By <strong>{name}</strong>', tags, params({
-          name: text()
-        }))
-
-        expect(format(ctx)({
-          name: 'Ada'
-        })).toEqual([
-          'By ',
-          {
-            type: 'strong',
-            children: ['Ada']
-          }
-        ])
-      })
-
-      it('should return undefined from the message of empty input without fallback', () => {
+      it('should return undefined from the message of empty input', () => {
         const format = rich(tags, params({
-          name: text()
+          name: string()
         }))
 
-        expect(format(ctx)({
+        expect(format(undefined, locale)({
           name: 'Ada'
         })).toBeUndefined()
       })
 
       it('should choose a plural form with the preformat', () => {
         const format = rich(tags, plural('count'))
-        const message = format(ctx, {
+        const message = format({
           one: '<strong>{count}</strong> plant',
           other: '<strong>{count}</strong> plants'
-        })
+        }, locale)
         const plants = [
           {
             type: 'strong',
@@ -378,7 +364,6 @@ describe('intl', () => {
         expect(message({
           count: 3
         })).toEqual(plants)
-        expect(message(3)).toEqual(plants)
       })
 
       it('should format the value of a plural form with params', () => {
@@ -386,10 +371,10 @@ describe('intl', () => {
           count: number()
         }, plural('count')))
 
-        expect(format(ctx, {
+        expect(format({
           one: '<strong>{count}</strong> plant',
           other: '<strong>{count}</strong> plants'
-        })({
+        }, locale)({
           count: 1284
         })).toEqual([
           {
@@ -402,13 +387,13 @@ describe('intl', () => {
 
       it('should choose a case with the preformat', () => {
         const format = rich(tags, params({
-          name: text()
+          name: string()
         }, match('role')))
 
-        expect(format(ctx, {
+        expect(format({
           admin: '<strong>{name}</strong> runs the garden',
           member: '<strong>{name}</strong> tends the garden'
-        })({
+        }, locale)({
           name: 'Ada',
           role: 'member'
         })).toEqual([
@@ -426,7 +411,7 @@ describe('intl', () => {
           member: plural('count')
         })))
 
-        expect(format(ctx, {
+        expect(format({
           admin: {
             one: '<strong>Admin</strong> of {count} garden',
             other: '<strong>Admin</strong> of {count} gardens'
@@ -435,7 +420,7 @@ describe('intl', () => {
             one: '<strong>Member</strong> of {count} garden',
             other: '<strong>Member</strong> of {count} gardens'
           }
-        })({
+        }, locale)({
           role: 'member',
           count: 2
         })).toEqual([
@@ -449,13 +434,13 @@ describe('intl', () => {
 
       it('should keep tags in values of a plural form as text', () => {
         const format = rich(tags, params({
-          name: text()
+          name: string()
         }, plural('count')))
 
-        expect(format(ctx, {
+        expect(format({
           one: '<strong>{name}</strong> has {count} plant',
           other: '<strong>{name}</strong> has {count} plants'
-        })({
+        }, locale)({
           name: 'Tom <link>Jerry</link>',
           count: 2
         })).toEqual([
@@ -467,31 +452,19 @@ describe('intl', () => {
         ])
       })
 
-      it('should choose a plural form of a fallback message', () => {
-        const format = rich('<strong>{count}</strong> items', tags, plural('count'))
-
-        expect(format(ctx)({
-          count: 2
-        })).toEqual([
-          {
-            type: 'strong',
-            children: ['2']
-          },
-          ' items'
-        ])
-      })
-
       it('should return undefined from the message of a missing plural form', () => {
         const format = rich(tags, plural('count'))
 
-        expect(format(ctx, {
+        expect(format({
           one: '<strong>{count}</strong> plant'
-        })(2)).toBeUndefined()
+        }, locale)({
+          count: 2
+        })).toBeUndefined()
       })
 
       it('should pass the values of the call to the tag handlers', () => {
         const format = rich({
-          time: (chunks: (string | Node)[], _, values) => {
+          time: (chunks: (string | Node)[], values) => {
             expectTypeOf(values).toEqualTypeOf<{
               when: string | undefined
               date: string | undefined
@@ -504,11 +477,11 @@ describe('intl', () => {
             }
           }
         }, params({
-          when: text(),
-          date: text()
+          when: string(),
+          date: string()
         }))
 
-        expect(format(ctx, 'Last update <time>{when}</time>')({
+        expect(format('Last update <time>{when}</time>', locale)({
           when: '14 days ago',
           date: '2026-11-08'
         })).toEqual([
@@ -523,17 +496,17 @@ describe('intl', () => {
 
       it('should pass the values read from signals', () => {
         const format = rich({
-          time: (chunks: (string | Node)[], _, { date }) => ({
+          time: (chunks: (string | Node)[], { date }) => ({
             type: 'time',
             dateTime: date,
             children: chunks
           })
         }, params({
-          when: text(),
-          date: text()
+          when: string(),
+          date: string()
         }))
 
-        expect(format(ctx, '<time>{when}</time>')({
+        expect(format('<time>{when}</time>', locale)({
           when: signal('14 days ago'),
           date: () => '2026-11-08'
         })).toEqual([
@@ -547,7 +520,7 @@ describe('intl', () => {
 
       it('should pass the values as they are, not formatted, to the tags of a plural form', () => {
         const format = rich({
-          strong: (chunks: (string | Node)[], _, { count }) => ({
+          strong: (chunks: (string | Node)[], { count }) => ({
             type: 'strong',
             count,
             children: chunks
@@ -556,10 +529,10 @@ describe('intl', () => {
           count: number()
         }, plural('count')))
 
-        expect(format(ctx, {
+        expect(format({
           one: '<strong>{count}</strong> plant',
           other: '<strong>{count}</strong> plants'
-        })({
+        }, locale)({
           count: 1284
         })).toEqual([
           {
@@ -573,19 +546,19 @@ describe('intl', () => {
 
       it('should pass the values to the tag handlers of a case', () => {
         const format = rich({
-          strong: (chunks: (string | Node)[], _, { role }) => ({
+          strong: (chunks: (string | Node)[], { role }) => ({
             type: 'strong',
             role,
             children: chunks
           })
         }, params({
-          name: text()
+          name: string()
         }, match('role')))
 
-        expect(format(ctx, {
+        expect(format({
           admin: '<strong>{name}</strong> runs the garden',
           member: '<strong>{name}</strong> tends the garden'
-        })({
+        }, locale)({
           name: 'Ada',
           role: 'member'
         })).toEqual([
@@ -598,46 +571,24 @@ describe('intl', () => {
         ])
       })
 
-      it('should pass the value of a call made with the value itself', () => {
-        const format = rich({
-          strong: (chunks: (string | Node)[], _, values) => ({
-            type: 'strong',
-            values,
-            children: chunks
-          })
-        }, plural('count'))
-
-        expect(format(ctx, {
-          one: '<strong>{count}</strong> plant',
-          other: '<strong>{count}</strong> plants'
-        })(3)).toEqual([
-          {
-            type: 'strong',
-            values: 3,
-            children: ['3']
-          },
-          ' plants'
-        ])
-      })
-
       it('should pass the values to nested tags', () => {
         const format = rich({
-          link: (chunks: (string | Node)[], _, { href }) => ({
+          link: (chunks: (string | Node)[], { href }) => ({
             type: 'link',
             href,
             children: chunks
           }),
-          strong: (chunks: (string | Node)[], _, { href }) => ({
+          strong: (chunks: (string | Node)[], { href }) => ({
             type: 'strong',
             href,
             children: chunks
           })
         }, params({
-          name: text(),
-          href: text()
+          name: string(),
+          href: string()
         }))
 
-        expect(format(ctx, '<link>By <strong>{name}</strong></link>')({
+        expect(format('<link>By <strong>{name}</strong></link>', locale)({
           name: 'Ada',
           href: '/ada'
         })).toEqual([
@@ -658,8 +609,8 @@ describe('intl', () => {
 
       it('should pass no values to the tag handlers without a preformat', () => {
         const format = rich({
-          strong: (chunks: (string | Node)[], _, values) => {
-            expectTypeOf(values).toEqualTypeOf<undefined>()
+          strong: (chunks: (string | Node)[], values) => {
+            expectTypeOf(values).toEqualTypeOf<{}>()
 
             return {
               type: 'strong',
@@ -669,13 +620,92 @@ describe('intl', () => {
           }
         })
 
-        expect(format(ctx, '<strong>Ada</strong>')).toEqual([
+        expect(format('<strong>Ada</strong>', locale)).toEqual([
           {
             type: 'strong',
-            values: undefined,
+            values: {},
             children: ['Ada']
           }
         ])
+      })
+
+      it('should pass the values and the index to a self-closing tag', () => {
+        const format = rich({
+          avatar: (chunks: (string | Node)[], { name }, index) => ({
+            type: 'avatar',
+            name,
+            index,
+            children: chunks
+          })
+        }, params({
+          name: string()
+        }))
+
+        expect(format('<avatar/> {name}', locale)({
+          name: 'Ada'
+        })).toEqual([
+          {
+            type: 'avatar',
+            name: 'Ada',
+            index: 0,
+            children: []
+          },
+          ' Ada'
+        ])
+      })
+
+      it('should render a fallback message', () => {
+        const format = rich(tags, fallback(params({
+          name: string()
+        }), 'By <strong>{name}</strong>'))
+
+        expect(format(undefined, locale)({
+          name: 'Ada'
+        })).toEqual([
+          'By ',
+          {
+            type: 'strong',
+            children: ['Ada']
+          }
+        ])
+      })
+
+      it('should give no chunks for an empty translation', () => {
+        expect(rich(tags)('', locale)).toEqual([])
+      })
+
+      it('should be typed to give a function when every value can be omitted', () => {
+        const format = rich(tags, params({
+          name: fallback(string(), 'Guest')
+        }))
+        const message = format('Hi, <strong>{name}</strong>', locale)
+
+        expectTypeOf(message).toBeFunction()
+        expect(message({})).toEqual([
+          'Hi, ',
+          {
+            type: 'strong',
+            children: ['Guest']
+          }
+        ])
+      })
+
+      it('should be typed to take the chunks in what a handler returns', () => {
+        const format = rich({
+          link: (chunks, _, index) => ({
+            key: index,
+            children: chunks
+          })
+        })
+
+        expectTypeOf(format('Read <link>the docs</link>', locale)).toEqualTypeOf<any[]>()
+      })
+
+      it('should take only a format of a text', () => {
+        // @ts-expect-error a function goes around the whole message, `wrap(rich(...), fn)`
+        rich(tags, wrap(params({
+          name: string()
+        }), (message, values) => message(values)))
       })
     })
   })

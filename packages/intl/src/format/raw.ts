@@ -1,19 +1,11 @@
-import type { Format } from './types.js'
+import type { Nullish } from '../utils.type.js'
+import type { Format } from './format.type.js'
 
 /**
- * Creates a pass-through formatter.
- * @returns Formatter that returns the input value or `undefined`.
+ * Create a format that gives a value as it is.
+ * @returns Format that gives the value, or `undefined` for `null`.
  */
-export function raw<T>(): Format<T | undefined>
-
-/**
- * Creates a pass-through formatter with a fallback value.
- * @param fallback - Value returned when the input is `undefined` or `null`.
- * @returns Formatter that returns the input value or fallback.
- */
-export function raw<T>(fallback: T): Format<T | undefined, T>
-
 /* @__NO_SIDE_EFFECTS__ */
-export function raw<T>(fallback?: T) {
-  return (_ctx: unknown, input?: T) => input ?? fallback
+export function raw<T>(): Format<T, T> {
+  return ((value: T | Nullish) => value ?? undefined) as Format<T, T>
 }

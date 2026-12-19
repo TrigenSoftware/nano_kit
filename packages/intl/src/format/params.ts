@@ -1,117 +1,79 @@
-import {
-  type Signalish,
-  $get,
-  isFunction
-} from '@nano_kit/store'
-import type { FormatContext } from '../types.js'
+import type { Signalish } from '@nano_kit/store'
 import type {
-  Format,
-  MessageFormat,
+  AnyFormat,
   FormatInput,
-  FormatOutput,
-  FnWithParams,
-  ParamsOf,
-  UnionToIntersection
-} from './types.js'
+  MessageFormat,
+  TextFormat,
+  TextValues
+} from './format.type.js'
+import {
+  createMessage,
+  getTemplate
+} from './message.js'
+import { raw } from './raw.js'
 
-export type ReplacementValue = string | number | boolean | bigint | undefined
+type ParamOutput = string | number | boolean | bigint | undefined
 
-export type ParamsFormats = Record<string, Format<any, ReplacementValue>>
+export type ParamsFormats = Record<string, AnyFormat<ParamOutput | ((value: any) => ParamOutput)>>
 
-export type RequiredParamKeys<P extends ParamsFormats> = {
-  [K in keyof P]: undefined extends FormatOutput<P[K]> ? K : never
+// A format that gives a function of a value gets the value of the parameter in it. The value can be `undefined`,
+// but not `null`: a tag handler takes it as it is, and the attributes of an element take no `null`
+type ParamValue<F extends AnyFormat> = ReturnType<F> extends (value: infer V, ...args: any[]) => unknown
+  ? V
+  : Signalish<Exclude<FormatInput<F>, null>>
+
+type RequiredKeys<P extends ParamsFormats> = {
+  [K in keyof P]: ReturnType<P[K]> extends NonNullable<Exclude<ParamOutput, undefined>> ? never : K
 }[keyof P]
 
-export type OptionalParamKeys<P extends ParamsFormats> = Exclude<keyof P, RequiredParamKeys<P>>
-
+/**
+ * Values that fill the placeholders. The one of a format with a fallback can be omitted.
+ */
 export type ParamsValues<P extends ParamsFormats> = {
-  [K in RequiredParamKeys<P>]: Signalish<FormatInput<P[K]>>
+  [K in RequiredKeys<P>]: ParamValue<P[K]>
 } & {
-  [K in OptionalParamKeys<P>]?: Signalish<FormatInput<P[K]> | undefined>
+  [K in Exclude<keyof P, RequiredKeys<P>>]?: ParamValue<P[K]>
 }
 
-export type ParamsFn<P extends ParamsFormats> = FnWithParams<ParamsValues<P>>
-
-type PreformatOutput = string | undefined | FnWithParams<any>
-
-type ComposedParamsFn<P extends ParamsFormats, O> = FnWithParams<ParamsValues<P> & UnionToIntersection<ParamsOf<O>>>
-
-type Replace = (ctx: FormatContext, text: string, params: Record<string, Signalish<ReplacementValue>>) => string
+type TextOutput<F> = F extends MessageFormat<any, any, infer O> ? O : string
 
 /**
- * Creates a parameter interpolation formatter.
- * @param params - Parameter formatters keyed by placeholder name.
- * @returns Formatter that replaces `{key}` placeholders with formatted values, using an empty string for `undefined`.
+ * Create a format of a text with placeholders.
+ * @param params - Formats of the values by the names of placeholders, `{name}`.
+ * @returns Format that gives a function of the values. A placeholder without a value gives an empty string.
  */
 export function params<const P extends ParamsFormats>(
   params: P
-): MessageFormat<string | undefined, ParamsFn<P>>
+): MessageFormat<string, ParamsValues<P>, string>
 
 /**
- * Creates a parameter interpolation formatter that first applies another formatter.
- * @param params - Parameter formatters keyed by placeholder name.
- * @param preformat - Formatter applied before replacing placeholders. `match` and `plural` inside it leave the placeholders of the parameters listed here to be replaced by these formatters.
- * @returns Formatter that replaces `{key}` placeholders with formatted values, using an empty string for `undefined`.
+ * Create a format of placeholders in the text of another format.
+ * @param params - Formats of the values by the names of placeholders, `{name}`.
+ * @param format - Format of the text, like `plural` or `match`.
+ * @returns Format that gives a function of the values of both. A placeholder without a value gives an empty string.
  */
-export function params<
-  const P extends ParamsFormats,
-  F = string | undefined,
-  O extends PreformatOutput = string | undefined | ParamsFn<P>
->(
+export function params<const P extends ParamsFormats, F extends TextFormat>(
   params: P,
-  preformat: Format<F, O>
-): MessageFormat<F, ComposedParamsFn<P, O>>
+  format: F
+): MessageFormat<NonNullable<FormatInput<F>>, ParamsValues<P> & TextValues<F>, TextOutput<F>>
 
 /* @__NO_SIDE_EFFECTS__ */
-export function params<
-  const P extends ParamsFormats,
-  F = string | undefined,
-  O extends PreformatOutput = string | undefined | ParamsFn<P>
->(
-  params: P,
-  preformat?: Format<F, O>
-): Format<F, ComposedParamsFn<P, O>> {
-  const keys = Object.keys(params)
-  // All placeholders are filled in one pass, so the text of a value is never read for placeholders again
-  // and a value with `{key}` in it does not multiply the message. A group per key tells which key matched,
-  // in any case of the placeholder
-  const placeholder = new RegExp(`{(?:(${keys.join(')|(')}))}`, 'gi')
-  const fill: Replace = (ctx, text, values) => text.replace(placeholder, (_, ...groups: unknown[]) => {
-    const key = keys[groups.findIndex(Boolean)]
-    const formatted = params[key](ctx, $get(values[key]))
+export function params(params: ParamsFormats, format: AnyFormat<unknown> = raw()): AnyFormat<unknown> {
+  return (input, locale) => {
+    const inner = format(input, locale)
 
-    if (import.meta.env.DEV && formatted === undefined) {
-      console.warn(`[nano_kit/intl] Parameter "${key}" has no value, so its placeholder renders as an empty string`)
-    }
+    return createMessage((values) => {
+      const [text, formats] = getTemplate(inner, values)
 
-    return (formatted ?? '') as string
-  })
-
-  return (ctx: FormatContext, input?: F) => {
-    const preformatted = (
-      preformat
-        ? preformat({
-          ...ctx,
-          f: params
-        }, input)
-        : input
-    ) as PreformatOutput
-
-    return (values) => {
-      const text = isFunction(preformatted) ? preformatted(values) : preformatted
-
-      if (!text || !keys.length) {
-        return text
-      }
-
-      // Inside `rich` the values go in only after the tags of the message are found, so they are never read as tags
-      if (ctx.d) {
-        ctx.d.push(piece => fill(ctx, piece, values))
-
-        return text
-      }
-
-      return fill(ctx, text, values)
-    }
+      return [
+        text,
+        formats
+          ? {
+            ...formats,
+            ...params
+          }
+          : params
+      ]
+    }, locale)
   }
 }

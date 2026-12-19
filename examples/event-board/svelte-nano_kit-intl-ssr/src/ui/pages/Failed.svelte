@@ -21,11 +21,11 @@
 
   // The page goes without the layout, so it sets the tags that the layout sets for the other pages
   export function Head$() {
-    const { $locale: locale } = inject(Intl$)
+    const { $shownLocale: shownLocale } = inject(Intl$)
     const [t] = inject(Messages$)
 
     return [
-      lang(locale),
+      lang(shownLocale),
       title(t.$pageTitle),
       meta({
         charSet: 'utf-8'

@@ -14,7 +14,7 @@ import {
   format,
   number,
   params,
-  text,
+  string,
   capitalize
 } from '@nano_kit/intl'
 import {
@@ -28,26 +28,26 @@ function Messages$() {
   const { messages } = inject(Intl$)
 
   return messages('event', {
-    pageTitle: text(),
-    pageDescription: text(),
+    pageTitle: string(),
+    pageDescription: string(),
     eventPageTitle: params({
-      title: text()
+      title: string()
     }),
-    loading: text(),
-    notFoundEyebrow: text(),
-    notFoundTitle: text(),
+    loading: string(),
+    notFoundEyebrow: string(),
+    notFoundTitle: string(),
     notFoundDescription: params({
-      slug: text()
+      slug: string()
     }),
-    rsvpCancel: text(),
-    hostedBy: text(),
-    backToEvents: text(),
+    rsvpCancel: string(),
+    hostedBy: string(),
+    backToEvents: string(),
     categories: raw<Record<string, string>>(),
-    when: text(),
-    where: text(),
-    going: text(),
-    saving: text(),
-    rsvp: text(),
+    when: string(),
+    where: string(),
+    going: string(),
+    saving: string(),
+    rsvp: string(),
     attendees: format(number()),
     eventDate: format(capitalize(datetime({
       dateStyle: 'full',
@@ -97,13 +97,14 @@ export default function EventPage() {
     $rsvpError,
     $rsvpLoading
   } = useInject(RsvpEvent$)
-  const [$t, $messagesPending] = useInject(Messages$)
+  const [$t, $messagesError, $messagesPending] = useInject(Messages$)
   const slug = useSignal($slug)
   const event = useSignal($event)
   const error = useSignal($eventError)
   const loading = useSignal($eventLoading)
   const rsvpError = useSignal($rsvpError)
   const rsvpLoading = useSignal($rsvpLoading)
+  const messagesError = useSignal($messagesError)
   const messagesPending = useSignal($messagesPending)
   const t = useSignal($t)
   const onRsvp = () => {
@@ -120,11 +121,11 @@ export default function EventPage() {
     )
   }
 
-  if (error) {
+  if (error || messagesError) {
     return (
       <section className='page message-block' aria-busy={messagesPending}>
         <div className='notice notice_error'>
-          {error}
+          {error ?? messagesError}
         </div>
       </section>
     )

@@ -8,7 +8,7 @@ import { inject } from '@nano_kit/store'
 import {
   match,
   other,
-  text
+  string
 } from '@nano_kit/intl'
 import { UserError } from '#src/services/user'
 import { User$ } from '#src/stores/user'
@@ -18,15 +18,15 @@ function Messages$() {
   const { messages } = inject(Intl$)
 
   return messages('login', {
-    pageTitle: text(),
-    eyebrow: text(),
-    title: text(),
-    description: text(),
-    usernameLabel: text(),
-    passwordLabel: text(),
-    demoHint: text(),
-    submitting: text(),
-    submit: text(),
+    pageTitle: string(),
+    eyebrow: string(),
+    title: string(),
+    description: string(),
+    usernameLabel: string(),
+    passwordLabel: string(),
+    demoHint: string(),
+    submitting: string(),
+    submit: string(),
     errors: match('type', other(UserError.LoginFailed))
   })
 }
@@ -51,8 +51,9 @@ export default function LoginPage() {
     $loginError,
     $loginLoading
   } = useInject(User$)
-  const [$t, $messagesPending] = useInject(Messages$)
+  const [$t, $messagesError, $messagesPending] = useInject(Messages$)
   const t = useSignal($t)
+  const messagesError = useSignal($messagesError)
   const messagesPending = useSignal($messagesPending)
   const error = useSignal($loginError)
   const loading = useSignal($loginLoading)
@@ -67,6 +68,16 @@ export default function LoginPage() {
       username: typeof username === 'string' ? username : '',
       password: typeof password === 'string' ? password : ''
     })
+  }
+
+  if (messagesError) {
+    return (
+      <section className='page message-block' aria-busy={messagesPending}>
+        <div className='notice notice_error'>
+          {messagesError}
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -110,7 +121,9 @@ export default function LoginPage() {
 
         {error && (
           <div className='notice notice_error'>
-            {t.errors(error)}
+            {t.errors({
+              type: error
+            })}
           </div>
         )}
 

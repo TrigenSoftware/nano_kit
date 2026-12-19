@@ -96,7 +96,9 @@ export default function LoginPage() {
 
         {error && (
           <div className='notice notice_error'>
-            {t.errors(error)}
+            {t.errors({
+              type: error
+            })}
           </div>
         )}
 
