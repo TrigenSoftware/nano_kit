@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import {
   vi,
   beforeEach,
@@ -249,6 +251,67 @@ describe('kida', () => {
 
           expect(mount).toHaveBeenCalledTimes(1)
           expect(unmount).toHaveBeenCalledTimes(1)
+        })
+
+        it('should start the listener anew when its teardown mounts the signal again', () => {
+          const $signal = mountable(signal(1))
+          const mount = vi.fn(() => () => {
+            if (mount.mock.calls.length === 1) {
+              start($signal)
+            }
+          })
+
+          onMount($signal, mount)
+          start($signal)()
+          vi.advanceTimersByTime(STORE_UNMOUNT_DELAY + 1)
+
+          expect(mount).toHaveBeenCalledTimes(2)
+        })
+
+        it('should not run a teardown twice when the listener throws on the next mount', () => {
+          const $signal = mountable(signal(1))
+          const unmount = vi.fn()
+          const mount = vi.fn(() => unmount)
+
+          onMount($signal, mount)
+          start($signal)()
+          vi.advanceTimersByTime(STORE_UNMOUNT_DELAY + 1)
+
+          mount.mockImplementation(() => {
+            throw new Error('No connection')
+          })
+
+          expect(() => start($signal)).toThrow('No connection')
+
+          vi.advanceTimersByTime(STORE_UNMOUNT_DELAY + 1)
+
+          expect(unmount).toHaveBeenCalledTimes(1)
+        })
+
+        it('should not keep the store in memory while the unmount is delayed', async () => {
+          const createStore = () => {
+            const data = {}
+            const $signal = mountable(signal(data))
+
+            onMount($signal, () => {
+              $signal(data)
+            })
+            start($signal)()
+
+            return new WeakRef(data)
+          }
+          const ref = createStore()
+
+          expect(vi.getTimerCount()).toBe(1)
+
+          // A weak reference holds its target until the current job ends
+          vi.useRealTimers()
+          await new Promise(resolve => setTimeout(resolve))
+
+          setFlagsFromString('--expose-gc')
+          runInNewContext('gc')()
+
+          expect(ref.deref()).toBeUndefined()
         })
 
         it('should call listener while set value in onMount', () => {

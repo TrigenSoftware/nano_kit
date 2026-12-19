@@ -52,6 +52,21 @@ export function onStop(
 
 export const STORE_UNMOUNT_DELAY = 1000
 
+interface Mount {
+  // The teardown that the listener has returned
+  d?: MaybeDestroy
+  // The timer of the last delayed unmount, until it fires: without one, a mount starts the listener
+  t?: ReturnType<typeof setTimeout>
+}
+
+function unmount(mount: Mount) {
+  const teardown = mount.d
+
+  // Before the call: a mount from within the teardown starts the listener anew
+  mount.t = mount.d = undefined
+  teardown?.()
+}
+
 /**
  * Listen to signal mount and unmount.
  * Unmount is delayed to avoid rapid mount/unmount cycles.
@@ -63,24 +78,21 @@ export function onMount(
   $signal: Mountable<AnySignal>,
   listener: () => MaybeDestroy
 ) {
-  let destroy: MaybeDestroy
-  let timer: ReturnType<typeof setTimeout> | undefined
+  // The timer takes only this: a closure would hold the listener too, and through it the store,
+  // so a server would keep the data of every request for a second after its end
+  const mount: Mount = {}
 
   return onMounted($signal, (mounted) => {
     if (mounted) {
       // A pending teardown is the listener still being alive: cancel it
-      // instead of starting a second one. Levels alternate per listener, so
-      // no timer means it was torn down and has to be started anew
-      if (timer) {
-        clearTimeout(timer)
+      // instead of starting a second one
+      if (mount.t) {
+        clearTimeout(mount.t)
       } else {
-        destroy = listener()
+        mount.d = listener()
       }
     } else {
-      timer = setTimeout(() => {
-        destroy?.()
-        destroy = timer = undefined
-      }, STORE_UNMOUNT_DELAY)
+      mount.t = setTimeout(unmount, STORE_UNMOUNT_DELAY, mount)
     }
   })
 }
