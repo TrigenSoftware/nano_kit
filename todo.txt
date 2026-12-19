@@ -6,14 +6,9 @@
 
 ## 🔥🔥🔥 Query 🔥🔥🔥
 
-- optimize using ai
-- synced cache between tabs
-
 ## Router
 
 - loader() to set default loader for inner loadables
-
-- onBeforeLeave / blocker https://reactrouter.com/api/hooks/useBlocker
 - scroll restoration ssr
 
 ## React Router
