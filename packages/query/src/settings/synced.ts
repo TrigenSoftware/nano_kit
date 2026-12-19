@@ -73,7 +73,7 @@ export function synced(
 
   return (ctx, client) => {
     // The shards to ask for once the client is active
-    const waiting = new Set<Shard>()
+    let waiting: Set<Shard> | undefined
     let changed: Set<Entry | CacheReset> | undefined
     let sent: CacheChange[] | undefined
     // An answer writes its entry and the ones of its entities, so the changes of one tick go together
@@ -113,6 +113,18 @@ export function synced(
       if (!hasActive || $activeOrVersion()) {
         touch(shard.s)
       } else {
+        // The signal can outlive the client, as `$pageVisible` does the clients of a server,
+        // so it is listened to only while something waits
+        if (!waiting) {
+          const off = listen($activeOrVersion, () => {
+            off()
+            waiting!.forEach($ask)
+            waiting = undefined
+          })
+
+          waiting = new Set()
+        }
+
         waiting.add(shard)
       }
     }
@@ -153,14 +165,6 @@ export function synced(
         })
       }
     })
-
-    // Nothing waits when the client becomes inactive
-    if (hasActive) {
-      listen($activeOrVersion, () => {
-        waiting.forEach(shard => touch(shard.s))
-        waiting.clear()
-      })
-    }
 
     ctx.h = addFn(ctx.h, (entry) => {
       // A mutation has no key, and a failure brings no data
