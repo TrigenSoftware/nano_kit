@@ -134,7 +134,7 @@ The numbers follow: the [effect benchmark](/getting-started/#performance) puts J
 | Infinite queries | [`infinites()`](/query/advanced/#infinite) extension | Pagination recipe | `InfiniteQueryObserver` |
 | Persistence | [`persistence()`](/query/advanced/#persistence) with [`indexedDbStorage()`](/query/advanced/#indexeddbstorage) | Not built in | `@tanstack/query-persist-client-core` |
 | SSR hydration | [`hydratable()`](/query/ssr/#hydratable) setting: tracked, awaited, dehydrated | Manual | `dehydrate` and `hydrate` |
-| Retry, abort, revalidate on focus or reconnect | [`retryOnError()`](/query/advanced/#retryonerror), [`abortable()`](/query/advanced/#abortable), [`revalidateOn()`](/query/advanced/#revalidateon) | Built in | Built in |
+| Retry, abort, revalidate on focus or reconnect | [`retryOnError()`](/query/advanced/#retryonerror), [`abortSignal(ctx)`](/query/advanced/#aborting-requests), [`revalidateOn()`](/query/advanced/#revalidateon) | Built in | Built in |
 | DevTools | [`@nano_kit/devtools`](/store/devtools/): the cache as signals, every update in the log | No | Yes |
 
 ### Size

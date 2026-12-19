@@ -1,108 +1,49 @@
-/* oxlint-disable typescript/require-await */
-export interface Post {
-  id: number
-  title: string
-  content: string
-}
+import { vi } from 'vitest'
+import { STORE_UNMOUNT_DELAY } from '@nano_kit/store'
+import type { CacheShardKey } from './cache.type.js'
+import type { ClientContext } from './context.type.js'
 
-export interface PostsPage {
-  posts: Post[]
-  nextCursor: number | null
-}
+export const fetchItem = (id: number) => Promise.resolve(`item ${id}`)
 
-export interface CreatePostParams {
-  title: string
-  content: string
-}
-
-export interface UpdatePostParams {
-  title?: string
-  content?: string
-}
-
-// In-memory storage
-let posts: Post[] = []
-let nextId = 0
-const PAGE_SIZE = 2
-
-resetMockData()
-
-export function resetMockData() {
-  posts = [
-    {
-      id: 1,
-      title: 'First Post',
-      content: 'Hello World!'
-    },
-    {
-      id: 2,
-      title: 'Second Post',
-      content: 'Another post content'
-    },
-    {
-      id: 3,
-      title: 'Third Post',
-      content: 'Yet another post'
-    }
-  ]
-  nextId = 4
-}
-
-export async function getPost(id: number): Promise<Post | null> {
-  const post = posts.find(p => p.id === id)
-
-  return post ?? null
-}
-
-export async function getPosts(cursor?: number | null): Promise<PostsPage> {
-  const startIndex = cursor
-    ? posts.findIndex(p => p.id === cursor) + 1
-    : 0
-  const pagePosts = posts.slice(startIndex, startIndex + PAGE_SIZE)
-  const lastPost = pagePosts[pagePosts.length - 1]
-  const hasMore = lastPost && posts.indexOf(lastPost) < posts.length - 1
+/**
+ * @returns A fetcher whose requests the test settles by hand.
+ */
+export function manualFetcher() {
+  const requests: {
+    id: number
+    resolve(data: string): void
+    reject(error: unknown): void
+  }[] = []
+  const fetcher = vi.fn((id: number) => new Promise<string>((resolve, reject) => {
+    requests.push({
+      id,
+      resolve,
+      reject
+    })
+  }))
 
   return {
-    posts: pagePosts,
-    nextCursor: hasMore ? lastPost.id : null
+    requests,
+    fetcher
   }
 }
 
-export async function createPost(params: CreatePostParams): Promise<Post> {
-  const post: Post = {
-    id: nextId++,
-    title: params.title,
-    content: params.content
-  }
+/**
+ * @returns A setting, and the function that tells which keys of a shard the cache of its client holds.
+ */
+export function cacheKeys() {
+  let ctx: ClientContext
 
-  posts.push(post)
-
-  return post
+  return [
+    (client: ClientContext) => {
+      ctx = client
+    },
+    (key: CacheShardKey) => [...ctx.c.get(key.shard)?.keys() ?? []]
+  ] as const
 }
 
-export async function updatePost(id: number, params: UpdatePostParams): Promise<Post | null> {
-  const index = posts.findIndex(p => p.id === id)
-
-  if (index === -1) {
-    return null
-  }
-
-  posts[index] = {
-    ...posts[index],
-    ...params
-  }
-
-  return posts[index]
-}
-
-export async function deletePost(id: number): Promise<boolean> {
-  const index = posts.findIndex(p => p.id === id)
-
-  if (index === -1) {
-    return false
-  }
-
-  posts.splice(index, 1)
-
-  return true
+/** Stops observing and lets the debounced unmount happen. Needs fake timers. */
+export function unmount(off: () => void) {
+  off()
+  vi.advanceTimersByTime(STORE_UNMOUNT_DELAY)
 }

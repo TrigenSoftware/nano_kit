@@ -1,103 +1,70 @@
 import type {
-  ClientExtension,
+  Cache,
+  CacheDataFacade,
+  CacheErrorFacade
+} from './cache.type.js'
+import type {
   ExtendedClient,
-  AnyClientSetting,
-  AnyClientExtension
-} from './client.types.js'
+  QueryClient
+} from './client.type.js'
+import type {
+  ClientExtension,
+  QueryClientContext
+} from './context.type.js'
 import {
-  type QueryClientContext,
-  type MutationClientContext,
-  ClientContext
-} from './ClientContext.js'
-import {
-  type CacheDataFacade,
-  type CacheErrorFacade,
-  type CacheKey,
-  cacheGetterSetter
+  $status,
+  cacheGetterSetter,
+  evict,
+  getEntry,
+  getShard,
+  markStale,
+  resetEntries,
+  touch
 } from './cache.js'
-import {
-  query,
-  infinite,
-  operation,
-  mutation
-} from './queries/index.js'
-
-export type { InfinitePages } from './queries/index.js'
-export type * from './client.types.js'
+import { DEFAULTS } from './context.js'
+import { query } from './queries/query.js'
 
 /**
- * Create a query client with optional settings and extensions.
- * @param settings - The client settings and extensions.
+ * Create a query client.
+ * @param settings - Client settings and extensions.
  * @returns The query client.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function client<S extends (AnyClientSetting | AnyClientExtension)[]>(...settings: S) {
-  const ctx = new ClientContext()
-  const client = {
-    /* oxlint-disable typescript/no-unnecessary-type-assertion */
-    query: query.bind(ctx) as typeof query,
-    invalidate: (key => ctx.invalidate(key)) as typeof ctx.invalidate,
-    revalidate: (key => ctx.revalidate(key)) as typeof ctx.revalidate,
-    /* oxlint-enable typescript/no-unnecessary-type-assertion */
-    $data: cacheGetterSetter.bind(ctx, 'data') as CacheDataFacade,
-    $error: cacheGetterSetter.bind(ctx, 'error') as CacheErrorFacade,
-    $loading: (key: CacheKey) => ctx.$get(key).loading
+export function client<S extends ClientExtension<never>[]>(...settings: S) {
+  // Made over the defaults, not as an object literal that holds them: with a literal V8 can take the clients
+  // for long-lived objects and make them in the old generation of the heap, where collecting them costs far more.
+  // A server makes a client per request and would spend half of that time collecting garbage
+  const ctx = Object.create(DEFAULTS) as QueryClientContext
+  const cache: Cache = ctx.c = new Map()
+  const self: QueryClient = {
+    query: query.bind(ctx),
+    $data: cacheGetterSetter<unknown>(
+      cache,
+      (entry, update) => {
+        if (update) {
+          entry.d(update)
+
+          return ctx.h?.(entry)
+        }
+
+        return entry.d()
+      }
+    ) as CacheDataFacade,
+    $error: cacheGetterSetter<string | null>(cache, (entry, update) => {
+      if (update) {
+        entry.e = update(entry.e)
+
+        return touch(entry.s)
+      }
+
+      return $status(entry).e
+    }) as CacheErrorFacade,
+    $loading: key => !!$status(getEntry(getShard(cache, key.shard), key)).p,
+    invalidate: key => resetEntries(cache, key, evict),
+    revalidate: key => resetEntries(cache, key, markStale)
   }
 
-  for (const setting of settings) {
-    setting(ctx as QueryClientContext & MutationClientContext, client)
-  }
+  settings.forEach(setting => setting(ctx, self as never))
 
-  return client as ExtendedClient<typeof client, S>
-}
-
-interface InfinitesExtension {
-  infinite: typeof infinite
-}
-
-/**
- * Extend client with infinite query capability.
- * @returns The client extension.
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function infinites() {
-  return ((ctx, client) => {
-    (client as InfinitesExtension).infinite = infinite.bind(ctx)
-
-    return client
-  }) as ClientExtension<InfinitesExtension>
-}
-
-interface OperationsExtension {
-  operation: typeof operation
-}
-
-/**
- * Extend client with operation capability.
- * @returns The client extension.
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function operations() {
-  return ((ctx, client) => {
-    (client as OperationsExtension).operation = operation.bind(ctx)
-
-    return client
-  }) as ClientExtension<OperationsExtension>
-}
-
-interface MutationsExtension {
-  mutation: typeof mutation
-}
-
-/**
- * Extend client with mutation capability.
- * @returns The client extension.
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function mutations() {
-  return ((ctx, client) => {
-    (client as MutationsExtension).mutation = mutation.bind(ctx)
-
-    return client
-  }) as ClientExtension<MutationsExtension>
+  return self as ExtendedClient<QueryClient, S>
 }

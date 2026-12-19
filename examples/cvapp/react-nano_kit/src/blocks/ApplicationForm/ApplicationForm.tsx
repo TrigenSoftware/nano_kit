@@ -7,11 +7,17 @@ import {
   useRef,
   useState
 } from 'react'
-import { abort } from '@nano_kit/query'
+import {
+  type RequestPromise,
+  abort
+} from '@nano_kit/query'
 import { useSignal } from '@nano_kit/react'
 import { useNavigationBlocker } from '@nano_kit/react-router'
 import cx from 'clsx'
-import type { ApplicationDraft } from '~/services/application.types'
+import type {
+  Application,
+  ApplicationDraft
+} from '~/services/application.types'
 import typography from '~/uikit/typography.module.css'
 import { MAX_DETAILS_LENGTH } from '~/constants'
 import { useFormValidity } from '~/uikit/hooks'
@@ -60,7 +66,7 @@ export function ApplicationForm({
   const errorMessage = useSignal($upsertApplicationError)
   const isLoading = useSignal($upsertApplicationLoading)
   const formRef = useRef<HTMLFormElement>(null)
-  const upsertTaskRef = useRef<Promise<unknown> | null>(null)
+  const upsertTaskRef = useRef<RequestPromise<Application> | null>(null)
   const [formData, setFormData] = useState<ApplicationDraft>(EMPTY_DRAFT)
   const [isSaved, setIsSaved] = useState(false)
   const [blocked, leave, stay] = useNavigationBlocker(

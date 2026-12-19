@@ -2,63 +2,53 @@ import {
   vi,
   describe,
   it,
-  expect
+  expect,
+  expectTypeOf
 } from 'vitest'
 import {
   effect,
-  signal,
   waitTasks
 } from '@nano_kit/store'
-import { queryKey } from '../cache.js'
-import { client } from '../client.js'
 import {
-  type Post,
-  getPost
-} from '../client.mock.js'
-import { keys } from './keys.js'
+  type CacheKey,
+  client,
+  keys,
+  queryKey
+} from '../index.js'
+import { fetchItem } from '../client.mock.js'
 
-const PostKey = queryKey<[id: number], Post | null>('post')
+const ItemKey = queryKey<[id: number], string>('keysItem')
+const OtherKey = queryKey<[id: number], string>('keysOther')
 
 describe('query', () => {
   describe('settings', () => {
     describe('keys', () => {
-      it('should call the callback with every cached key of the builder and its parameters', async () => {
-        const UserKey = queryKey<[id: number], string>('user')
-        const {
-          query,
-          $data,
-          eachKey
-        } = client(keys())
-        const $id = signal(1)
+      it('should call back with every cached key of the builder and its parameters', () => {
+        const { $data, eachKey } = client(keys())
         const callback = vi.fn()
-        const [$post] = query(PostKey, [$id], getPost)
-        const off = effect(() => {
-          $post()
-        })
 
-        await waitTasks($post)
+        $data(ItemKey(1), 'first')
+        $data(ItemKey(2), 'second')
+        $data(OtherKey(3), 'other')
+        eachKey(ItemKey, callback)
 
-        $id(2)
-
-        await waitTasks($post)
-
-        $data(UserKey(1), 'user')
-        eachKey(PostKey, callback)
-
-        expect(callback.mock.calls).toEqual([[PostKey(1)], [PostKey(2)]])
-
-        off()
+        expect(callback.mock.calls).toEqual([[ItemKey(1)], [ItemKey(2)]])
       })
 
-      it('should revalidate only the keys the callback picks by parameters', async () => {
-        const {
-          query,
-          revalidate,
-          eachKey
-        } = client(keys())
-        const fetcher = vi.fn(getPost)
-        const [$first] = query(PostKey, [1], fetcher)
-        const [$second] = query(PostKey, [2], fetcher)
+      it('should not call back when there are no keys of the builder', () => {
+        const { eachKey } = client(keys())
+        const callback = vi.fn()
+
+        eachKey(ItemKey, callback)
+
+        expect(callback).not.toHaveBeenCalled()
+      })
+
+      it('should let the callback revalidate the keys it picks by their parameters', async () => {
+        const { query, revalidate, eachKey } = client(keys())
+        const fetcher = vi.fn(fetchItem)
+        const [$first] = query(ItemKey, [1], fetcher)
+        const [$second] = query(ItemKey, [2], fetcher)
         const off = effect(() => {
           $first()
           $second()
@@ -66,54 +56,56 @@ describe('query', () => {
 
         await waitTasks($first)
         await waitTasks($second)
-
         fetcher.mockClear()
-        eachKey(PostKey, (key) => {
+        eachKey(ItemKey, (key) => {
           if (key.params[0] === 2) {
             revalidate(key)
           }
         })
 
-        await waitTasks($second)
-
-        expect(fetcher).toHaveBeenCalledTimes(1)
-        expect(fetcher.mock.calls[0][0]).toBe(2)
+        expect(fetcher.mock.calls).toEqual([[2, expect.anything()]])
 
         off()
-      })
-
-      it('should not call the callback without cached keys of the builder', () => {
-        const { eachKey } = client(keys())
-        const callback = vi.fn()
-
-        eachKey(PostKey, callback)
-
-        expect(callback).not.toHaveBeenCalled()
       })
 
       it('should batch the changes made by the callback', () => {
-        const TitleKey = queryKey<[id: number], string>('title')
-        const {
-          $data,
-          eachKey
-        } = client(keys())
-        const titlesSpy = vi.fn()
+        const { $data, eachKey } = client(keys())
+        const seen: unknown[] = []
 
-        $data(TitleKey(1), 'first')
-        $data(TitleKey(2), 'second')
+        $data(ItemKey(1), 'first')
+        $data(ItemKey(2), 'second')
 
         const off = effect(() => {
-          titlesSpy([$data(TitleKey(1)), $data(TitleKey(2))])
+          seen.push([$data(ItemKey(1)), $data(ItemKey(2))])
         })
 
-        eachKey(TitleKey, (key) => {
-          $data(key, 'updated')
-        })
+        eachKey(ItemKey, key => $data(key, 'updated'))
 
-        expect(titlesSpy).toHaveBeenCalledTimes(2)
-        expect(titlesSpy).toHaveBeenLastCalledWith(['updated', 'updated'])
+        expect(seen).toEqual([['first', 'second'], ['updated', 'updated']])
 
         off()
+      })
+
+      it('should end when the callback puts back what it has removed', () => {
+        const { $data, invalidate, eachKey } = client(keys())
+        const callback = vi.fn((key: CacheKey<[id: number], string>) => {
+          // With no end to the iteration the test would hang
+          if (callback.mock.calls.length < 10) {
+            invalidate(key)
+            $data(key, 'again')
+          }
+        })
+
+        $data(ItemKey(1), 'first')
+        eachKey(ItemKey, callback)
+
+        expect(callback).toHaveBeenCalledTimes(1)
+      })
+
+      it('should type a key by its builder', () => {
+        const { eachKey } = client(keys())
+
+        eachKey(ItemKey, key => expectTypeOf(key).toEqualTypeOf<CacheKey<[id: number], string>>())
       })
     })
   })

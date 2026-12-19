@@ -1,99 +1,67 @@
 import {
   type AnyAccessor,
   type Hydrator,
-  Hydrator$,
   Hydratables$,
+  Hydrator$,
   inject
 } from '@nano_kit/store'
-import type { ClientSetting } from '../client.types.js'
-import type { ClientContext } from '../ClientContext.js'
-import type { EncodedCacheEntry } from '../CacheStorage.types.js'
+import type {
+  ClientSetting,
+  QueryClientContext
+} from '../context.type.js'
 import {
-  encodeEntry,
-  decodeEntry
+  getEntry,
+  getShard
+} from '../cache.js'
+import type { PackedEntry } from './codec.type.js'
+import {
+  $packEntry,
+  unpackEntry
 } from './codec.js'
 
-interface HydratableContext extends ClientContext {
-  hydratable?: boolean
-}
-
-type EncodedShardedMap = [string, string, EncodedCacheEntry][]
-
-const id = '@nano_kit/query'
-
-function encode({
-  cache,
-  codec
-}: HydratableContext) {
-  const encoded: EncodedShardedMap = []
-
-  cache.forEach((shard, shardKey) => {
-    for (const key of shard.keys()) {
-      encoded.push([shardKey, key, encodeEntry(shard.get(key)!, codec)])
-    }
-  })
-
-  return encoded
-}
-
-function decode(
-  {
-    cache,
-    codec,
-    dedupeTime
-  }: HydratableContext,
-  encoded: EncodedShardedMap
-) {
-  encoded.forEach(([shard, key, value]) => {
-    const entry = decodeEntry(value, codec)
-
-    // A request in flight on the server does not go on here, so it is made again
-    entry.loading = false
-
-    // An error the server rendered is on the page already: it stays, as an answer would,
-    // rather than asked again as the page hydrates
-    if (entry.error) {
-      entry.dedupes = Date.now() + dedupeTime
-    }
-
-    cache.set({
-      shard,
-      key
-    }, entry)
-  })
-}
+const ID = '@nano_kit/query'
 
 /**
- * Make client cache hydratable.
- * Without arguments, it will try to resolve {@link Hydrator$} and {@link Hydratables$} from the injection context.
- * @param hydrator - Optional hydrator to use for rehydrating the cache. Pass `null` to skip hydration and only register for dehydration.
- * @param hydratables - Optional map to register the cache collector for dehydration.
+ * Hand the cache over from the server to the browser, so what the server has loaded is not asked for again.
+ * Without arguments it takes {@link Hydrator$} and {@link Hydratables$} from the injection context.
+ * @param hydrator - The hydrator to fill the cache from, `null` to only register the cache for dehydration.
+ * @param hydratables - The map to register the cache in, `null` to register it nowhere. It is used when there is no hydrator.
  * @returns The client setting function.
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function hydratable(
-  hydrator?: Hydrator | null,
+  hydrator: Hydrator | null = inject(Hydrator$),
   hydratables?: Map<string, AnyAccessor> | null
-): ClientSetting {
-  return (ctx: HydratableContext) => {
-    if (!ctx.hydratable) {
-      const finalHydrator = hydrator === undefined
-        ? inject(Hydrator$)
-        : hydrator
+): ClientSetting<QueryClientContext> {
+  return (ctx) => {
+    if (hydrator) {
+      hydrator.pull(ID, list => (list as PackedEntry[]).forEach((packed) => {
+        const [key] = packed
+        const entry = getEntry(getShard(ctx.c, key.shard), key)
 
-      if (finalHydrator) {
-        finalHydrator.pull(id, value => decode(ctx, value as EncodedShardedMap))
-      } else {
-        const finalHydratables = hydratables === undefined
-          ? inject(Hydratables$)
-          : hydratables
+        unpackEntry(ctx, entry, packed)
 
-        if (finalHydratables) {
-          finalHydratables.set(id, () => encode(ctx))
+        // An error the server rendered is on the page already: it stays as an answer would,
+        // rather than is asked again as the page hydrates
+        if (entry.e !== null) {
+          entry.t = Date.now() + ctx.d
         }
-      }
-    }
+      }))
+    } else {
+      (hydratables === undefined ? inject(Hydratables$) : hydratables)?.set(ID, () => {
+        const list: PackedEntry[] = []
 
-    ctx.hydratable = true
+        ctx.c.forEach(shard => shard.forEach((entry) => {
+          const packed = $packEntry(ctx, entry)
+
+          // An entry with nothing in it would only take the data of the browser away
+          if (entry.d() !== null || entry.e !== null || packed[3]) {
+            list.push(packed)
+          }
+        }))
+
+        return list
+      })
+    }
   }
 }

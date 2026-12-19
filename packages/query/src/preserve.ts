@@ -1,9 +1,9 @@
 import {
   type Accessor,
-  type ReadableSignal,
   computed
 } from '@nano_kit/store'
-import type { CacheKey } from './CacheStorage.types.js'
+import type { CacheKey } from './cache.type.js'
+import type { PreserveResult } from './preserve.type.js'
 
 /**
  * Preserve the data of a previous key on screen while the current key has no data,
@@ -21,21 +21,16 @@ export function preserve<T, P extends unknown[], R>(
   $data: Accessor<T | null>,
   $key: Accessor<CacheKey<P, R>>,
   keep?: (params: Partial<P>, preservedParams: P) => boolean
-): readonly [
-  $preservedData: ReadableSignal<T | null>,
-  $preservedKey: ReadableSignal<CacheKey<P, R>>,
-  $preserved: ReadableSignal<boolean>
-] {
+): PreserveResult<T, P, R> {
   const $shown = computed((shown?: readonly [CacheKey<P, R>, T | null]) => {
     const data = $data()
     const key = $key()
 
-    // The key signal keeps its object while the key is the same,
-    // so data that the shown key loses, as on `invalidate`, is not preserved
+    // Data that the shown key itself loses, as on `invalidate`, is not preserved
     return data === null
       && shown
       && shown[1] !== null
-      && shown[0] !== key
+      && shown[0].key !== key.key
       && (!keep || keep(key.params, shown[0].params))
       ? shown
       : [key, data] as const

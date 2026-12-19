@@ -1,6 +1,5 @@
 import devOnlyRule from './rules/devtools/dev-only.ts'
 import fieldPropsSpreadRule from './rules/form/field-props-spread.ts'
-import abortSignalBeforeAwaitRule from './rules/query/abort-signal-before-await.ts'
 import exhaustiveParamsRule from './rules/query/exhaustive-params.ts'
 import mutateNeverRejectsRule from './rules/query/mutate-never-rejects.ts'
 import previousNeedsDedupeRule from './rules/query/previous-needs-dedupe.ts'
@@ -37,7 +36,6 @@ export default {
   rules: {
     'devtools-dev-only': devOnlyRule,
     'form-field-props-spread': fieldPropsSpreadRule,
-    'query-abort-signal-before-await': abortSignalBeforeAwaitRule,
     'query-exhaustive-params': exhaustiveParamsRule,
     'query-mutate-never-rejects': mutateNeverRejectsRule,
     'query-previous-needs-dedupe': previousNeedsDedupeRule,
