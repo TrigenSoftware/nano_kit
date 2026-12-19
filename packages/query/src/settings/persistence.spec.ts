@@ -103,14 +103,14 @@ function jsonStorage() {
  */
 function manualStorage() {
   const storage = jsonStorage()
-  let answer: (entry: PackedEntry | null) => void
+  let answer: (entry: PackedEntry) => void
 
   return {
     ...storage,
-    get: vi.fn((_key: CacheKey) => new Promise<PackedEntry | null>((resolve) => {
+    get: vi.fn((_key: CacheKey) => new Promise<PackedEntry>((resolve) => {
       answer = resolve
     })),
-    answer: (entry: PackedEntry | null) => answer(entry)
+    answer: (key: CacheKey, data: unknown) => answer([key, data, null, null, null, 0])
   }
 }
 
@@ -123,8 +123,8 @@ function flush() {
 }
 
 /** Stores an answer the way the page before has left it. */
-async function storeItem(storage: Storage, data = 'stored') {
-  const { query } = client(persistence(storage, LIFETIME))
+async function storeItem(storage: Storage, data = 'stored', version?: number | string) {
+  const { query } = client(persistence(storage, LIFETIME, version))
   const [$item] = query(ItemKey, [1], () => Promise.resolve(data))
   const off = effect(() => {
     $item()
@@ -428,7 +428,7 @@ describe('query', () => {
           })
 
           $data(ItemKey(1), 'written')
-          storage.answer([ItemKey(1), 'stored', null, null, null])
+          storage.answer(ItemKey(1), 'stored')
           await flush()
 
           expect($item()).toBe('written')
@@ -446,7 +446,7 @@ describe('query', () => {
           })
 
           await flush()
-          storage.answer([NullableKey(), 'stored', null, null, null])
+          storage.answer(NullableKey(), 'stored')
           await flush()
 
           expect($item()).toBeNull()
@@ -467,7 +467,7 @@ describe('query', () => {
 
           expect(fetcher).toHaveBeenCalledTimes(1)
 
-          storage.answer([ItemKey(1), 'stored', null, null, null])
+          storage.answer(ItemKey(1), 'stored')
           await flush()
 
           expect([$item(), $loading()]).toEqual(['stored', true])
@@ -492,7 +492,7 @@ describe('query', () => {
 
           unmount(observe())
           revalidate(ItemKey(1))
-          storage.answer([ItemKey(1), 'stored', null, null, null])
+          storage.answer(ItemKey(1), 'stored')
           await flush()
 
           expect([$item(), $loading()]).toEqual(['stored', false])
@@ -840,13 +840,64 @@ describe('query', () => {
           })
 
           invalidate(ItemKey(1))
-          storage.answer([ItemKey(1), 'stored', null, null, null])
+          storage.answer(ItemKey(1), 'stored')
           await flush()
 
           expect([$item(), $loading()]).toEqual([null, true])
           expect(fetcher).toHaveBeenCalledTimes(1)
 
           off()
+        })
+      })
+
+      describe('with a version', () => {
+        it('should show the answer stored under the same version', async () => {
+          const storage = jsonStorage()
+
+          await storeItem(storage, 'stored', 'v2')
+
+          const { query } = client(persistence(storage, LIFETIME, 'v2'))
+          const fetcher = vi.fn(fetchItem)
+          const [$item] = query(ItemKey, [1], fetcher)
+          const off = effect(() => {
+            $item()
+          })
+
+          await flush()
+
+          expect($item()).toBe('stored')
+          expect(fetcher).not.toHaveBeenCalled()
+
+          off()
+        })
+
+        it('should never show the answer stored under another version and ask at once', async () => {
+          const storage = jsonStorage()
+
+          await storeItem(storage)
+
+          const { query } = client(persistence(storage, LIFETIME, 1))
+          const seen: unknown[] = []
+          const [$item] = query(ItemKey, [1], fetchItem)
+          const off = effect(() => {
+            seen.push($item())
+          })
+
+          await flush()
+
+          expect(seen).toEqual([null, 'item 1'])
+
+          off()
+        })
+
+        it('should store the new answer in place of the one of another version', async () => {
+          const storage = jsonStorage()
+
+          await storeItem(storage)
+          await storeItem(storage, 'new format', 1)
+
+          expect(storage.entries.size).toBe(1)
+          expect(storage.read(ItemKey(1))?.[1]).toBe('new format')
         })
       })
 
@@ -885,7 +936,7 @@ describe('query', () => {
 
           expect(await execute()).toEqual(['new report', undefined])
 
-          storage.answer([ReportKey(1), 'report', null, null, null])
+          storage.answer(ReportKey(1), 'report')
           await flush()
 
           expect($report()).toBe('new report')

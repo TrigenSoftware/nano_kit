@@ -32,10 +32,16 @@ import {
  * A query looks for its key in the storage before it asks for it, and asks at once only when its answers are not deduped.
  * @param storage - The storage, `null` to keep the cache nowhere.
  * @param lifetime - How long the storage keeps an entry in milliseconds.
+ * @param version - The version of the data format. An entry stored under another version is not shown,
+ * so change it along with the format.
  * @returns The client setting function.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function persistence(storage: Storage | null, lifetime: number): ClientExtension<QueryClient> {
+export function persistence(
+  storage: Storage | null,
+  lifetime: number,
+  version: number | string = 0
+): ClientExtension<QueryClient> {
   return (ctx, client) => {
     if (!storage) {
       return
@@ -45,7 +51,7 @@ export function persistence(storage: Storage | null, lifetime: number): ClientEx
     const store = action((entry: Entry) => {
       // A mutation has no key, a failure brings no data, and the entry of an invalidated key is out of the storage
       if (entry.k && entry.e === null && !entry.z) {
-        storage.set(entry.k, $packEntry(ctx, entry), lifetime).catch(noop)
+        storage.set(entry.k, [...$packEntry(ctx, entry), version], lifetime).catch(noop)
       }
     })
     // Finds an entry in the storage, once. Only a query that asks by itself waits for that
@@ -73,7 +79,7 @@ export function persistence(storage: Storage | null, lifetime: number): ClientEx
         } = entry
 
         // Data written since is newer, and so is an answer that has brought none
-        if (packed && entry.d() === null && (request || !dedupedUntil)) {
+        if (packed?.[5] === version && entry.d() === null && (request || !dedupedUntil)) {
           // Data the codec cannot decode any more is the same as none: the query asks for it
           try {
             unpackEntry(ctx, entry, packed)

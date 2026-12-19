@@ -24,7 +24,7 @@ export function codec(codec: AnyCodec): ClientSetting<QueryClientContext> {
  * @returns The packed entry, stale when it has no answer.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function $packEntry({ n: codec }: QueryClientContext, entry: Entry): PackedEntry {
+export function $packEntry({ n: codec }: QueryClientContext, entry: Entry) {
   const data = entry.d()
 
   return [
@@ -35,7 +35,7 @@ export function $packEntry({ n: codec }: QueryClientContext, entry: Entry): Pack
     // A request in its place is no number
     +entry.t || 0,
     entry.x
-  ]
+  ] as const satisfies PackedEntry
 }
 
 /**
