@@ -2,9 +2,13 @@ import type { Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { Behavior } from './fetch.types.js'
 
-// What `offline()` rejects with. Hono hands on what is not an `Error`, so it reaches the
-// fetch, which rejects with a network error in its place
-export const offlineSignal = /* @__PURE__ */ Symbol('offline')
+/**
+ * What a virtual fetch hands to its app with every request, as `c.env`.
+ */
+export interface Connection {
+  /** Makes the fetch reject with a network error, whatever the app does next. */
+  cut(): void
+}
 
 /**
  * Creates a handler that never answers, as a request that hangs: to show a loading state.
@@ -43,8 +47,12 @@ export function fail(status: ContentfulStatusCode = 500, body?: unknown): Behavi
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function offline(): Behavior {
-  // oxlint-disable-next-line prefer-promise-reject-errors
-  return () => Promise.reject(offlineSignal)
+  return (c) => {
+    (c.env as Connection).cut()
+
+    // Nothing is thrown: Hono would answer an error with a 500, and no answer may come at all
+    return new Promise<never>(() => { /* never settles */ })
+  }
 }
 
 /**
