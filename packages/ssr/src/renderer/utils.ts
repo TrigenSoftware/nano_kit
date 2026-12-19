@@ -27,9 +27,9 @@ const ESCAPE_HTML_RE = /[&<>"]/
  * @returns The escaped string.
  */
 export function escapeHtml(value: string) {
-  const match = ESCAPE_HTML_RE.exec(value)
+  const start = value.search(ESCAPE_HTML_RE)
 
-  if (!match) {
+  if (start < 0) {
     return value
   }
 
@@ -37,7 +37,7 @@ export function escapeHtml(value: string) {
   let lastIndex = 0
   let escape: string
 
-  for (let index = match.index, len = value.length; index < len; index++) {
+  for (let index = start, len = value.length; index < len; index++) {
     /* oxlint-disable eslint/no-magic-numbers */
     switch (value.charCodeAt(index)) {
       case 34: // "
@@ -71,37 +71,35 @@ export function escapeHtml(value: string) {
 }
 
 export function headDescriptorToHtml(descriptor: HeadDescriptor): string {
-  const { tag } = descriptor
-  let html = ''
-  let code = ''
-
-  if ('props' in descriptor) {
-    html = `<${tag}`
-
-    Object.entries(descriptor.props).forEach(([key, value]) => {
-      const resolvedValue = get(value) as string | boolean | EmptyValue
-
-      // `false` leaves a boolean attribute out: the browser reads any value of it as on
-      if (!isEmptyOrFalse(resolvedValue)) {
-        if (key === 'code') {
-          code = String(resolvedValue)
-        } else {
-          html += ` ${toHtmlAttribute(key)}="${escapeHtml(String(resolvedValue))}"`
-        }
-      }
-    })
-
-    // `/>` does not close a `script`, which is not a void element, so it gets the end tag.
-    // In the code, `</script` would end the element early, and `<!--` would let a later
-    // `<script` hold it open past the end tag. Their `<` becomes `\u003c`, which reads the same
-    // in a JS or JSON string. The rest of the code goes as is, so the client still finds
-    // the element by its text
-    html += tag === 'script'
-      ? `>${code.replace(/<(?=\/script|!--)/gi, '\\u003c')}</script>`
-      : ' />'
+  if (!('props' in descriptor)) {
+    return ''
   }
 
-  return html
+  const { tag, props } = descriptor
+  let html = `<${tag}`
+  let code = ''
+
+  for (const key in props) {
+    const value = get(props[key as keyof typeof props]) as string | boolean | EmptyValue
+
+    // `false` leaves a boolean attribute out: the browser reads any value of it as on
+    if (!isEmptyOrFalse(value)) {
+      if (key === 'code') {
+        code = String(value)
+      } else {
+        html += ` ${toHtmlAttribute(key)}="${escapeHtml(String(value))}"`
+      }
+    }
+  }
+
+  // `/>` does not close a `script`, which is not a void element, so it gets the end tag.
+  // In the code, `</script` would end the element early, and `<!--` would let a later
+  // `<script` hold it open past the end tag. Their `<` becomes `\u003c`, which reads the same
+  // in a JS or JSON string. The rest of the code goes as is, so the client still finds
+  // the element by its text
+  return html + (tag === 'script'
+    ? `>${code.replace(/<(?=\/script|!--)/gi, '\\u003c')}</script>`
+    : ' />')
 }
 
 export function responseRedirect(

@@ -205,11 +205,11 @@ describe('ssr', () => {
   describe('renderer', () => {
     it('should render html', async () => {
       expect((await renderer.render('/')).html).toBe(
-        '<!doctype html><html><head><title>Home Page</title><meta charset="utf-8" /><script type="module" src="/assets/client-Dfg_FsOr.js"></script></head><body><div id="app">Layout > Home John Doe</div><script>window.__DEHYDRATED__=JSON.parse("[[\\"data\\",{\\"user\\":\\"John Doe\\"}]]")</script></body></html>'
+        '<!doctype html><html><head><title>Home Page</title><meta charset="utf-8" /><script type="module" src="/assets/client-Dfg_FsOr.js"></script></head><body><div id="app">Layout > Home John Doe</div><script>window.__DEHYDRATED__=JSON.parse(\'[["data",{"user":"John Doe"}]]\')</script></body></html>'
       )
 
       expect((await renderer.render('/about')).html).toBe(
-        '<!doctype html><html><head><title>About Page</title><meta charset="utf-8" /><script type="module" src="/assets/client-Dfg_FsOr.js"></script></head><body><div id="app">Layout > About Miguel loves cheese</div><script>window.__DEHYDRATED__=JSON.parse("[[\\"data\\",{\\"info\\":\\"Miguel loves cheese\\"}]]")</script></body></html>'
+        '<!doctype html><html><head><title>About Page</title><meta charset="utf-8" /><script type="module" src="/assets/client-Dfg_FsOr.js"></script></head><body><div id="app">Layout > About Miguel loves cheese</div><script>window.__DEHYDRATED__=JSON.parse(\'[["data",{"info":"Miguel loves cheese"}]]\')</script></body></html>'
       )
     })
 
@@ -269,7 +269,22 @@ describe('ssr', () => {
     it('should escape closing script tags in the dehydrated script', () => {
       expect(renderer.dehydratedScript([
         ['html', '</script><script>alert(1)</script>']
-      ])).toBe('window.__DEHYDRATED__=JSON.parse("[[\\"html\\",\\"\\u003c/script>\\u003cscript>alert(1)\\u003c/script>\\"]]")')
+      ])).toBe('window.__DEHYDRATED__=JSON.parse(\'[["html","\\u003c/script>\\u003cscript>alert(1)\\u003c/script>"]]\')')
+    })
+
+    it('should give the client the same strings, whatever characters they have', () => {
+      const client: {
+        __DEHYDRATED__?: [string, string][]
+      } = {}
+      const dehydrated: [string, string][] = [
+        ['text', 'it\'s "quoted", \\\' and \\" too, \\u003c, \n\r\t, \u2028\u2029, </script><!--']
+      ]
+
+      runInNewContext(renderer.dehydratedScript(dehydrated), {
+        window: client
+      })
+
+      expect(client.__DEHYDRATED__).toEqual(dehydrated)
     })
 
     it('should keep a __proto__ key of the dehydrated state a plain key on the client', () => {
@@ -340,7 +355,7 @@ describe('ssr', () => {
 
         expect(html).toContain('<link rel="stylesheet" href="/assets/client-BfBX1Cz4.css" />')
         expect(html).not.toContain('<script type="module"')
-        expect(html).toContain('window.__DEHYDRATED__=JSON.parse("[]")')
+        expect(html).toContain('window.__DEHYDRATED__=JSON.parse(\'[]\')')
       })
 
       it('should render a page that does not fail as usual', async () => {
@@ -438,7 +453,7 @@ describe('ssr', () => {
 
       it('should put the app into the root element followed by the dehydrated script', () => {
         expect(renderer.document(renderData([]), '<main>App</main>')).toBe(
-          '<html><head></head><body><div id="app"><main>App</main></div><script>window.__DEHYDRATED__=JSON.parse("[]")</script></body></html>'
+          '<html><head></head><body><div id="app"><main>App</main></div><script>window.__DEHYDRATED__=JSON.parse(\'[]\')</script></body></html>'
         )
       })
 
