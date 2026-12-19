@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.0.1](https://github.com/TrigenSoftware/nano_kit/compare/v6.0.0...v6.0.1) (2026-12-19)
+
+### Bug Fixes
+
+* **query:** do not keep clients of `synced()` in memory on the server ([#500](https://github.com/TrigenSoftware/nano_kit/issues/500)) ([7cff340](https://github.com/TrigenSoftware/nano_kit/commit/7cff340ce5961283d624f79216356c61b573f669))
+
 ## [6.0.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.7.0...v6.0.0) (2026-12-19)
 
 ### Nano Kit 6.0 🎉
