@@ -187,11 +187,14 @@ export async function dehydrate(
 
   const dehydrated: [string, unknown][] = []
 
-  hydratables.forEach(($signal, id) => {
-    dehydrated.push([id, $signal()])
-  })
-
-  stop()
+  try {
+    hydratables.forEach(($signal, id) => {
+      dehydrated.push([id, $signal()])
+    })
+  } finally {
+    // Also when a codec throws: nobody else could stop the stores, and they would stay mounted for good
+    stop()
+  }
 
   return dehydrated
 }
