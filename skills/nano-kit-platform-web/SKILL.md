@@ -55,6 +55,7 @@ Browser APIs as `@nano_kit/store` signals: storage-backed settings, media querie
 - A service that calls an API on behalf of the reader sends `ForwardedHeaders$` with every request, without checking where it runs: it holds none in the browser and, during SSR, what the server chose to forward, such as `X-Forwarded-For` built with `forwardedFor` of the SSR renderer. Keep `Cookie` and `Authorization` out of it: the token reaches every store.
 - On the server the SSR layers provide the tokens per request (the `inject` options of the Vite plugins, the SvelteKit adapter); provide `VirtualCookieStore` and `parseLocales(header)` yourself in custom setups and tests. Without a provider `CookieStore$` resolves to the missing global and the first read throws.
 - Storage helpers, media queries and the singletons have server fallbacks (inert storage, the `fallback` argument, `NaN`, `true`, `false` or `undefined`), so reading them during SSR is safe, but the values are not the browser's.
+- Create the signals of the storage helpers and `broadcasted` in a store factory. At the top level of a module one signal serves every request of the server, and what one request writes to it the next one reads.
 
 ## Testing
 

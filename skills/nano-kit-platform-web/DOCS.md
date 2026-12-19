@@ -2,7 +2,7 @@
 
 # Web
 
-Reactive Web API helpers for @nano_kit/store.
+Read browser state as signals: localStorage and sessionStorage, media queries, network status, permissions, geolocation, cookies, locale and BroadcastChannel.
 
 `@nano_kit/platform-web` provides small reactive wrappers around browser APIs. The package is built on top of `@nano_kit/store`, so every helper returns a signal that can be used with `effect`, `computed`, framework integrations, query settings, or your own store utilities.
 
@@ -79,6 +79,16 @@ const stop = effect(() => {
 All storage helpers support the same optional arguments as `stored`: default values, codecs, and setter rate limiters.
 
 Assigning `null` or `undefined` removes the underlying `localStorage` or `sessionStorage` entry. If the signal has a default value, the signal falls back to that default after deletion.
+
+In an app rendered on the server, create these signals in a store factory, so every request has its own:
+
+```ts
+export function Theme$() {
+  const $dark = localStored('dark', false, BooleanCodec)
+
+  return { $dark }
+}
+```
 
 ## Media Queries
 
@@ -285,7 +295,7 @@ const stop = effect(() => {
 $authEvent('logout')
 ```
 
-`broadcasted` supports the same default value, codec, and setter rate limiter overloads as the storage helpers.
+`broadcasted` supports the same default value, codec, and setter rate limiter overloads as the storage helpers, and belongs in a store factory in an app rendered on the server as well.
 
 ## Locale
 

@@ -25,9 +25,8 @@ const ROUTER = [
 ]
 /**
  * The functions of the kit that create state of their own, with the packages they come from.
- * Derived values, `computed` and `mountable`, are not here: they follow their sources. Neither is the state
- * of the browser, `mediaQuery`, `localStored` and the like: the kit keeps it one per app on purpose,
- * and on the server it holds a fallback, never the data of a request.
+ * Derived values, `computed` and `mountable`, are not here: they follow their sources. Neither are `mediaQuery`
+ * and `permission`: nothing writes them, so on the server they hold the same fallback for every request.
  */
 const CREATORS: Record<string, string[]> = {
   signal: SIGNAL,
@@ -35,6 +34,11 @@ const CREATORS: Record<string, string[]> = {
   hydratable: ['@nano_kit/store'],
   cookieStored: PLATFORM_WEB,
   syncedCookieStored: PLATFORM_WEB,
+  localStored: PLATFORM_WEB,
+  syncedLocalStored: PLATFORM_WEB,
+  sessionStored: PLATFORM_WEB,
+  syncedSessionStored: PLATFORM_WEB,
+  broadcasted: PLATFORM_WEB,
   client: ['@nano_kit/query'],
   intl: ['@nano_kit/intl'],
   field: FORM,
