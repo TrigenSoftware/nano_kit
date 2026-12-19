@@ -3,6 +3,98 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.0.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.7.0...v6.0.0) (2026-12-19)
+
+### Nano Kit 6.0 🎉
+
+#### What's new
+
+- **Smaller and faster.** The query, router and intl packages are rewritten. An app that routes and fetches data ships 14% less Nano Kit code, and its queries run about 1.5 times faster.
+- **One cache for all tabs.** With [`synced()`](https://nano-kit.js.org/query/advanced/#synced) an edit in one tab shows in the others without a request.
+- **Versions of stored data.** Give [`persistence()`](https://nano-kit.js.org/query/advanced/#persistence) a version, and a new release of your app never shows data in the old format.
+- **Abort without setup.** Any query or mutation can be aborted, with no extra setting.
+- **Formats that mix freely.** Rich text, plurals and parameters nest in any order in [intl](https://nano-kit.js.org/intl/api/), and the new `fallback()` gives any message a default.
+- **Relative navigation.** `push('?page=2')` stays on the page, as a link does.
+- **Faster SSR.** A React page renders in about 15% less time, and its translations over 10 times faster.
+- **Fixed edge cases.** Routes with non-English letters match, Kurdish and Hausa get the right text direction, and deleted data no longer comes back from the storage.
+- **Hono 5** is supported by `@nano_kit/testing`.
+
+#### Upgrading from 5.x
+
+Update all `@nano_kit/*` packages at once. The breaking changes below list everything. The usual edits:
+
+- `const [$t, $pending, $error] = messages(...)` becomes `const [$t, $error, $pending] = messages(...)`. Look for this one by hand: with the old order the code runs, but shows no loading state.
+- `text()` becomes `string()`, and `text('Untitled')` becomes `fallback(string(), 'Untitled')`.
+- `choose({ date: datetime() }, fn)` becomes `wrap({ date: format(datetime()) }, fn)`.
+- `t.errors(type)` of `match` and `plural` becomes `t.errors({ type })`, and `range(number, options)` becomes `range(number(options))`.
+- The handlers of `rich` take `(chunks, values, index)`, not `(chunks, index, values)`.
+- `plural()` formats its number, `1,234` in place of `1234`. For a year use `plural('year', { useGrouping: false })`.
+- `push('?page=2')` used to lead to the home page: write `push('/?page=2')` for that. The same goes for `replace()`.
+- `$location().pathname` has no trailing slash, `/posts` in place of `/posts/`.
+- Remove `abortable()` from the settings, and the rule `nano_kit/query-abort-signal-before-await` from the lint config.
+- Pass `persistence()` to the client, not to a single query. The stored cache starts empty once after the update.
+- A query setting or an intl format of your own may need a rewrite: see the notes below.
+
+#### Where to start
+
+- 📚 [Documentation](https://nano-kit.js.org): guides for every package
+- 📊 [Comparison](https://nano-kit.js.org/getting-started/comparison/): Nano Kit next to Zustand, Jotai, Nano Stores and TanStack, with fresh measurements
+- 🤖 [Agent Skills](https://nano-kit.js.org/getting-started/agent-skills/): teach your coding agent the new API
+
+### ⚠ BREAKING CHANGES
+
+* **query,oxlint-plugin:** `abortable()` is removed, requests are abortable without it, and `abort()` takes
+  the context of a request or the promise its call has returned. `addFn`, `settle`,
+  `DEFAULT_CACHE_TIME` and the types `CacheEntry`, `MutationClientContext`, `AnyClientSetting` and
+  `AnyClientExtension` are no longer exported, and `ClientContext`, `RequestContext` and
+  `QueryContext` are types, not classes. The client context has other fields, so a setting of your
+  own that reads or writes them has to be rewritten. `persistence()` is a setting of the client
+  alone, and a `Storage` of your own keeps a `PackedEntry`. A mutation attaches its task to `$data`
+  alone and clears its error when a new call starts. The rule
+  `nano_kit/query-abort-signal-before-await` is gone from `@nano_kit/oxlint-plugin`: remove it from
+  the config if it is set by name.
+* **intl:** `messages()` returns `[$t, $error, $pending]`: the error now goes before the
+  pending flag, and code that takes the second element as the flag breaks with no exception.
+  `$error` is the message of the error or `null`, not the error itself. `text()` is renamed to
+  `string()`. `choose()` is removed, `wrap()` takes an object of formats in its place. The formats
+  take no fallback value and no `false` for the options: use `fallback(format, value)` and `raw()`.
+  `match()` and `plural()` are called with an object of values only. `plural()` formats the number
+  for the locale, `1,234` in place of `1234`. `range()` takes a ready format,
+  `range(number(options))`. The handlers of `rich()` get `(chunks, values, index)`. A format of your
+  own gets `(input, locale)`, with no context. The names of placeholders are case-sensitive: `{Name}`
+  is not filled by `name`. `intl()` with a namespace loader gives no `$loading` and `$error`.
+  `mapTags`, `rtlLocales`, the class `IntlContext` and the types `Loader`, `IntlFormatRange`,
+  `FormatContext` and `Bound` are no longer exported.
+* **router:** `push()`, `replace()` and `updateHref()` resolve a string from the current address,
+  as a link is: `?page=2` stays on the page, where it used to lead to `/?page=2`.
+  `$location().pathname` comes without a trailing slash. `notFound()` is also shown for a route that
+  has no page. Links with any `target` and with a `download` without a value are left to the browser.
+  `params.splat` is optional in the types, since `/files/*` matches `/files` as well.
+  `createCachedMatcher` is replaced by `createRouteMatcher`, which takes a location and fills it in.
+  `isSamePath`, `parseInitialHref`, `getHref`, `createHrefObject`, `updateHrefObject`,
+  `composeMatchers`, `sharedRouter`, `PassedTraversalInfo` and the types `PseudoElement`, `LayoutRef`,
+  `GenericHeadTagDescriptor`, `GenericHeadPropertyDescriptor` and `GenericHeadDescriptor` are no
+  longer exported.
+
+### Features
+
+* **intl:** rewrite the package to be smaller and faster ([#492](https://github.com/TrigenSoftware/nano_kit/issues/492)) ([ec435ea](https://github.com/TrigenSoftware/nano_kit/commit/ec435ea96c47fdb311c34e3e3bbc510c18ce1c2a))
+* **query,oxlint-plugin:** rewrite the query client to be smaller and faster ([#485](https://github.com/TrigenSoftware/nano_kit/issues/485)) ([939cbe4](https://github.com/TrigenSoftware/nano_kit/commit/939cbe4181bd4b3ddf7f564f77b15fc9f3c3a56e))
+* **query:** add `synced()` to share the cache between tabs ([#489](https://github.com/TrigenSoftware/nano_kit/issues/489)) ([9b28cab](https://github.com/TrigenSoftware/nano_kit/commit/9b28cab327aeb874a4426670154e0ddf382e79ea))
+* **query:** add a version of the data format to `persistence()` ([#486](https://github.com/TrigenSoftware/nano_kit/issues/486)) ([a907e6e](https://github.com/TrigenSoftware/nano_kit/commit/a907e6e2af82136032c22eca96b8109d8e1768eb))
+* **router:** rewrite the package to be smaller and faster ([#493](https://github.com/TrigenSoftware/nano_kit/issues/493)) ([91217e6](https://github.com/TrigenSoftware/nano_kit/commit/91217e6ba7cf13e5343a12eaafbf463c95541205))
+
+### Bug Fixes
+
+* **oxlint-plugin:** report `localStored`, `sessionStored` and `broadcasted` at the top level of a module ([#488](https://github.com/TrigenSoftware/nano_kit/issues/488)) ([7d73379](https://github.com/TrigenSoftware/nano_kit/commit/7d733792810483de49ec43d8f401fc8a7277ca29))
+* **store:** stop the stores when a codec fails in `dehydrate()` ([#495](https://github.com/TrigenSoftware/nano_kit/issues/495)) ([347566e](https://github.com/TrigenSoftware/nano_kit/commit/347566ed7c320dce145d2645d9b1372cf674de70))
+* **testing:** support hono v5 ([#499](https://github.com/TrigenSoftware/nano_kit/issues/499)) ([f4fc09a](https://github.com/TrigenSoftware/nano_kit/commit/f4fc09afb6cf41bdd4d5d678ca6b66cd8d065596))
+
+### Performance Improvements
+
+* **kida:** free the data of an unmounted store without waiting for the delay ([#494](https://github.com/TrigenSoftware/nano_kit/issues/494)) ([b1ca49d](https://github.com/TrigenSoftware/nano_kit/commit/b1ca49d914ce2e214164569e4932469731f7da62))
+* **ssr:** write the dehydrated state and the head tags faster ([#496](https://github.com/TrigenSoftware/nano_kit/issues/496)) ([306d7f5](https://github.com/TrigenSoftware/nano_kit/commit/306d7f5b1f7ae09df1226546a3339f15a91de10d))
+
 ## [5.7.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.6.1...v5.7.0) (2026-12-17)
 
 ### Features
