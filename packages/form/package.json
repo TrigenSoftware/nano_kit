@@ -1,7 +1,7 @@
 {
   "name": "@nano_kit/form",
   "type": "module",
-  "version": "5.5.0",
+  "version": "6.0.0",
   "description": "A lightweight form library for Nano Kit applications.",
   "author": "dangreen",
   "license": "MIT",
