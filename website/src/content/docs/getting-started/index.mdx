@@ -153,18 +153,18 @@ The [benchmark results below](https://github.com/TrigenSoftware/nano_kit/tree/ma
 
 | Library | Latency avg&nbsp;(ns) | Latency med&nbsp;(ns) | Throughput avg&nbsp;(ops/s) | Throughput med&nbsp;(ops/s) | Samples |
 |---------|------------------|------------------|------------------------|------------------------|---------|
-| alien-signals | 300.36<br/>±&nbsp;0.42% | 290.00<br/>±&nbsp;0.00 | 3463918<br/>±&nbsp;0.01% | 3448276<br/>±&nbsp;0 | 3329289 |
-| **@nano_kit/store** | **322.67<br/>±&nbsp;1.53%** | **300.00<br/>±&nbsp;0.00** | **3257518<br/>±&nbsp;0.01%** | **3333333<br/>±&nbsp;0** | **3099179** |
-| @preact/signals-core | 337.18<br/>±&nbsp;1.48% | 310.00<br/>±&nbsp;0.00 | 3163533<br/>±&nbsp;0.01% | 3225806<br/>±&nbsp;0 | 2965757 |
-| svelte/store | 420.22<br/>±&nbsp;1.75% | 380.00<br/>±&nbsp;10.00 | 2571799<br/>±&nbsp;0.01% | 2631579<br/>±&nbsp;64103 | 2379856 |
-| rxjs | 500.02<br/>±&nbsp;1.62% | 430.00<br/>±&nbsp;10.00 | 2208408<br/>±&nbsp;0.02% | 2325581<br/>±&nbsp;50505 | 1999907 |
-| zustand, subscribeWithSelector | 978.18<br/>±&nbsp;9.82% | 530.00<br/>±&nbsp;10.00 | 1785767<br/>±&nbsp;0.03% | 1886792<br/>±&nbsp;36284 | 1025340 |
-| nanostores | 1278.6<br/>±&nbsp;3.83% | 990.00<br/>±&nbsp;20.00 | 955623<br/>±&nbsp;0.03% | 1010101<br/>±&nbsp;20002 | 782092 |
-| mobx | 2682.5<br/>±&nbsp;2.55% | 2310.0<br/>±&nbsp;30.00 | 419932<br/>±&nbsp;0.03% | 432900<br/>±&nbsp;5456 | 372782 |
-| valtio | 5777.0<br/>±&nbsp;29.19% | 3680.0<br/>±&nbsp;100.00 | 257516<br/>±&nbsp;0.07% | 271739<br/>±&nbsp;7590 | 173967 |
-| jotai | 11425<br/>±&nbsp;9.54% | 7720.0<br/>±&nbsp;160.00 | 120417<br/>±&nbsp;0.11% | 129534<br/>±&nbsp;2727 | 87825 |
-| effector | 25789<br/>±&nbsp;9.66% | 15940<br/>±&nbsp;590.50 | 59164<br/>±&nbsp;0.17% | 62735<br/>±&nbsp;2366 | 38776 |
-| @reatom/core | 67429<br/>±&nbsp;12.44% | 44810<br/>±&nbsp;3630.0 | 20913<br/>±&nbsp;0.33% | 22316<br/>±&nbsp;1929 | 14842 |
+| alien-signals | 297.48<br/>±&nbsp;0.39% | 280.00<br/>±&nbsp;0.00 | 3497146<br/>±&nbsp;0.01% | 3571429<br/>±&nbsp;0 | 3361566 |
+| **@nano_kit/store** | **325.64<br/>±&nbsp;1.44%** | **300.00<br/>±&nbsp;10.00** | **3214188<br/>±&nbsp;0.01%** | **3333333<br/>±&nbsp;107527** | **3070899** |
+| @preact/signals-core | 331.12<br/>±&nbsp;1.48% | 310.00<br/>±&nbsp;0.00 | 3187551<br/>±&nbsp;0.01% | 3225806<br/>±&nbsp;0 | 3020044 |
+| svelte/store | 419.20<br/>±&nbsp;1.85% | 380.00<br/>±&nbsp;0.00 | 2580899<br/>±&nbsp;0.01% | 2631579<br/>±&nbsp;0 | 2385490 |
+| rxjs | 492.10<br/>±&nbsp;1.97% | 440.00<br/>±&nbsp;10.00 | 2208494<br/>±&nbsp;0.02% | 2272727<br/>±&nbsp;48309 | 2032102 |
+| zustand, subscribeWithSelector | 935.67<br/>±&nbsp;9.14% | 520.00<br/>±&nbsp;10.00 | 1801226<br/>±&nbsp;0.03% | 1923077<br/>±&nbsp;36284 | 1069472 |
+| nanostores | 1228.4<br/>±&nbsp;3.57% | 960.00<br/>±&nbsp;10.00 | 986282<br/>±&nbsp;0.03% | 1041667<br/>±&nbsp;11198 | 814065 |
+| mobx | 2566.9<br/>±&nbsp;2.51% | 2240.0<br/>±&nbsp;30.00 | 435268<br/>±&nbsp;0.03% | 446429<br/>±&nbsp;5900 | 389574 |
+| valtio | 6101.4<br/>±&nbsp;32.78% | 3650.0<br/>±&nbsp;100.00 | 259973<br/>±&nbsp;0.07% | 273973<br/>±&nbsp;7675 | 172516 |
+| jotai | 11223<br/>±&nbsp;10.30% | 7570.0<br/>±&nbsp;160.00 | 123561<br/>±&nbsp;0.11% | 132100<br/>±&nbsp;2770 | 89171 |
+| effector | 25003<br/>±&nbsp;9.32% | 15720<br/>±&nbsp;610.00 | 59824<br/>±&nbsp;0.16% | 63613<br/>±&nbsp;2573 | 39996 |
+| @reatom/core | 64223<br/>±&nbsp;12.18% | 42990<br/>±&nbsp;3240.0 | 21904<br/>±&nbsp;0.31% | 23261<br/>±&nbsp;1877 | 15592 |
 
 *Median of 11 rounds, each library measured in a fresh Node.js process in shuffled order. Run on AMD Ryzen 5 PRO 3400G with Node.js v26.10.0.*
 
@@ -176,11 +176,11 @@ Comparison of bundle sizes for various implementations of the [weather example](
 
 | Stack | Raw&nbsp;Size | Gzipped&nbsp;Size |
 |-------|----------|--------------|
-| [Nanoviews](https://nanoviews.js.org) +&nbsp;**Nano&nbsp;Kit** | **28.11&nbsp;kB** | **10.77&nbsp;kB** |
-| [Nanoviews](https://nanoviews.js.org) +&nbsp;**Nano&nbsp;Kit +&nbsp;DI** | **29.44&nbsp;kB** | **11.23&nbsp;kB** |
+| [Nanoviews](https://nanoviews.js.org) +&nbsp;**Nano&nbsp;Kit** | **26.25&nbsp;kB** | **10.27&nbsp;kB** |
+| [Nanoviews](https://nanoviews.js.org) +&nbsp;**Nano&nbsp;Kit +&nbsp;DI** | **27.59&nbsp;kB** | **10.73&nbsp;kB** |
 | React +&nbsp;Nano&nbsp;Stores | 206.71&nbsp;kB | 65.53&nbsp;kB |
-| React +&nbsp;**Nano&nbsp;Kit** | **211.40&nbsp;kB** | **66.93&nbsp;kB** |
-| React +&nbsp;**Nano&nbsp;Kit +&nbsp;DI** | **212.92&nbsp;kB** | **67.51&nbsp;kB** |
+| React +&nbsp;**Nano&nbsp;Kit** | **209.61&nbsp;kB** | **66.42&nbsp;kB** |
+| React +&nbsp;**Nano&nbsp;Kit +&nbsp;DI** | **211.12&nbsp;kB** | **66.98&nbsp;kB** |
 | React +&nbsp;Reatom | 228.10&nbsp;kB | 72.57&nbsp;kB |
 | React +&nbsp;TanStack&nbsp;Query | 232.56&nbsp;kB | 71.97&nbsp;kB |
 
@@ -192,9 +192,9 @@ Comparison of **frontend** bundle sizes for various SSR implementations of the [
 
 | Stack | Raw&nbsp;Size | Gzipped&nbsp;Size | Raw&nbsp;Size<br/>`/characters` page |
 |-------|----------|--------------|------------------------------|
-| React +&nbsp;**Nano&nbsp;Kit&nbsp;SSR** | **236.62&nbsp;kB** | **76.29&nbsp;kB** | **223.73&nbsp;kB** |
+| React +&nbsp;**Nano&nbsp;Kit&nbsp;SSR** | **234.00&nbsp;kB** | **75.46&nbsp;kB** | **221.11&nbsp;kB** |
 | React +&nbsp;TanStack&nbsp;Start | 374.87&nbsp;kB | 116.02&nbsp;kB | 364.48&nbsp;kB |
-| Next.js Pages&nbsp;Router +&nbsp;Nano&nbsp;Kit | 509.81&nbsp;kB | 161.18&nbsp;kB | 368.02&nbsp;kB |
-| Next.js App&nbsp;Router +&nbsp;Nano&nbsp;Kit | 947.61&nbsp;kB | 292.32&nbsp;kB | 471.57&nbsp;kB |
+| Next.js Pages&nbsp;Router +&nbsp;Nano&nbsp;Kit | 507.62&nbsp;kB | 160.61&nbsp;kB | 365.82&nbsp;kB |
+| Next.js App&nbsp;Router +&nbsp;Nano&nbsp;Kit | 947.17&nbsp;kB | 292.38&nbsp;kB | 471.13&nbsp;kB |
 
 *Bundled with Vite 8 / Next.js 16*

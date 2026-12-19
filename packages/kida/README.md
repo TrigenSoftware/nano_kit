@@ -713,6 +713,6 @@ Nano Stores is a great library with wonderful idea of stores with lifecycles. Bu
 
 | Benchmark<br>Throughput avg (ops/s) | Kida / Agera | Alien Signals | Nano Stores |
 | ------- | --------- | ------- | ------ |
-| [signal](../benchmarks/atom.js) | 15 048 243 ± 0.01% | 18 967 631 ± 0.00% | 1 389 555 ± 0.02% |
-| [computed](../benchmarks/computed.js) | 1 208 888 ± 0.02% | 1 331 229 ± 0.02% | 187 524 ± 0.15% |
-| [effect](../benchmarks/effect.js) | 3 257 518 ± 0.01% | 3 463 918 ± 0.01% | 955 623 ± 0.03% |
+| [signal](../benchmarks/atom.js) | 15 114 866 ± 0.01% | 18 895 334 ± 0.00% | 1 413 853 ± 0.02% |
+| [computed](../benchmarks/computed.js) | 1 228 824 ± 0.02% | 1 373 434 ± 0.02% | 191 097 ± 0.15% |
+| [effect](../benchmarks/effect.js) | 3 214 188 ± 0.01% | 3 497 146 ± 0.01% | 986 282 ± 0.03% |
