@@ -11,6 +11,8 @@ import {
   type WritableSignal,
   effect,
   external,
+  mountable,
+  onStart,
   signal
 } from '@nano_kit/store'
 import {
@@ -643,6 +645,29 @@ describe('query', () => {
           $active(true)
 
           expect(two.fetcher).toHaveBeenCalledTimes(1)
+        })
+
+        it('should listen to the signal only while something waits', async () => {
+          const $visible = mountable(signal(false))
+          const stopped = vi.fn()
+          const started = vi.fn(() => stopped)
+
+          onStart($visible, started)
+
+          const { one, two } = await showItemTwice($visible)
+
+          expect(started).not.toHaveBeenCalled()
+
+          one.invalidate(ItemKey(1))
+          await flush()
+
+          expect(started).toHaveBeenCalledOnce()
+
+          $visible(true)
+          await flush()
+
+          expect(two.fetcher).toHaveBeenCalledOnce()
+          expect(stopped).toHaveBeenCalledOnce()
         })
 
         it('should ask for a key shown for the first time while the client is not active', async () => {
