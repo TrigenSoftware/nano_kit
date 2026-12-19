@@ -1,19 +1,17 @@
 import {
-  type WritableSignal,
-  atIndex,
+  action,
+  computed,
+  mountable,
   onMount,
   readonly,
   record,
-  signal,
-  batch,
-  updateArray,
-  action,
-  mountable,
-  computed
+  signal
 } from '@nano_kit/store'
 import type {
+  HistoryAction,
   Location,
-  Routes
+  Routes,
+  UrlUpdate
 } from './types.js'
 import type {
   Navigation,
@@ -27,86 +25,13 @@ import {
   PermanentReplaceHistoryAction
 } from './constants.js'
 import {
-  composeMatchers,
   createLocation,
-  getHref,
   parseInitialHref,
-  removeTrailingSlash,
   updateLocation
 } from './utils.js'
+import { createRouteMatcher } from './matcher.js'
 
 export type * from './navigation.types.js'
-
-function createPatternRegex(pattern: string) {
-  return new RegExp(`^${
-    removeTrailingSlash(pattern)
-      // Escape all special regex characters
-      .replace(/[\s!#$()+,.:<=?[\\\]^{|}]/g, '\\$&')
-      // /:param -> (?:/(?<param>[^/]+)), /:param(a|b) -> (?:/(?<param>a|b)), with ? after the group when optional
-      .replace(/\/\\:(\w+)(?:\\\((.+?)\\\))?(\\\?)?/g, (_, param: string, values?: string, optional?: string) => `(?:/(?<${param}>${
-        values ? values.replace(/\\/g, '') : '[^/]+'
-      }))${optional ? '?' : ''}`)
-      // /* - > (?:/(?<splat>.+))?$
-      .replace(/\/\*$/g, '(?:/(?<splat>.+))?$')
-  }/?$`, 'i')
-}
-
-function patternMatcher(this: RegExp, route: string, path: string) {
-  const matches = path.match(this)
-
-  if (!matches) {
-    return null
-  }
-
-  const params: Record<string, string> = {}
-
-  if (matches.groups) {
-    Object.entries(matches.groups).forEach(([key, value]) => {
-      // An optional parameter missing from the path stays undefined
-      if (value) {
-        // A broken escape, like the lone `%` of `100%`, keeps the value as it is instead of throwing
-        try {
-          params[key] = decodeURIComponent(value)
-        } catch {
-          params[key] = value
-        }
-      }
-    })
-  }
-
-  return {
-    route,
-    params
-  }
-}
-
-const nomatch = {
-  route: null,
-  params: {}
-}
-
-function createMatcher(routes: Routes) {
-  return composeMatchers(Object.entries(routes).map(
-    ([route, pattern]) => patternMatcher.bind(
-      createPatternRegex(pattern),
-      route
-    )
-  ), nomatch)
-}
-
-// For SSR purposes, create matcher once
-const matcherCache = new WeakMap<Routes, ReturnType<typeof createMatcher>>()
-
-export function createCachedMatcher(routes: Routes) {
-  let matcher = matcherCache.get(routes)
-
-  if (!matcher) {
-    matcher = createMatcher(routes)
-    matcherCache.set(routes, matcher)
-  }
-
-  return matcher
-}
 
 /**
  * Info of a traversal that has come through the transition already, so blockers do not ask about it again.
@@ -127,25 +52,16 @@ export function goBackTo(href: string): unknown {
 
   // Unlike `history.back()`, it goes to the entry by its key,
   // so a repeated call does not go further back while the traversal is under way
-  return entry?.sameDocument && getHref(new URL(entry.url!)) === href && navigation.back({
+  return entry?.sameDocument && createLocation(new URL(entry.url!)).href === href && navigation.back({
     info: PassedTraversalInfo
   })
 }
 
-function applyBrowserLocation({ href, action }: Location) {
-  if (action === PushHistoryAction) {
-    history.pushState(null, '', href)
-  } else if (action === ReplaceHistoryAction) {
-    // Back to the same page right before, rather than a copy of it in place of the current one:
-    // the location then comes with the traversal
-    if (goBackTo(href)) {
-      return false
-    }
-
-    history.replaceState(null, '', href)
-  }
-
-  return true
+function transition<R extends Routes>(
+  fn: (nextLocation: RouteLocation<R> | null) => void,
+  nextLocation: RouteLocation<R> | null
+) {
+  fn(nextLocation)
 }
 
 /**
@@ -157,79 +73,66 @@ function applyBrowserLocation({ href, action }: Location) {
 export function browserNavigation<const R extends Routes = {}>(
   routes: R = {} as R
 ): [RouteLocationRecord<R>, Navigation<R>] {
-  const match = createCachedMatcher(routes)
-  const routerLocation = (location: Location) => ({
-    ...location,
-    ...match(location.pathname)
-  }) as RouteLocation<R>
-  const $location = mountable(signal(
-    routerLocation(createLocation(location))
-  ))
-  const update = (location: RouteLocation<R> | null) => {
-    if (location !== null && applyBrowserLocation(location)) {
-      $location(location)
-    }
-  }
-  const maybeUpdate = (nextLocation: Location) => {
-    const location = $location()
+  const match = createRouteMatcher(routes)
+  const $location = mountable(signal(match(createLocation(location))))
+  const commit = (nextLocation: RouteLocation<R> | null) => {
+    if (nextLocation) {
+      const {
+        action,
+        href
+      } = nextLocation
 
-    if (
-      location.href !== nextLocation.href
-      // Always update if there is a hash change
-      // (to allow scrolling to anchors on the same page)
-      || nextLocation.hash.length > 1
-    ) {
-      const { action } = nextLocation
-      const nextRouteLocation = routerLocation(nextLocation)
+      // A link to the anchor that the page is at adds no entry, as in a browser
+      if (href !== $location().href) {
+        if (action === PushHistoryAction) {
+          history.pushState(null, '', href)
+        } else if (action === ReplaceHistoryAction) {
+          // Back to the same page right before, rather than a copy of it in place of the current one:
+          // the location then comes with the traversal
+          if (goBackTo(href)) {
+            return
+          }
 
-      if (action === null || action === PopHistoryAction) {
-        update(nextRouteLocation)
-      } else {
-        navigation.transition(
-          update,
-          nextRouteLocation,
-          location
-        )
+          history.replaceState(null, '', href)
+        }
       }
+
+      $location(nextLocation)
     }
   }
-  const sync = (event?: unknown) => {
-    maybeUpdate(
-      createLocation(
-        location,
-        event ? PopHistoryAction : null
-      )
-    )
-  }
+  const update = action((
+    nextLocation: Location,
+    run: Navigation<R>['transition']
+  ) => {
+    const prevLocation = $location()
+
+    // Always update if there is a hash (to allow scrolling to anchors on the same page)
+    if (prevLocation.href !== nextLocation.href || nextLocation.hash) {
+      run(commit, match(nextLocation), prevLocation)
+    }
+  })
   const navigation: Navigation<R> = {
     routes,
-    transition(fn, nextLocation) {
-      fn(nextLocation)
-    },
-    // The Navigation API is not reactive: the location comes with every change of the history
-    $canGoBack: computed(() => ($location(), Boolean(window.navigation?.canGoBack))),
-    back: action(() => {
-      navigation.transition(() => history.back(), null, $location())
+    transition,
+    $canGoBack: computed(() => {
+      // The Navigation API is not reactive: the location comes with every change of the history
+      $location()
+
+      return Boolean(window.navigation?.canGoBack)
     }),
-    forward: action(() => {
-      navigation.transition(() => history.forward(), null, $location())
-    }),
+    back: action(() => navigation.transition(() => history.back(), null, $location())),
+    forward: action(() => navigation.transition(() => history.forward(), null, $location())),
+    push: to => update(updateLocation(location, to, PushHistoryAction), navigation.transition),
+    replace: to => update(updateLocation(location, to, ReplaceHistoryAction), navigation.transition),
     reload() {
       location.reload()
-    },
-    push: action((to) => {
-      maybeUpdate(
-        updateLocation(location, to, PushHistoryAction)
-      )
-    }),
-    replace: action((to) => {
-      maybeUpdate(
-        updateLocation(location, to, ReplaceHistoryAction)
-      )
-    })
+    }
   }
 
   onMount($location, () => {
+    // What has already happened in the browser is not asked about
+    const sync = (event?: unknown) => update(createLocation(location, event ? PopHistoryAction : null), transition)
+
     sync()
 
     window.addEventListener('popstate', sync)
@@ -253,102 +156,64 @@ export function virtualNavigation<const R extends Routes = {}>(
   initialPath = '/',
   routes: R = {} as R
 ): [RouteLocationRecord<R>, Navigation<R>] {
-  const match = createCachedMatcher(routes)
-  const routerLocation = (location: Location) => ({
-    ...location,
-    ...match(location.pathname)
-  }) as RouteLocation<R>
-  const $history = signal(
-    [routerLocation(createLocation(parseInitialHref(initialPath)))]
-  )
-  const $activeIndex = signal(0)
-  const $location = mountable(atIndex($history, $activeIndex) as WritableSignal<RouteLocation<R>>)
+  const match = createRouteMatcher(routes)
+  const history = [match(createLocation(parseInitialHref(initialPath)))]
+  const $location = mountable(signal(history[0]))
+  let index = 0
   const go = (steps: number) => {
-    const newIndex = Math.max(0, Math.min(
-      $history().length - 1,
-      $activeIndex() + steps
-    ))
+    const location = history[index + steps]
 
-    batch(() => {
-      $activeIndex(newIndex)
-      $location((location): RouteLocation<R> => ({
+    if (location) {
+      index += steps
+      $location({
         ...location,
         action: PopHistoryAction
-      }))
-    })
+      })
+    }
   }
   const back = () => go(-1)
   const forward = () => go(1)
-  const update = (location: RouteLocation<R> | null) => {
-    if (location !== null) {
-      const { action } = location
+  const commit = (nextLocation: RouteLocation<R> | null) => {
+    if (nextLocation) {
+      const { href } = nextLocation
 
-      if (action === PushHistoryAction) {
-        const activeIndex = $activeIndex()
-        const nextIndex = activeIndex + 1
-
-        batch(() => {
-          updateArray($history, (history) => {
-            history.splice(nextIndex, history.length - activeIndex - 1, location)
-          })
-          $activeIndex(nextIndex)
-        })
-      } else if (action === ReplaceHistoryAction || action === PermanentReplaceHistoryAction) {
+      // As in the browser navigation, a link to the anchor that the page is at adds no entry
+      if (nextLocation.action === PushHistoryAction && href !== $location().href) {
+        history.length = ++index
+      } else if (history[index - 1]?.href === href) {
         // Back to the same page right before, as the browser navigation does
-        if ($history()[$activeIndex() - 1]?.href === location.href) {
-          back()
-        } else {
-          $location(location)
-        }
+        return back()
       }
-    }
-  }
-  const maybeUpdate = (nextLocation: Location, location: RouteLocation<R>) => {
-    if (
-      location.href !== nextLocation.href
-      // Always update if there is a hash change
-      // (to allow scrolling to anchors on the same page)
-      || nextLocation.hash.length > 1
-    ) {
-      const nextRouteLocation = routerLocation(nextLocation)
 
-      navigation.transition(
-        update,
-        nextRouteLocation,
-        location
-      )
+      $location(history[index] = nextLocation)
     }
   }
+  const update = action((
+    to: string | UrlUpdate,
+    action: HistoryAction
+  ) => {
+    const prevLocation = $location()
+    const nextLocation = updateLocation(prevLocation, to, action)
+
+    // Always update if there is a hash (to allow scrolling to anchors on the same page)
+    if (prevLocation.href !== nextLocation.href || nextLocation.hash) {
+      navigation.transition(commit, match(nextLocation), prevLocation)
+    }
+  })
   const navigation: Navigation<R> = {
     routes,
-    transition(fn, location) {
-      fn(location)
-    },
-    $canGoBack: computed(() => $activeIndex() > 0),
-    back: action(() => {
-      navigation.transition(back, null, $location())
-    }),
-    forward: action(() => {
-      navigation.transition(forward, null, $location())
-    }),
-    // No document to load again
-    reload() {},
-    push: action((to) => {
-      const location = $location()
+    transition,
+    $canGoBack: computed(() => {
+      // The history is not reactive: the location comes with every change of it
+      $location()
 
-      maybeUpdate(
-        updateLocation(location, to, PushHistoryAction),
-        location
-      )
+      return index > 0
     }),
-    replace: action((to, permanent) => {
-      const location = $location()
-
-      maybeUpdate(
-        updateLocation(location, to, permanent ? PermanentReplaceHistoryAction : ReplaceHistoryAction),
-        location
-      )
-    })
+    back: action(() => navigation.transition(back, null, $location())),
+    forward: action(() => navigation.transition(forward, null, $location())),
+    push: to => update(to, PushHistoryAction),
+    replace: (to, permanent) => update(to, permanent ? PermanentReplaceHistoryAction : ReplaceHistoryAction),
+    reload() { /* No document to load again */ }
   }
 
   return [record(readonly($location)), navigation]

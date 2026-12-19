@@ -1,30 +1,18 @@
 import type {
   UrlUpdate,
   UrlObject,
-  UrlHrefObject,
   HistoryAction,
   Location
 } from './types.js'
 
 /**
- * Removes trailing slash from a path string.
- * @param path - The path string to process.
- * @returns The path string without a trailing slash.
+ * Removes the trailing slash from the path of a href. The search and the hash stay as they are.
+ * @param path - The path or href string to process.
+ * @returns The string without the trailing slash of its path.
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function removeTrailingSlash(path: string) {
-  return path.replace(/(.)\/($|\?)/, '$1$2')
-}
-
-/**
- * Checks whether two paths are the same up to a trailing slash.
- * @param a - The path to compare.
- * @param b - The path to compare with.
- * @returns Whether the paths are the same.
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function isSamePath(a: string, b: string) {
-  return removeTrailingSlash(a) === removeTrailingSlash(b)
+  return path.replace(/^([^?#]+)\/(?![^?#])/, '$1')
 }
 
 /**
@@ -39,8 +27,7 @@ export function parseHref(href: string) {
 
 /**
  * Parses the initial href of a navigation, such as the URL of a request, into a URL object.
- * The path comes out as the browser keeps it in `location.pathname`: it is read after a host of its own,
- * so `//x` or `///` stays a path and never fails, and it keeps its trailing slash.
+ * The path is read after a host of its own, so `//x` or `///` stays a path and never fails.
  * A full URL is parsed as it is, and a broken one ends up in a path that no route has.
  * @param href - The href string to parse.
  * @returns URL object representing the parsed href.
@@ -55,130 +42,82 @@ export function parseInitialHref(href: string) {
 }
 
 /**
- * Generates a href string from a URL object.
+ * Creates a location of a URL. The path goes without its trailing slash.
  * The href is always a path of the current origin, so navigation to it never leaves the app.
- * @param location - The URL object containing pathname, search, and hash.
- * @returns The generated href string.
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function getHref(location: UrlObject): string {
-  // The URL parser gives a pathname like `//host` for dot segments (`/posts/..//host`)
-  // and like `https://host` for a scheme of the input (`x:https://host`), and a browser
-  // reads such a href, or one that starts with `/\`, as another host: one slash keeps it a path
-  return removeTrailingSlash(location.pathname.replace(/^[/\\]*/, '/') + location.search + location.hash)
-}
-
-/**
- * Creates an URL object with href from a UrlObject.
- * @param url - The UrlObject containing pathname, search, and hash.
- * @returns UrlHrefObject with generated href.
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function createHrefObject(url: UrlObject): UrlHrefObject {
-  return {
-    pathname: url.pathname,
-    search: url.search,
-    hash: url.hash,
-    href: getHref(url)
-  }
-}
-
-/**
- * Applies navigation updates to an UrlObject.
- * @param url - The original UrlObject to update.
- * @param update - Navigation update string or UrlUpdate object with partial URL components.
- * @returns Updated UrlHrefObject.
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function updateHrefObject(
-  url: UrlObject,
-  update: string | UrlUpdate
-): UrlHrefObject {
-  const updateObject = typeof update === 'string'
-    ? parseHref(update)
-    : update
-  const updatedUrl = parseHref(updateObject.pathname ?? url.pathname)
-
-  updatedUrl.search = updateObject.search ?? url.search
-  updatedUrl.hash = updateObject.hash ?? url.hash
-
-  if (updateObject.searchParams) {
-    updatedUrl.search = updateObject.searchParams.toString()
-  }
-
-  return createHrefObject(updatedUrl)
-}
-
-/**
- * Updates a href string with navigation changes.
- * @param href - The original href string to update.
- * @param update - Navigation update string or UrlUpdate object with partial URL components.
- * @returns Updated href string.
- */
-export function updateHref(href: string, update: string | UrlUpdate): string {
-  if (typeof update === 'string') {
-    return removeTrailingSlash(update)
-  }
-
-  return updateHrefObject(parseHref(href), update).href
-}
-
-/**
- * Composes multiple matcher functions into a single matcher.
- * @param matchers - Array of matcher functions to compose.
- * @param nomatch - Value to return if no match is found (default: null).
- * @returns Composed matcher function.
- */
-/* @__NO_SIDE_EFFECTS__ */
-export function composeMatchers<A extends unknown[], R = unknown, N = null>(
-  matchers: ((...args: [...A]) => R | N)[],
-  nomatch: N = null as N
-) {
-  const len = matchers.length
-
-  return (...args: A) => {
-    for (let i = 0, result; i < len; i++) {
-      if (result = matchers[i](...args)) {
-        return result
-      }
-    }
-
-    return nomatch
-  }
-}
-
-/**
- * Creates a location object with action for navigation.
- * @param url - The UrlObject representing the location.
- * @param action - The history action associated with the location (default: null).
- * @returns Location object with URL and action.
+ * @param url - The object with the pathname, search and hash.
+ * @param action - The history action that led to the location.
+ * @returns Location object.
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function createLocation(
-  url: UrlObject,
+  {
+    pathname,
+    search,
+    hash
+  }: UrlObject,
   action: HistoryAction = null
 ): Location {
+  const path = removeTrailingSlash(pathname)
+
   return {
-    ...createHrefObject(url),
+    pathname: path,
+    search,
+    hash,
+    // The URL parser gives a pathname like `//host` for dot segments (`/posts/..//host`)
+    // and like `https://host` for a scheme of the input (`x:https://host`), and a browser
+    // reads such a href, or one that starts with `/\`, as another host: one slash keeps it a path
+    href: path.replace(/^[/\\]*/, '/') + search + hash,
     action
   }
 }
 
 /**
- * Updates a location object with navigation changes.
- * @param url - The original UrlObject to update.
- * @param update - Navigation update string or UrlUpdate object with partial URL components.
- * @param action - The history action associated with the updated location.
- * @returns Updated Location object.
+ * Creates the location that an update leads to from the given one.
+ * A string is resolved as a link of the page is: `?page=2` changes the search, `#top` the hash.
+ * An object changes the given parts and keeps the others.
+ * @param url - The location to start from.
+ * @param update - Href string or object with parts of the URL.
+ * @param action - The history action that leads to the location.
+ * @returns Location object.
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function updateLocation(
   url: UrlObject,
   update: string | UrlUpdate,
-  action: HistoryAction
+  action?: HistoryAction
 ): Location {
-  return {
-    ...updateHrefObject(url, update),
-    action
+  const isHref = typeof update === 'string'
+  const next = new URL(isHref ? update : update.pathname ?? '', `http://a${url.pathname}${url.search}`)
+
+  if (!isHref) {
+    next.search = `${update.searchParams ?? update.search ?? url.search}`
+    next.hash = update.hash ?? url.hash
+  }
+
+  return createLocation(next, action)
+}
+
+/**
+ * Updates a href string with navigation changes.
+ * @param href - The original href string to update.
+ * @param update - Href string or object with parts of the URL.
+ * @returns Updated href string.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export function updateHref(href: string, update: string | UrlUpdate): string {
+  return updateLocation(parseHref(href), update).href
+}
+
+/**
+ * Decodes a part of a URL. A broken escape, like the lone `%` of `100%`, keeps it as it is instead of throwing.
+ * @param value - The part to decode.
+ * @returns The decoded part.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export function decode(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
   }
 }

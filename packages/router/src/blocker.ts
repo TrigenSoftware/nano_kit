@@ -12,7 +12,7 @@ import {
   type Navigation,
   PassedTraversalInfo
 } from './navigation.js'
-import { isSamePath } from './utils.js'
+import { removeTrailingSlash } from './utils.js'
 
 /**
  * Takes a way to leave the page to go on with later.
@@ -42,7 +42,7 @@ function wrapNavigation<R extends Routes>(navigation: Navigation<R>) {
   navigation.transition = (fn, nextLocation, prevLocation) => {
     const go = () => transition(fn, nextLocation, prevLocation)
     const leaving = nextLocation
-      ? !isSamePath(nextLocation.pathname, prevLocation.pathname)
+      ? nextLocation.pathname !== prevLocation.pathname
       // Where `back` and `forward` lead is known to the `navigate` event below, if there is one
       : !native
 
@@ -58,7 +58,7 @@ function wrapNavigation<R extends Routes>(navigation: Navigation<R>) {
       event.navigationType === 'traverse'
       && event.cancelable
       && event.info !== PassedTraversalInfo
-      && !isSamePath(new URL(destination.url).pathname, location.pathname)
+      && removeTrailingSlash(new URL(destination.url).pathname) !== removeTrailingSlash(location.pathname)
       // In a task of its own: an answer may come at once, as that of `confirm()`, and Chrome rejects
       // a traversal that starts in the task of the canceled one
       && isHeld(() => setTimeout(() => native.traverseTo(destination.key, {
@@ -109,8 +109,12 @@ export function blocker<R extends Routes = Routes>(
     if ($blocked()) {
       cancel()
       passing = true
-      goOn()
-      passing = false
+
+      try {
+        goOn()
+      } finally {
+        passing = false
+      }
     }
   })
   const listen = () => {

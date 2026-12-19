@@ -113,6 +113,17 @@ describe('router', () => {
 
         expect($splat()).toBe('documents/report.pdf')
       })
+
+      it('should type a splat parameter as one that may be missing', () => {
+        const [$location] = virtualNavigation('/files', {
+          files: '/files/*'
+        })
+        const { $params } = $location
+        // @ts-expect-error the path may end right before the splat
+        const splat: string = $params().splat
+
+        expect(splat).toBeUndefined()
+      })
     })
 
     describe('searchParams', () => {
@@ -209,6 +220,36 @@ describe('router', () => {
         navigation.push('/?page=30')
 
         expect($value()).toBe('30')
+      })
+
+      it('should preserve a missing value when route changes', () => {
+        const [$location, navigation] = virtualNavigation('/', {
+          home: '/',
+          about: '/about'
+        })
+        const $page = searchParam(searchParams($location), 'page')
+        const $value = forRoute($location, 'home', $page, '1')
+
+        expect($value()).toBe(null)
+
+        navigation.push('/about')
+
+        expect($value()).toBe(null)
+      })
+
+      it('should return the fallback until the route matches', () => {
+        const [$location, navigation] = virtualNavigation('/about', {
+          home: '/',
+          about: '/about'
+        })
+        const $page = searchParam(searchParams($location), 'page')
+        const $value = forRoute($location, 'home', $page, '1')
+
+        expect($value()).toBe('1')
+
+        navigation.push('/?page=2')
+
+        expect($value()).toBe('2')
       })
     })
   })

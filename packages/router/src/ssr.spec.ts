@@ -10,9 +10,11 @@ import {
 } from '@nano_kit/store'
 import { virtualNavigation } from './navigation.js'
 import {
+  type CacheFactory,
   loadable,
   page,
   layout,
+  notFound,
   router
 } from './router.js'
 import {
@@ -295,10 +297,60 @@ describe('router', () => {
           expect($page()?.StatusCode$?.()).toBe(404)
         })
       })
+
+      describe('Cache$', () => {
+        function precomposeCache(layoutCache?: CacheFactory, pageCache?: CacheFactory) {
+          const [$location] = virtualNavigation('/', {
+            home: '/'
+          })
+          const pages = [
+            layout({
+              default: 'Layout',
+              Cache$: layoutCache
+            }, [
+              page('home', {
+                default: 'Home',
+                Cache$: pageCache
+              })
+            ])
+          ]
+          const compose = ($outlet: Accessor<string | null>, layout: string) => `${layout} > ${$outlet()}`
+
+          precompose(pages, compose)
+
+          return router($location, pages, compose)()?.Cache$
+        }
+
+        it('should join the conditions of the layout and the page', () => {
+          expect(precomposeCache(
+            () => ({
+              key: 'layout',
+              expires: 60
+            }),
+            () => ({
+              expires: 10
+            })
+          )?.()).toEqual({
+            key: 'layout',
+            expires: 10
+          })
+        })
+
+        it('should not cache the page when the layout or the page is not to be cached', () => {
+          expect(precomposeCache(() => false, () => true)?.()).toBe(false)
+          expect(precomposeCache(() => true, () => false)?.()).toBe(false)
+        })
+
+        it('should take the condition of the only one that has it', () => {
+          expect(precomposeCache(() => true)?.()).toBe(true)
+          expect(precomposeCache(undefined, () => true)?.()).toBe(true)
+          expect(precomposeCache()).toBeUndefined()
+        })
+      })
     })
 
     describe('loadPages', () => {
-      it('should preload all loadable refs and collect tasks', async () => {
+      it('should load all pages and layouts', async () => {
         const homePageLoader = vi.fn(() => Promise.resolve({
           default: 'Home'
         }))
@@ -322,13 +374,9 @@ describe('router', () => {
             page('admin', loadable(adminPageLoader))
           ])
         ]
-        const tasks = new Set<Promise<unknown>>()
 
-        loadPages(pages, tasks)
+        await loadPages(pages)
 
-        await Promise.all(tasks)
-
-        expect(tasks.size).toBe(5)
         expect(homePageLoader).toHaveBeenCalledOnce()
         expect(aboutPageLoader).toHaveBeenCalledOnce()
         expect(layoutLoader).toHaveBeenCalledOnce()
@@ -382,6 +430,46 @@ describe('router', () => {
         expect(layoutLoader).toHaveBeenCalledOnce()
         expect(dashboardPageLoader).not.toHaveBeenCalled()
         expect(adminPageLoader).toHaveBeenCalledOnce()
+      })
+
+      it('should load the not found page for a route without a page', async () => {
+        const homePageLoader = vi.fn(() => Promise.resolve({
+          default: 'Home'
+        }))
+        const layoutLoader = vi.fn(() => Promise.resolve({
+          default: 'Layout'
+        }))
+        const notFoundPageLoader = vi.fn(() => Promise.resolve({
+          default: 'Not Found'
+        }))
+
+        await loadPage([
+          page('home', loadable(homePageLoader)),
+          layout(loadable(layoutLoader), [notFound(loadable(notFoundPageLoader))])
+        ], 'about' as 'home')
+
+        expect(homePageLoader).not.toHaveBeenCalled()
+        expect(layoutLoader).toHaveBeenCalledOnce()
+        expect(notFoundPageLoader).toHaveBeenCalledOnce()
+      })
+
+      it('should wait for a page that is already loading', async () => {
+        const { promise, resolve } = Promise.withResolvers<{ default: string }>()
+        const pages = [page('home', loadable(() => promise))]
+        const loaded = vi.fn()
+        const firstLoading = loadPage(pages, 'home')
+        const secondLoading = loadPage(pages, 'home').then(loaded)
+
+        await new Promise(resolve => setTimeout(resolve))
+
+        expect(loaded).not.toHaveBeenCalled()
+
+        resolve({
+          default: 'Home'
+        })
+        await Promise.all([firstLoading, secondLoading])
+
+        expect(loaded).toHaveBeenCalledOnce()
       })
     })
   })

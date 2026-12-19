@@ -2,8 +2,20 @@ export type * from './types.js'
 export * from './constants.js'
 export * from './links.js'
 export * from './scroll.js'
-export * from './utils.js'
-export * from './navigation.js'
+export {
+  removeTrailingSlash,
+  parseHref,
+  createLocation,
+  updateLocation,
+  updateHref
+} from './utils.js'
+export * from './matcher.js'
+export type * from './navigation.types.js'
+export {
+  goBackTo,
+  browserNavigation,
+  virtualNavigation
+} from './navigation.js'
 export * from './blocker.js'
 export * from './params.js'
 export * from './paths.js'

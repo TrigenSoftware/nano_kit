@@ -133,6 +133,17 @@ navigation.reload()              // Load the page again as a whole document
 console.log(navigation.$canGoBack())
 ```
 
+`location.pathname` comes without a trailing slash: at `/users/123/` it is `/users/123`.
+
+`navigation.push` and `navigation.replace` take a string or an object. A string is resolved from the current address, as a link of the page is. An object changes the given parts of the address and keeps the others:
+
+```ts
+/* At /users/123?tab=posts#latest */
+navigation.push('?tab=about')             // /users/123?tab=about
+navigation.push('#top')                   // /users/123?tab=posts#top
+navigation.push({ search: '?tab=about' }) // /users/123?tab=about#latest
+```
+
 `navigation.$canGoBack` tracks whether the history holds an entry of the app before the current one, so that `navigation.back()` stays in the app. The browser navigation takes it from the Navigation API. Where the API is missing, it stays `false`, so a back button built on it never takes the user out of the app.
 
 `navigation.reload()` loads the current page again as a whole document, so every store starts anew, as after signing out, when nothing the last session held, a draft or a notice, may wait for whoever signs in next. A virtual navigation has no document to load, so there it does nothing.
@@ -415,7 +426,7 @@ navigation.back()
 
 - **`page`** defines a route match that returns a component when the route matches.
 - **`layout`** wraps multiple pages with a common layout component, creating a nested structure. Layouts can be nested within other layouts for complex hierarchies.
-- **`notFound`** defines a fallback component for routes that don't match any defined page. It works like `page` but matches when no other route matches.
+- **`notFound`** defines the page shown for a path that no route matches and for a route that has no page.
 - **`failed`** defines the page shown in place of a page that fails: when its code fails to load, or when it throws during server rendering. It matches no route of its own and goes at the top level only, see Failed Page.
 
 ### Compose Function
@@ -517,6 +528,8 @@ onMount($location, () => listenLinks(navigation))
 
 /* Now all internal <a> links use router navigation */
 ```
+
+A link to another origin, a link with `target`, `download` or `rel="external"`, and a click with a modifier key are left to the browser.
 
 ---
 
@@ -899,15 +912,17 @@ navigation.transition = (proceed, nextLocation, prevLocation) => {
   /* Proceed with the navigation */
   proceed(nextLocation)
 
-  /* Restore scroll position for the new page */
-  scrollRestorator.restore(nextLocation)
+  /* Restore scroll position for the new page, unknown on back() and forward() */
+  if (nextLocation) {
+    scrollRestorator.restore(nextLocation)
+  }
 }
 ```
 
 The arguments are:
 
 1.  `proceed`: A function that must be called to complete the navigation. Pass `nextLocation` to it.
-2.  `nextLocation`: The target location object (or `null` if unknown).
+2.  `nextLocation`: The target location object, or `null` on `back()` and `forward()`, when it is not known yet.
 3.  `prevLocation`: The current location object before navigation.
 
 The back and forward buttons of the browser do not go through `transition`.
@@ -934,7 +949,7 @@ const routes = basePath('/admin', {
 
 ### `updateHref`
 
-A utility to update parts of a URL string (pathname, search, or hash) while preserving the rest. It accepts a current href and an update object or string.
+A utility to update parts of a URL string (pathname, search, or hash) while preserving the rest. It accepts a current href and an update: an object with the parts to change, or a string resolved from the current href, as a link is.
 
 ```ts
 import { updateHref } from '@nano_kit/router'
@@ -948,6 +963,10 @@ const next = updateHref(current, { search: '?sort=date' })
 /* Update path */
 const moved = updateHref(current, { pathname: '/admins' })
 // /admins?sort=name#top
+
+/* Follow a link */
+const followed = updateHref(current, '?sort=date')
+// /users?sort=date
 ```
 
 ### `removeTrailingSlash`

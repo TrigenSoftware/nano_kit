@@ -144,6 +144,25 @@ describe('router', () => {
 
           stop()
         })
+
+        it('should apply title of a page after a page with two titles', () => {
+          const $page = signal({
+            default: null,
+            Head$: () => [title('First'), title('Second')]
+          })
+          const stop = syncHead($page)
+
+          expect(document.title).toBe('Second')
+
+          $page({
+            default: null,
+            Head$: () => [title('Next')]
+          })
+
+          expect(document.title).toBe('Next')
+
+          stop()
+        })
       })
 
       describe('lang', () => {
@@ -601,6 +620,41 @@ describe('router', () => {
           stop()
         })
 
+        it('should take the value that changed while another page was shown', () => {
+          const $description = signal('First')
+          const first = {
+            default: null,
+            Head$: () => [
+              meta({
+                name: 'description',
+                content: $description
+              })
+            ]
+          }
+          const second = {
+            default: null,
+            Head$: () => [
+              meta({
+                name: 'description',
+                content: 'Another'
+              })
+            ]
+          }
+          const $page = signal<PageRef<null>>(first)
+          const stop = syncHead($page)
+
+          $page(second)
+          $description('Second')
+
+          expect(document.head.innerHTML).toBe('<meta name="description" content="Another">')
+
+          $page(first)
+
+          expect(document.head.innerHTML).toBe('<meta name="description" content="Second">')
+
+          stop()
+        })
+
         it('should render httpEquiv as the http-equiv attribute', () => {
           const stop = syncHead(() => ({
             default: null,
@@ -679,6 +733,15 @@ describe('router', () => {
       })
 
       describe('script', () => {
+        // The HTML parser of happy-dom puts an empty text into such a tag, which a browser does not
+        function addScript(src: string) {
+          const element = document.createElement('script')
+
+          element.setAttribute('src', src)
+
+          return document.head.appendChild(element)
+        }
+
         beforeEach(() => {
           document.head.textContent = ''
         })
@@ -744,8 +807,7 @@ describe('router', () => {
         })
 
         it('should hydrate existing script tag', () => {
-          document.head.innerHTML = '<script src="app.js"></script>'
-
+          const element = addScript('app.js')
           const $page = signal({
             default: null,
             Head$: () => [script({
@@ -755,6 +817,7 @@ describe('router', () => {
           const stop = syncHead($page)
 
           expect(document.head.innerHTML).toBe('<script src="app.js"></script>')
+          expect(document.head.firstChild).toBe(element)
 
           $page({
             default: null,
@@ -784,8 +847,7 @@ describe('router', () => {
         })
 
         it('should hydrate existing script tag without attributes that are false', () => {
-          document.head.innerHTML = '<script src="app.js"></script>'
-
+          const element = addScript('app.js')
           const stop = syncHead(() => ({
             default: null,
             Head$: () => [script({
@@ -795,6 +857,7 @@ describe('router', () => {
           }))
 
           expect(document.head.innerHTML).toBe('<script src="app.js"></script>')
+          expect(document.head.firstChild).toBe(element)
 
           stop()
         })
@@ -1213,6 +1276,31 @@ describe('router', () => {
             '<meta property="og:image" content="/first.png">'
             + '<meta property="og:image" content="/second.png">'
           )
+
+          stop()
+        })
+
+        it('should add the same tag of the page and its layout once', () => {
+          const stop = syncHead((): ComposedPageRef<null> => ({
+            default: null,
+            Head$: () => [
+              link({
+                rel: 'icon',
+                href: '/favicon.ico'
+              })
+            ],
+            r: {
+              default: null,
+              Head$: () => [
+                link({
+                  href: '/favicon.ico',
+                  rel: 'icon'
+                })
+              ]
+            }
+          }))
+
+          expect(document.head.innerHTML).toBe('<link rel="icon" href="/favicon.ico">')
 
           stop()
         })

@@ -86,6 +86,13 @@ export function forRoute<
   fallback?: F
 ): ReadableSignal<T | F> {
   const { $route } = $location as RouteLocationRecord<{}>
+  let value = fallback as T | F
 
-  return computed(prev => ($route() === route ? $value() : prev ?? fallback) as T | F)
+  return computed(() => {
+    if ($route() === route) {
+      value = $value()
+    }
+
+    return value
+  })
 }

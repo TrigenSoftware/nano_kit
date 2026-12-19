@@ -1,5 +1,6 @@
 import {
   type Accessor,
+  type WritableSignal,
   isFunction,
   computed,
   signal
@@ -13,23 +14,15 @@ import type {
   PageModuleLoader,
   PageModuleRef,
   PageRef,
-  LayoutRef,
   PageRefGetter,
   UnknownLayoutMatchRef,
   UnknownMatchRef,
-  UnknownPageMatchRef,
   UnknownComposer,
   PageModule,
   ComposedPageRef
 } from './router.types.js'
-import { composeMatchers } from './utils.js'
 
 export type * from './router.types.js'
-
-type Composed = (layout: LayoutRef<unknown>, page: ComposedPageRef<unknown>) => PageRef<unknown>
-
-// A route is `null` while no route matches, and `undefined` matches the failed page alone
-type UnknownMatcher = (route?: string | null) => PageRef<unknown> | null
 
 /**
  * Define a loadable view.
@@ -37,83 +30,66 @@ type UnknownMatcher = (route?: string | null) => PageRef<unknown> | null
  * @param fallback - Optional fallback view while loading
  * @returns Module reference object
  */
-/* @__ NO_SIDE_EFFECTS __ - temporary disabled, see https://github.com/rolldown/rolldown/issues/9074 */
+/* @__NO_SIDE_EFFECTS__ */
 export function loadable<const V>(
   load: PageModuleLoader<V>,
   fallback?: V
 ): PageModuleRef<V> {
-  const $viewRef = signal<PageRef<V>>({
+  const $ref = signal<PageRef<V>>({
     default: fallback,
     loading: true
   })
-  const init = (tasks?: Set<Promise<unknown> | null>) => {
-    const promise = load().then(
-      module => $viewRef({
-        ...module,
-        loading: false
-      }),
-      (error: unknown) => {
-        $viewRef({
-          error
-        } as PageRef<V>)
-        // Rethrown for the load to keep failing: the SSR renderer does not start with a page that fails,
-        // and in the browser the unhandled rejection reaches error monitoring
-        throw error
-      }
-    )
-
-    tasks?.add(promise)
-  }
-  let initialized = false
+  let promise: Promise<void> | undefined
 
   return {
     load(tasks) {
-      if (!initialized) {
-        initialized = true
-        init(tasks)
-      }
+      promise ??= load().then(
+        module => $ref({
+          ...module,
+          loading: false
+        }),
+        (error: unknown) => {
+          $ref({
+            error
+          } as PageRef<V>)
+          // Rethrown for the load to keep failing: the SSR renderer does not start with a page that fails,
+          // and in the browser the unhandled rejection reaches error monitoring
+          throw error
+        }
+      )
+      tasks?.push(promise)
 
-      return $viewRef()
+      return $ref()
     }
   }
 }
 
-function isLoadable<C = unknown>(ref: unknown): ref is PageModuleRef<C> {
-  return isFunction((ref as PageModuleRef<C>)?.load)
-}
-
-function isModule<C = unknown>(ref: unknown): ref is PageModule<C> {
-  return (ref as PageModule<C>)?.default !== undefined
-}
-
-function getViewRefGetter<C>(
+/* @__NO_SIDE_EFFECTS__ */
+function createGetter<C>(
   page: C | PageModule<C> | PageModuleRef<C>,
-  extra?: Partial<PageModule<C>>
+  defaults?: Pick<PageModule<C>, 'statusCode'>
 ): PageRefGetter<C> {
-  let getter: PageRefGetter<C>
+  if (isFunction((page as PageModuleRef<C> | undefined)?.load)) {
+    const { load } = page as PageModuleRef<C>
 
-  if (isLoadable(page)) {
-    getter = extra
+    return defaults
       ? tasks => ({
-        ...extra,
-        ...page.load(tasks)
+        ...defaults,
+        ...load(tasks)
       })
-      : page.load
-  } else {
-    const ref = isModule(page)
-      ? {
-        ...extra,
-        ...page
-      }
-      : {
-        ...extra,
-        default: page
-      }
-
-    getter = () => ref
+      : load
   }
 
-  return getter
+  const ref = {
+    ...defaults,
+    ...(page as PageModule<C> | undefined)?.default === undefined
+      ? {
+        default: page as C
+      }
+      : page as PageModule<C>
+  }
+
+  return () => ref
 }
 
 /**
@@ -156,12 +132,13 @@ export function page<R extends string, const P>(
 ): PageMatchRef<R, P> {
   return {
     expected,
-    page: getViewRefGetter(page)
+    page: createGetter(page)
   }
 }
 
 /**
  * Define a page match reference for not found handling.
+ * The page is shown for a path that no route matches and for a route without a page.
  * @param page - The page module ref to return when not found
  * @returns Page view reference object
  */
@@ -171,6 +148,7 @@ export function notFound<const P>(
 
 /**
  * Define a page match reference for not found handling.
+ * The page is shown for a path that no route matches and for a route without a page.
  * @param page - The page module to return when not found
  * @returns Page view reference object
  */
@@ -180,6 +158,7 @@ export function notFound<const P>(
 
 /**
  * Define a page match reference for not found handling.
+ * The page is shown for a path that no route matches and for a route without a page.
  * @param page - The page component or value to return when not found
  * @returns Page view reference object
  */
@@ -193,7 +172,7 @@ export function notFound<const P>(
 ): PageMatchRef<null, P> {
   return {
     expected: null,
-    page: getViewRefGetter(page, {
+    page: createGetter(page, {
       statusCode: 404
     })
   }
@@ -238,7 +217,7 @@ export function failed<const P>(
 ): PageMatchRef<undefined, P> {
   return {
     expected: undefined,
-    page: getViewRefGetter(page, {
+    page: createGetter(page, {
       statusCode: 500
     })
   }
@@ -286,122 +265,8 @@ export function layout(
   pages: UnknownMatchRef[]
 ) {
   return {
-    layout: getViewRefGetter(layout),
+    layout: createGetter(layout),
     pages
-  }
-}
-
-function createMatcher(
-  pages: UnknownMatchRef[],
-  composed: Composed
-): UnknownMatcher {
-  return composeMatchers(pages.map(
-    ref => ('expected' in ref
-      ? createPageMatcher(ref)
-      : createLayoutMatcher(ref, composed))
-  ))
-}
-
-function createPageMatcher({ expected, page }: UnknownPageMatchRef): UnknownMatcher {
-  return (route?: string | null) => (route === expected ? page() : null)
-}
-
-function createLayoutMatcher(
-  { layout, pages }: UnknownLayoutMatchRef,
-  composed: Composed
-): UnknownMatcher {
-  const match = createMatcher(pages, composed)
-
-  return (route?: string | null) => {
-    const ref = match(route)
-
-    // A page that failed to load goes up as it is, for the router to show the failed page in its place
-    if (ref && !ref.error) {
-      const layoutRef = layout()
-
-      if (layoutRef.loading || !layoutRef.default) {
-        return layoutRef
-      }
-
-      return composed(layoutRef, ref)
-    }
-
-    return ref
-  }
-}
-
-function createComposed(compose: UnknownComposer | undefined): Composed {
-  return (layoutRef: LayoutRef<unknown>, pageRef: ComposedPageRef<unknown>) => {
-    if (!layoutRef.r) {
-      const $outlet = signal(pageRef.default)
-
-      layoutRef.r = {
-        l: compose?.($outlet, layoutRef.default),
-        r: $outlet
-      }
-    } else {
-      layoutRef.r.r(() => pageRef.default)
-    }
-
-    // A loaded layout is loading as long as the page in it is
-    pageRef.l ||= {
-      ...layoutRef,
-      default: layoutRef.r.l,
-      loading: pageRef.loading,
-      r: pageRef
-    }
-
-    return pageRef.l
-  }
-}
-
-/**
- * Creates a shared router factory.
- * @param pages - Array of page and layout match references
- * @returns Router factory function that takes a location signal and returns page accessor
- */
-export function sharedRouter<R extends Routes, K extends keyof R & string, P>(
-  pages: (
-    | PageMatchRef<NoInfer<K>, P>
-    | PageMatchRef<null, P>
-    | PageMatchRef<undefined, P>
-  )[]
-): ($location: RouteLocationRecord<R>) => Accessor<PageRef<P> | null>
-
-/**
- * Creates a shared router factory.
- * @param pages - Array of page and layout match references
- * @param compose - Function to compose layouts with outlet content
- * @returns Router factory function that takes a location signal and returns page accessor
- */
-export function sharedRouter<R extends Routes, K extends keyof R & string, P, N, L, C>(
-  pages: (
-    | PageMatchRef<NoInfer<K>, P>
-    | PageMatchRef<null, P>
-    | PageMatchRef<undefined, P>
-    | LayoutMatchRef<NoInfer<K>, N, L>
-  )[],
-  compose: ($outlet: Accessor<N | null>, layout: L) => C
-): ($location: RouteLocationRecord<R>) => Accessor<PageRef<P | C> | null>
-
-/* @__NO_SIDE_EFFECTS__ */
-export function sharedRouter(
-  pages: UnknownMatchRef[],
-  compose?: UnknownComposer
-): ($location: RouteLocationRecord<Routes>) => Accessor<PageRef<unknown> | null> {
-  const composed = createComposed(compose)
-  let match: UnknownMatcher = route => (match = createMatcher(pages, composed))(route)
-
-  return ($location) => {
-    const { $route } = $location
-    const $page = computed(() => {
-      const ref = match($route())
-
-      // The failed page is shown in place of a page that failed to load, if the pages have it
-      return ref?.error ? match() || ref : ref
-    })
-
-    return $page
   }
 }
 
@@ -428,7 +293,15 @@ export function router<R extends Routes, K extends keyof R & string, P>(
  * @param compose - Function to compose layouts with outlet content
  * @returns Accessor with matched page or null.
  */
-export function router<R extends Routes, K extends keyof R & string, P, N, L, C>(
+export function router<
+  R extends Routes,
+  K extends keyof R & string,
+  // Without a page outside of layouts there is nothing to infer it from
+  P = never,
+  N = unknown,
+  L = unknown,
+  C = unknown
+>(
   $location: RouteLocationRecord<R>,
   pages: (
     | PageMatchRef<NoInfer<K>, P>
@@ -445,5 +318,63 @@ export function router(
   pages: UnknownMatchRef[],
   compose?: UnknownComposer
 ): Accessor<PageRef<unknown> | null> {
-  return sharedRouter(pages, compose!)($location)
+  const { $route } = $location
+  // What a layout shows, for the layouts that have been shown: its view and the page in it
+  const views = new Map<UnknownMatchRef, [view: unknown, $outlet: WritableSignal<unknown>]>()
+  const $match = (
+    refs: UnknownMatchRef[],
+    route?: string | null
+  ): PageRef<unknown> | null => {
+    for (const ref of refs) {
+      const page = 'expected' in ref
+        ? ref.expected === route && ref.page()
+        : $wrap(ref, $match(ref.pages, route))
+
+      if (page) {
+        return page
+      }
+    }
+
+    return null
+  }
+  const $wrap = (
+    ref: UnknownLayoutMatchRef,
+    page: PageRef<unknown> | null
+  ): ComposedPageRef<unknown> | null => {
+    // A page that failed to load goes up as it is, for the failed page to take its place
+    if (!page || page.error) {
+      return page
+    }
+
+    const layout = ref.layout()
+
+    if (layout.loading || !layout.default) {
+      return layout
+    }
+
+    let view = views.get(ref)
+
+    if (view) {
+      view[1](() => page.default)
+    } else {
+      const $outlet = signal(page.default)
+
+      views.set(ref, view = [compose!($outlet, layout.default), $outlet])
+    }
+
+    // A loaded layout is loading as long as the page in it is
+    return {
+      ...layout,
+      default: view[0],
+      loading: page.loading,
+      r: page
+    }
+  }
+
+  return computed(() => {
+    const page = $match(pages, $route()) || $match(pages, null)
+
+    // The failed page is shown in place of a page that failed to load, if the pages have it
+    return page?.error ? $match(pages) || page : page
+  })
 }
