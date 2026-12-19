@@ -113,6 +113,17 @@ describe('testing', () => {
         it('should cut the network off under a behavior that hands requests on', async () => {
           await expect(plantsThrough(when(() => true, offline()))('/plants/1')).rejects.toThrow(TypeError)
         })
+
+        it('should cut the network off when the app answers its errors itself', async () => {
+          const response = virtualFetch([
+            (app) => {
+              app.onError((_, c) => c.text('Something went wrong', 500))
+              app.get('/plants/:id', offline())
+            }
+          ])('/plants/1')
+
+          await expect(response).rejects.toThrow(new TypeError('Failed to fetch'))
+        })
       })
 
       describe('delay', () => {

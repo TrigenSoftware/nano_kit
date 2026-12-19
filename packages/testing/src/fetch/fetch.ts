@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { FalsyValue } from '../types.js'
 import { compact } from '../utils.js'
 import type { Routes } from './fetch.types.js'
-import { offlineSignal } from './behaviors.js'
+import type { Connection } from './behaviors.js'
 import { NOT_FOUND_STATUS } from './constants.js'
 
 /* What a relative address is taken against: routes match by path, so any origin would do */
@@ -34,21 +34,20 @@ function build<A extends unknown[]>(handlers: readonly (Routes<A> | FalsyValue)[
   return app
 }
 
-/* The answer of the app, or the reason of the abort as soon as the request is aborted */
+/* The answer of the app, or a rejection as soon as the request is aborted or cut off */
 async function answer(app: Hono, request: Request): Promise<Response> {
   const { signal } = request
   const { promise, reject } = Promise.withResolvers<never>()
   const abort = () => reject(signal.reason)
+  const connection: Connection = {
+    // A request with no answer at all: a real fetch rejects it with a `TypeError`
+    cut: () => reject(new TypeError('Failed to fetch'))
+  }
 
   signal.addEventListener('abort', abort)
 
   try {
-    return await Promise.race([app.fetch(request), promise])
-  } catch (error) {
-    // A request with no answer at all: a real fetch rejects it with a `TypeError`
-    throw error === offlineSignal
-      ? new TypeError('Failed to fetch')
-      : error
+    return await Promise.race([app.fetch(request, connection), promise])
   } finally {
     signal.removeEventListener('abort', abort)
   }
