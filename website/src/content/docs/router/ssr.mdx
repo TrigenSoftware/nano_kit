@@ -141,6 +141,14 @@ The renderer reports the error nowhere: it comes in `error` of the render result
 
 When the pages have no failed page, `render` rejects with the error, and when the failed page throws too, with the error of the failed page.
 
+## Pages That a Deploy Has Removed
+
+A tab opened before a deploy refers to the chunks of the old build. When the server keeps only the new ones, the code of a page that the tab has not opened yet fails to load. The client of the SSR integrations then loads the document of that page anew, and the visitor gets the page from the new build, as after a usual link. Until it comes, the fallback of the page stays on screen.
+
+- Only a navigation does this. When the first page of the visit fails to load, the [failed page](/router/advanced#failed-page) is shown, so a page whose code never loads does not reload for good.
+- Offline, where the browser would have nothing to show in place of the app, the failed page is shown too.
+- What the stores hold is lost, as with any reload of the document. To keep the open tabs on their build, leave the chunks of the previous builds on the server for a while.
+
 ## Server-Only Exports
 
 `Stores$` and `StatusCode$` are called on the server only. The SSR Vite plugin removes them from the client build, so neither they nor the code that only they use reach the browser.

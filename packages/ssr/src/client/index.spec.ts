@@ -9,22 +9,28 @@ import {
   afterEach
 } from 'vitest'
 import {
+  Navigation$,
   Page$,
   failed,
   layout,
+  loadPage,
   loadable,
   page,
   router
 } from '@nano_kit/router'
 import {
+  type ReadyOptions,
   ROOT_ID,
   ready
 } from './index.js'
 
 const routes = {
-  home: '/home'
+  home: '/home',
+  about: '/about'
 }
 const error = new Error('Failed to fetch dynamically imported module')
+// As the router of an integration, which composes the layouts itself
+const integrationRouter: ReadyOptions['router'] = ($location, pages, $reloading) => router($location, pages, () => 'Composed', $reloading)
 
 describe('ssr', () => {
   describe('client', () => {
@@ -39,6 +45,7 @@ describe('ssr', () => {
         process.on('unhandledRejection', onUnhandledRejection)
         history.replaceState(null, '', '/home')
         document.body.innerHTML = `<div id="${ROOT_ID}"><h1>Home from the server</h1></div>`
+        vi.spyOn(location, 'reload').mockReturnValue()
       })
 
       afterEach(async () => {
@@ -49,6 +56,7 @@ describe('ssr', () => {
         process.removeAllListeners('unhandledRejection')
         listeners.forEach(listener => process.on('unhandledRejection', listener))
         onUnhandledRejection.mockClear()
+        vi.restoreAllMocks()
       })
 
       it('should load the page and keep the HTML of the server', async () => {
@@ -60,7 +68,7 @@ describe('ssr', () => {
             }))),
             failed('Failed Page')
           ],
-          router
+          router: integrationRouter
         })
 
         expect(context.get(Page$)()?.default).toBe('Home Page')
@@ -74,11 +82,72 @@ describe('ssr', () => {
             page('home', loadable(() => Promise.reject(error))),
             failed('Failed Page')
           ],
-          router
+          router: integrationRouter
         })
 
         expect(context.get(Page$)()?.default).toBe('Failed Page')
         expect(document.getElementById(ROOT_ID)!.childNodes).toHaveLength(0)
+        expect(location.reload).not.toHaveBeenCalled()
+      })
+
+      it('should load the document anew when a page fails to load on a navigation', async () => {
+        const context = await ready({
+          routes,
+          pages: [
+            page('home', 'Home Page'),
+            page('about', loadable(() => Promise.reject(error), 'About Fallback')),
+            failed('Failed Page')
+          ],
+          router: integrationRouter
+        })
+
+        context.get(Navigation$).push('/about')
+
+        await vi.waitFor(() => expect(location.reload).toHaveBeenCalledOnce())
+
+        expect(context.get(Page$)()?.default).toBe('About Fallback')
+      })
+
+      it('should load the document anew when a page has failed to load before the navigation', async () => {
+        const pages = [
+          page('home', 'Home Page'),
+          page('about', loadable(() => Promise.reject(error), 'About Fallback')),
+          failed('Failed Page')
+        ]
+        const context = await ready({
+          routes,
+          pages,
+          router: integrationRouter
+        })
+
+        // As a link does under the pointer
+        await expect(loadPage(pages, 'about')).rejects.toBe(error)
+
+        expect(location.reload).not.toHaveBeenCalled()
+
+        context.get(Navigation$).push('/about')
+
+        expect(location.reload).toHaveBeenCalledOnce()
+      })
+
+      it('should show the failed page when a page fails to load offline', async () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+        const context = await ready({
+          routes,
+          pages: [
+            page('home', 'Home Page'),
+            page('about', loadable(() => Promise.reject(error), 'About Fallback')),
+            failed('Failed Page')
+          ],
+          router: integrationRouter
+        })
+
+        context.get(Navigation$).push('/about')
+
+        await vi.waitFor(() => expect(context.get(Page$)()?.default).toBe('Failed Page'))
+
+        expect(location.reload).not.toHaveBeenCalled()
       })
 
       it('should show the failed page when a layout fails to load', async () => {
@@ -90,7 +159,7 @@ describe('ssr', () => {
             ]),
             failed('Failed Page')
           ],
-          router: ($location, pages) => router($location, pages, () => 'Composed')
+          router: integrationRouter
         })
 
         expect(context.get(Page$)()?.default).toBe('Failed Page')
@@ -103,7 +172,7 @@ describe('ssr', () => {
             page('home', loadable(() => Promise.reject(error))),
             failed('Failed Page')
           ],
-          router
+          router: integrationRouter
         })
         await vi.waitFor(() => expect(onUnhandledRejection).toHaveBeenCalledOnce())
 
@@ -116,7 +185,7 @@ describe('ssr', () => {
           pages: [
             page('home', loadable(() => Promise.reject(error)))
           ],
-          router
+          router: integrationRouter
         })).rejects.toBe(error)
 
         expect(document.getElementById(ROOT_ID)!.textContent).toBe('Home from the server')

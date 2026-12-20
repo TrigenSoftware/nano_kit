@@ -3,7 +3,10 @@ import {
   it,
   expect
 } from 'vitest'
-import type { Accessor } from '@nano_kit/store'
+import {
+  type Accessor,
+  signal
+} from '@nano_kit/store'
 import { virtualNavigation } from './navigation.js'
 import {
   type ComposedPageRef,
@@ -284,7 +287,7 @@ describe('router', () => {
       expect($page()?.default).toBe('Home Page')
     })
 
-    it('should render no page for a page that fails to load without the failed page', async () => {
+    it('should keep the fallback of a page that fails to load without the failed page', async () => {
       const [$location, navigation] = virtualNavigation('/', {
         about: '/about'
       })
@@ -305,6 +308,8 @@ describe('router', () => {
       await expect(aboutPageLoading).rejects.toBe(error)
 
       expect($page()).toEqual({
+        default: 'About Fallback',
+        loading: true,
         error
       })
     })
@@ -775,6 +780,40 @@ describe('router', () => {
         rejectSiteLayout(error)
 
         await expect(siteLayoutLoading).rejects.toBe(error)
+
+        expect($page()?.default?.()).toBe('Failed Page')
+      })
+
+      it('should keep the fallback of a page that fails to load while the document loads anew', async () => {
+        const [$location, navigation] = virtualNavigation('/', {
+          about: '/about'
+        })
+        const $reloading = signal(true)
+        const error = new Error('Failed to fetch dynamically imported module')
+        const {
+          promise: aboutPagePromise,
+          reject: rejectAboutPage
+        } = Promise.withResolvers<PageModule<() => string>>()
+        const compose = ($outlet: Accessor<(() => string) | null>, layout: string) => () => `${layout} > ${$outlet()?.()}`
+        const pages = [
+          layout('SiteLayout', [
+            page('about', loadable(() => aboutPagePromise, (): string => 'About Fallback'))
+          ]),
+          failed((): string => 'Failed Page')
+        ]
+        const $page = router($location, pages, compose, $reloading)
+        const aboutPageLoading = loadPage(pages, 'about')
+
+        navigation.push('/about')
+        rejectAboutPage(error)
+
+        await expect(aboutPageLoading).rejects.toBe(error)
+
+        expect($page()?.default?.()).toBe('SiteLayout > About Fallback')
+        expect($page()?.loading).toBe(true)
+        expect($page()?.error).toBe(error)
+
+        $reloading(false)
 
         expect($page()?.default?.()).toBe('Failed Page')
       })

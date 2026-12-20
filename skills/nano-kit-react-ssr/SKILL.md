@@ -69,6 +69,7 @@ Server rendering of an app on `@nano_kit/react-router` with Vite: a plugin that 
 
 ## Client entry and renderer
 
+- When the code of a page fails to load on a navigation, most often because a deploy has removed its chunk, the client loads the document of that page anew by itself: write no reload of your own. The `failed` page is left for the first page of the visit and for a browser that is offline.
 - The default client entry hydrates `App` from the dehydrated snapshot; write your own only to add providers or wrap the tree, and set providers before hydrating.
 - Extend the renderer class only to change the HTML document; keep everything it escapes escaped when you build markup by hand.
 

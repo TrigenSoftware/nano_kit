@@ -57,6 +57,7 @@ export function compose(
  * Supports nested layouts with composition function for combining layouts with nested content.
  * @param $location - Route match signal containing route and parameters
  * @param pages - Array of page and layout match references
+ * @param $reloading - Whether a page that fails to load comes with the document loaded anew: it keeps its fallback then, and the failed page is not shown
  * @returns Tuple of computed signal containing the matched page or composed layout and function to preload stores
  */
 /* @__NO_SIDE_EFFECTS__ */
@@ -67,9 +68,10 @@ export function router<R extends Routes, K extends keyof R & string>(
     | PageMatchRef<null, PageComponent>
     | PageMatchRef<undefined, PageComponent>
     | LayoutMatchRef<NoInfer<K>, PageComponent, PageComponent>
-  )[]
+  )[],
+  $reloading?: Accessor<boolean>
 ): Accessor<PageRef<PageComponent> | null> {
-  return vanillaRouter($location, pages, compose)
+  return vanillaRouter($location, pages, compose, $reloading)
 }
 
 /**

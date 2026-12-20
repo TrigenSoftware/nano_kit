@@ -109,7 +109,7 @@ An adapter consists of three parts: a **renderer**, a **client entry**, and a **
 
 2.  **Create the Client Entry**
 
-    Wrap the base `ready` function from `@nano_kit/ssr/client`, injecting the framework-specific `router`:
+    Wrap the base `ready` function from `@nano_kit/ssr/client`, injecting the framework-specific `router`. It is called with the location, the pages and `$reloading`, which it passes on to `router` of `@nano_kit/router` as the argument after `compose`:
 
     ```js
     // src/client/index.js

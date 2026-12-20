@@ -3,6 +3,7 @@ import {
   InjectionContext,
   Hydrator$,
   StaticHydrator,
+  effect,
   provide
 } from '@nano_kit/store'
 import {
@@ -25,7 +26,8 @@ export interface ReadyOptions {
   pages: RootMatchRef<string, any, any>[]
   router(
     $location: RouteLocationRecord<Routes>,
-    pages: RootMatchRef<string, any, any>[]
+    pages: RootMatchRef<string, any, any>[],
+    $reloading: Accessor<boolean>
   ): Accessor<PageRef<any> | null>
 }
 
@@ -46,6 +48,7 @@ export function hydrator() {
 /**
  * Prepares the client-side context for the application by loading the necessary data and returning an InjectionContext.
  * When the code of the page fails to load, the failed page is shown in its place, if the pages have it.
+ * On a later navigation, the document is loaded anew instead, as a deploy may have replaced the code since.
  * @returns An InjectionContext containing the dehydrated state, location, navigation and router.
  */
 export async function ready(options: ReadyOptions) {
@@ -55,8 +58,10 @@ export async function ready(options: ReadyOptions) {
     router
   } = options
   const locationNavigation = browserNavigation(routes)
-  const [$location] = locationNavigation
-  const $page = router($location, pages)
+  const [$location, navigation] = locationNavigation
+  // The page that the document came with has no action and is never loaded anew, so a page that keeps failing does not reload for good
+  const $reloading = () => Boolean($location.$action()) && navigator.onLine
+  const $page = router($location, pages, $reloading)
   const context = new InjectionContext([
     provide(Hydrator$, hydrator()),
     provide(LocationNavigation$, locationNavigation),
@@ -79,6 +84,12 @@ export async function ready(options: ReadyOptions) {
     // The HTML is of the page that failed, so the failed page must not be hydrated over it
     document.getElementById(ROOT_ID)!.replaceChildren()
   }
+
+  effect(() => {
+    if ($page()?.error && $reloading()) {
+      navigation.reload()
+    }
+  })
 
   return context
 }

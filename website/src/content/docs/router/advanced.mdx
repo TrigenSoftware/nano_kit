@@ -76,7 +76,7 @@ export const pages = [
 ]
 ```
 
-A load that failed is not retried: a chunk that a deploy has removed comes back only with a reload of the document, so offer one on the failed page. The rejection of the load stays unhandled, so the browser logs it, and error monitoring that listens to `unhandledrejection` reports it. Without the failed page, the router gives a page ref with the `error` and no view.
+A load that failed is not retried: a chunk that a deploy has removed comes back only with a reload of the document, so offer one on the failed page. With the SSR integrations the app [reloads the document itself](/router/ssr#pages-that-a-deploy-has-removed) when the navigation fails online, and the failed page is left for what a reload does not mend. The rejection of the load stays unhandled, so the browser logs it, and error monitoring that listens to `unhandledrejection` reports it. Without the failed page, the router keeps the fallback on screen, and the page ref has the `error`.
 
 The failed page goes at the top level only, and the types reject it inside a layout. It is shown when something is already broken, so it depends on as little as possible: a layout that fails would take down the failed page within it. As it goes without layouts, it sets its own head tags, like `charset`, `viewport` and `lang`. It calls [`syncHead`](#synchead) itself too: on the first page of the visit there is no layout to do it. Import it eagerly too, so that showing it never depends on loading more code.
 

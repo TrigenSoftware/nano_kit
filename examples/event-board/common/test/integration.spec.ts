@@ -1239,6 +1239,40 @@ describe('Event Board App', async () => {
       }
     })
 
+    it('should load the document anew when a deploy has removed the code of a page', async () => {
+      const documentRequests: string[] = []
+      const onRequest = (request: Request) => {
+        if (request.resourceType() === 'document') {
+          documentRequests.push(request.url())
+        }
+      }
+
+      await openPage(page, url)
+      // The chunk that the open app refers to is gone, and the document loaded anew has its own
+      await page.route('**/assets/Event-*.js', route => route.abort(), {
+        times: 1
+      })
+      page.on('request', onRequest)
+
+      try {
+        await page.getByRole('link', {
+          name: 'React SSR Workshop'
+        }).click()
+        await page.getByRole('heading', {
+          name: 'React SSR Workshop',
+          level: 1
+        }).waitFor({
+          state: 'visible',
+          timeout: UI_TIMEOUT
+        })
+
+        expect(documentRequests.map(request => new URL(request).pathname)).toEqual(['/events/react-ssr-workshop'])
+      } finally {
+        page.off('request', onRequest)
+        await page.unroute('**/assets/Event-*.js')
+      }
+    })
+
     if (isIntl(name)) {
       it('should render Russian messages from Accept-Language during SSR', async () => {
         await page.close()

@@ -49,9 +49,11 @@ export function loadable<const V>(
           loading: false
         }),
         (error: unknown) => {
-          $ref({
+          // With its fallback still, to stay on screen while the document loads anew
+          $ref(ref => ({
+            ...ref,
             error
-          } as PageRef<V>)
+          }))
           // Rethrown for the load to keep failing: the SSR renderer does not start with a page that fails,
           // and in the browser the unhandled rejection reaches error monitoring
           throw error
@@ -291,6 +293,7 @@ export function router<R extends Routes, K extends keyof R & string, P>(
  * @param $location - Route match signal containing route and parameters
  * @param pages - Array of page and layout match references
  * @param compose - Function to compose layouts with outlet content
+ * @param $reloading - Whether a page that fails to load comes with the document loaded anew: it keeps its fallback then, and the failed page is not shown
  * @returns Accessor with matched page or null.
  */
 export function router<
@@ -309,18 +312,21 @@ export function router<
     | PageMatchRef<undefined, P>
     | LayoutMatchRef<NoInfer<K>, N, L>
   )[],
-  compose: ($outlet: Accessor<N | null>, layout: L) => C
+  compose: ($outlet: Accessor<N | null>, layout: L) => C,
+  $reloading?: Accessor<boolean>
 ): Accessor<PageRef<P | C> | null>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function router(
   $location: RouteLocationRecord<Routes>,
   pages: UnknownMatchRef[],
-  compose?: UnknownComposer
+  compose?: UnknownComposer,
+  $reloading?: Accessor<boolean>
 ): Accessor<PageRef<unknown> | null> {
   const { $route } = $location
   // What a layout shows, for the layouts that have been shown: its view and the page in it
   const views = new Map<UnknownMatchRef, [view: unknown, $outlet: WritableSignal<unknown>]>()
+  const $isFailed = (page: PageRef<unknown> | null) => page?.error && !$reloading?.()
   const $match = (
     refs: UnknownMatchRef[],
     route?: string | null
@@ -342,7 +348,7 @@ export function router(
     page: PageRef<unknown> | null
   ): ComposedPageRef<unknown> | null => {
     // A page that failed to load goes up as it is, for the failed page to take its place
-    if (!page || page.error) {
+    if (!page || $isFailed(page)) {
       return page
     }
 
@@ -362,11 +368,12 @@ export function router(
       views.set(ref, view = [compose!($outlet, layout.default), $outlet])
     }
 
-    // A loaded layout is loading as long as the page in it is
+    // A loaded layout is loading as long as the page in it is, and fails with it
     return {
       ...layout,
       default: view[0],
       loading: page.loading,
+      error: page.error,
       r: page
     }
   }
@@ -375,6 +382,6 @@ export function router(
     const page = $match(pages, $route()) || $match(pages, null)
 
     // The failed page is shown in place of a page that failed to load, if the pages have it
-    return page?.error ? $match(pages) || page : page
+    return $isFailed(page) ? $match(pages) || page : page
   })
 }
