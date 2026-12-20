@@ -76,6 +76,11 @@ export function memoryStorage(): Storage {
       }
 
       return Promise.resolve()
+    },
+    clear() {
+      shards.clear()
+
+      return Promise.resolve()
     }
   }
 }

@@ -596,6 +596,66 @@ describe('query', () => {
         })
       })
 
+      describe('clear', () => {
+        it('should take away what the others hold in the shards the client itself does not know', async () => {
+          const channel = createChannel(changes => JSON.parse(JSON.stringify(changes)) as CacheChange[])
+          const [setting, getKeys] = cacheKeys()
+          const two = client(synced(channel.connect()), setting)
+
+          two.$data(ItemKey(1), 'one')
+          two.$data(PostEntity(1), post)
+          await flush()
+
+          // It comes later, so it has heard of none of these keys
+          const one = client(synced(channel.connect()))
+
+          await one.clear()
+          await flush()
+
+          expect(getKeys(ItemKey)).toEqual([])
+          expect(getKeys(PostEntity)).toEqual([])
+        })
+
+        it('should ask again only once the client is active', async () => {
+          const $active = signal(false)
+          const { one, two } = await showItemTwice($active)
+
+          await one.clear()
+          await flush()
+
+          expect(two.$item()).toBeNull()
+          expect(two.fetcher).not.toHaveBeenCalled()
+
+          $active(true)
+
+          expect(two.fetcher).toHaveBeenCalledTimes(1)
+        })
+
+        it('should tell the others before it resolves, so the page can be left', async () => {
+          const { channel, one } = await showItemTwice()
+
+          await one.clear()
+
+          expect(channel.messages).toEqual([[[{}, true]]])
+        })
+
+        it('should wait for the storage, on whichever side of it `persistence()` stands', async () => {
+          const channel = createChannel()
+          const storage = {
+            get: () => Promise.resolve(null),
+            set: () => Promise.resolve(),
+            delete: () => Promise.resolve(),
+            clear: () => Promise.reject(new Error('no storage'))
+          } satisfies Storage
+          const one = client(persistence(storage, 1000), synced(channel.connect()))
+          const two = client(synced(channel.connect()), persistence(storage, 1000))
+
+          await expect(one.clear()).rejects.toThrow('no storage')
+          await expect(two.clear()).rejects.toThrow('no storage')
+          expect(channel.messages).toHaveLength(2)
+        })
+      })
+
       describe('activity', () => {
         it('should ask for what was reset once the client is active', async () => {
           const $active = signal(false)
@@ -686,7 +746,8 @@ describe('query', () => {
           const storage = {
             get: vi.fn(() => Promise.resolve(null)),
             set: vi.fn(() => Promise.resolve()),
-            delete: vi.fn(() => Promise.resolve())
+            delete: vi.fn(() => Promise.resolve()),
+            clear: vi.fn(() => Promise.resolve())
           } satisfies Storage
           const one = client(synced(channel.connect()))
           const two = client(persistence(storage, 1000), synced(channel.connect(), $active))

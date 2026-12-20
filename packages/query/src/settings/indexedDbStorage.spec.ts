@@ -10,16 +10,20 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import {
   effect,
+  listen,
+  signal,
   waitTasks
 } from '@nano_kit/store'
 import {
+  type CacheChange,
   type CacheKey,
   type PackedEntry,
   client,
   entity,
   indexedDbStorage,
   persistence,
-  queryKey
+  queryKey,
+  synced
 } from '../index.js'
 
 const LIFETIME = 60_000
@@ -59,6 +63,7 @@ describe('query', () => {
       })
 
       afterEach(() => {
+        vi.restoreAllMocks()
         vi.unstubAllGlobals()
         vi.useRealTimers()
       })
@@ -160,6 +165,34 @@ describe('query', () => {
         expect(await storedIds()).toEqual([])
       })
 
+      it('should delete every entry, whatever its shard is', async () => {
+        const storage = indexedDbStorage()!
+
+        await storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        await storage.set(ItemEntity(1), pack(ItemEntity(1)), LIFETIME)
+        await storage.clear()
+
+        expect(await storedIds()).toEqual([])
+      })
+
+      it('should reject when the entries stay because the transaction has failed', async () => {
+        const storage = indexedDbStorage()!
+        const { clear } = IDBObjectStore.prototype
+
+        await storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        // The request has succeeded by then
+        vi.spyOn(IDBObjectStore.prototype, 'clear').mockImplementationOnce(function clearAndAbort(this: IDBObjectStore) {
+          const request = clear.call(this)
+
+          request.onsuccess = () => this.transaction.abort()
+
+          return request
+        })
+
+        await expect(storage.clear()).rejects.toBeNull()
+        expect(await storedIds()).toHaveLength(1)
+      })
+
       it('should run the calls in the order they are made in', async () => {
         const storage = indexedDbStorage()!
         const set = storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
@@ -191,6 +224,23 @@ describe('query', () => {
         vi.stubGlobal('indexedDB', undefined)
 
         expect(indexedDbStorage()).toBeNull()
+      })
+
+      it('should start to empty the storage before the other clients hear of it', async () => {
+        const storage = indexedDbStorage()!
+        const $channel = signal<CacheChange[] | undefined>()
+        const { clear } = client(persistence(storage, LIFETIME), synced($channel))
+        const heard = vi.fn()
+
+        listen($channel, heard)
+        await storage.get(ItemKey(1))
+
+        const started = vi.spyOn(IDBDatabase.prototype, 'transaction')
+
+        await clear()
+
+        expect(started).toHaveBeenCalledOnce()
+        expect(started).toHaveBeenCalledBefore(heard)
       })
 
       it('should keep the cache of a client for the next one', async () => {

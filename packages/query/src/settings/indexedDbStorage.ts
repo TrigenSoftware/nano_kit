@@ -64,6 +64,14 @@ export function indexedDbStorage(): Storage | null {
         ? getId(key)
         // Every key of the shard: an array sorts after any string and any number
         : IDBKeyRange.bound([key.shard], [key.shard, []])
-    ))
+    )),
+    // The request succeeds before the transaction does, and only the transaction makes the change last
+    clear: () => connection.then(db => new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite')
+
+      transaction.oncomplete = resolve
+      transaction.onabort = () => reject(transaction.error!)
+      transaction.objectStore(STORE_NAME).clear()
+    }))
   }
 }

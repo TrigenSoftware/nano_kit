@@ -16,6 +16,8 @@ export interface Storage {
   set(key: CacheKey, entry: PackedEntry, lifetime: number): Promise<unknown>
   /** Delete the entry of a key, or every entry of a shard when the key is the one of a shard. */
   delete(key: CacheShardKey | CacheKey): Promise<unknown>
+  /** Delete every entry, whatever its key. The promise resolves once they are gone, and rejects when they could not be deleted. */
+  clear(): Promise<unknown>
 }
 
 /**

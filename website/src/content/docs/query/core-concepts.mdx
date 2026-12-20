@@ -23,6 +23,7 @@ const {
   query,      /* Create reactive queries */
   invalidate, /* Invalidate cache entries */
   revalidate, /* Revalidate cache entries */
+  clear,      /* Remove every cache entry */
   $data,      /* Get/set cached data */
   $error,     /* Get cached error */
   $loading    /* Get cached loading state */
@@ -490,7 +491,7 @@ invalidate(PostKey)
 /* All post data is removed, all active queries will refetch */
 ```
 
-**What happens**: Invalidation removes data from cache. Data signal immediately returns `null`, and active queries refetch.
+**What happens**: Invalidation removes data from cache. Data signal immediately returns `null`, and active queries refetch. To remove every entry at once, whatever its key, use [`clear()`](/query/advanced#signing-out).
 
 ### Revalidate vs Invalidate
 

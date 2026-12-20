@@ -12,6 +12,7 @@ import type { ClientExtension } from '../context.type.js'
 import type { InfinitePages } from '../queries/infinite.type.js'
 import {
   evict,
+  evictAll,
   getShard,
   markStale,
   touch
@@ -135,6 +136,11 @@ export function synced(
         // A listener runs while the effects are flushed, so the readers see all the changes at once
         changes?.forEach((change) => {
           const [key] = change
+
+          if (key.shard === undefined) {
+            return evictAll(ctx.c, $ask)
+          }
+
           const shard = getShard(ctx.c, key.shard)
           const entry = shard.get(key.key!)
 
@@ -175,5 +181,16 @@ export function synced(
 
     client.invalidate = shareReset(client.invalidate, true)
     client.revalidate = shareReset(client.revalidate, false)
+
+    const { clear } = client
+
+    client.clear = () => {
+      const cleared = clear()
+
+      // Told after it: the storage is being emptied by then, so nobody finds there what is to go
+      share([{}, true])
+
+      return cleared
+    }
   }
 }
