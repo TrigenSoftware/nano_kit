@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.1.2](https://github.com/TrigenSoftware/nano_kit/compare/v6.0.0...v6.1.2) (2026-12-20)
+
+### Bug Fixes
+
+* keep `ScrollRestorator` from throwing where the browser denies the storage ([#510](https://github.com/TrigenSoftware/nano_kit/issues/510)) ([ee2b351](https://github.com/TrigenSoftware/nano_kit/commit/ee2b351e981372e89e73dd8f6d1fe66cbcc04d7a)), references [#507](https://github.com/TrigenSoftware/nano_kit/issues/507)
+
 ## [6.0.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.7.0...v6.0.0) (2026-12-19)
 
 ### Nano Kit 6.0 🎉
