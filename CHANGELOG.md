@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.0.1...v6.1.0) (2026-12-20)
+
+### Features
+
+* **query:** add `clear()` to empty the cache and the storage of `persistence()` ([#505](https://github.com/TrigenSoftware/nano_kit/issues/505)) ([7a28019](https://github.com/TrigenSoftware/nano_kit/commit/7a280194023458d076efd6d26e8f7fe4911f7746)), closes [#504](https://github.com/TrigenSoftware/nano_kit/issues/504)
+
 ## [6.0.1](https://github.com/TrigenSoftware/nano_kit/compare/v6.0.0...v6.0.1) (2026-12-19)
 
 ### Bug Fixes
