@@ -158,7 +158,7 @@ With DI, use `getPage` and let it read `Page$` from the current injection contex
 
 ### `App`
 
-`App` is a ready-made Svelte component that reads `Page$` from the current injection context and renders the matched page.
+`App` is a ready-made Svelte component that reads `Page$` from the current injection context and renders the matched page. When the page throws, it shows the [failed page](/router/advanced#failed-page) in its place, if the pages have one.
 
 ```svelte
 <script module lang="ts">

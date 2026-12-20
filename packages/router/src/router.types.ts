@@ -73,6 +73,12 @@ export interface PageRef<V> extends PageModule<V> {
    * or, while SSR, the error that the failed page is rendered for.
    */
   error?: unknown
+  /**
+   * Shows the failed page in place of this one until the next navigation, for a view that threw in the browser.
+   * The router gives it when the pages have the failed page.
+   * @param error - The error of the view.
+   */
+  fail?(error: unknown): void
 }
 
 export interface ComposedPageRef<V> extends PageRef<V> {

@@ -1,3 +1,4 @@
+import process from 'node:process'
 import {
   vi,
   describe,
@@ -16,10 +17,12 @@ import {
   Page$,
   virtualNavigation,
   page,
+  failed,
   layout,
   title
 } from '@nano_kit/router'
 import {
+  App,
   Outlet,
   router,
   usePageSignal,
@@ -264,6 +267,109 @@ describe('preact-router', () => {
           navigation.push('/about')
         })
         expect(container.innerHTML).toBe('<div>About</div>')
+      })
+    })
+
+    describe('App', () => {
+      const routes = {
+        home: '/home',
+        post: '/posts/:id'
+      }
+      const error = new Error('No post')
+      const onUnhandledRejection = vi.fn()
+      let listeners: NodeJS.UnhandledRejectionListener[]
+
+      function Home() {
+        return <h1>Home</h1>
+      }
+
+      function Post(): never {
+        throw error
+      }
+
+      function Failed() {
+        return <h1>Something went wrong</h1>
+      }
+
+      beforeEach(() => {
+        // Vitest fails the run on an unhandled rejection, and here it is expected
+        listeners = process.listeners('unhandledRejection')
+        process.removeAllListeners('unhandledRejection')
+        process.on('unhandledRejection', onUnhandledRejection)
+      })
+
+      afterEach(async () => {
+        // A rejection is told unhandled only after the test that makes it
+        await new Promise((resolve) => {
+          setTimeout(resolve)
+        })
+        process.removeAllListeners('unhandledRejection')
+        listeners.forEach(listener => process.on('unhandledRejection', listener))
+        onUnhandledRejection.mockClear()
+      })
+
+      function renderApp(pages: Parameters<typeof router<typeof routes, keyof typeof routes>>[1]) {
+        const [$location, navigation] = virtualNavigation('/home', routes)
+        const { container } = render(
+          <InjectionContextProvider context={[provide(Page$, router($location, pages))]}>
+            <App/>
+          </InjectionContextProvider>
+        )
+
+        return {
+          container,
+          push: (path: string) => act(() => {
+            navigation.push(path)
+          })
+        }
+      }
+
+      it('should show the failed page in place of a page that throws', () => {
+        const {
+          container,
+          push
+        } = renderApp([
+          page('home', Home),
+          page('post', Post),
+          failed(Failed)
+        ])
+
+        expect(container.innerHTML).toBe('<h1>Home</h1>')
+
+        push('/posts/1')
+
+        expect(container.innerHTML).toBe('<h1>Something went wrong</h1>')
+
+        push('/home')
+
+        expect(container.innerHTML).toBe('<h1>Home</h1>')
+
+        push('/posts/1')
+
+        expect(container.innerHTML).toBe('<h1>Something went wrong</h1>')
+      })
+
+      it('should leave the error of the page unhandled for error monitoring', async () => {
+        const { push } = renderApp([
+          page('home', Home),
+          page('post', Post),
+          failed(Failed)
+        ])
+
+        push('/posts/1')
+
+        await vi.waitFor(() => expect(onUnhandledRejection).toHaveBeenCalledOnce())
+
+        expect(onUnhandledRejection.mock.calls[0][0]).toBe(error)
+      })
+
+      it('should let the error through without the failed page', () => {
+        const { push } = renderApp([
+          page('home', Home),
+          page('post', Post)
+        ])
+
+        expect(() => push('/posts/1')).toThrow(error)
       })
     })
 

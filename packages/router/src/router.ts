@@ -6,7 +6,10 @@ import {
   signal
 } from '@nano_kit/store'
 import type { Routes } from './types.js'
-import type { RouteLocationRecord } from './navigation.types.js'
+import type {
+  RouteLocation,
+  RouteLocationRecord
+} from './navigation.types.js'
 import type {
   PageMatchRef,
   LayoutMatchRef,
@@ -16,6 +19,7 @@ import type {
   PageRef,
   PageRefGetter,
   UnknownLayoutMatchRef,
+  UnknownPageMatchRef,
   UnknownMatchRef,
   UnknownComposer,
   PageModule,
@@ -180,7 +184,7 @@ export function notFound<const P>(
 
 /**
  * Define a page match reference for failure handling.
- * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * The page is shown in place of a page that fails to load its code or whose view throws, and, while SSR, whose stores or head throw too.
  * It goes at the top level of the pages only, outside of layouts.
  * @param page - The page module ref to show on a failure
  * @returns Page view reference object
@@ -191,7 +195,7 @@ export function failed<const P>(
 
 /**
  * Define a page match reference for failure handling.
- * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * The page is shown in place of a page that fails to load its code or whose view throws, and, while SSR, whose stores or head throw too.
  * It goes at the top level of the pages only, outside of layouts.
  * @param page - The page module to show on a failure
  * @returns Page view reference object
@@ -202,7 +206,7 @@ export function failed<const P>(
 
 /**
  * Define a page match reference for failure handling.
- * The page is shown in place of a page that fails to load its code, or, while SSR, whose stores, head or view throw.
+ * The page is shown in place of a page that fails to load its code or whose view throws, and, while SSR, whose stores or head throw too.
  * It goes at the top level of the pages only, outside of layouts.
  * @param page - The page component or value to show on a failure
  * @returns Page view reference object
@@ -321,9 +325,17 @@ export function router(
   const { $route } = $location
   // What a layout shows, for the layouts that have been shown: its view and the page in it
   const views = new Map<UnknownMatchRef, [view: unknown, $outlet: WritableSignal<unknown>]>()
+  const failedRef = pages.find((ref): ref is UnknownPageMatchRef => 'expected' in ref && ref.expected === undefined)
+  // Where the view of the page threw: the failed page stands there until the next navigation
+  const $failedAt = signal<RouteLocation<Routes>>()
+  const fail = (error: Error) => {
+    // Left unhandled to reach error monitoring, as the error of a page that fails to load is
+    void Promise.reject(error)
+    $failedAt($location())
+  }
   const $match = (
     refs: UnknownMatchRef[],
-    route?: string | null
+    route: string | null
   ): PageRef<unknown> | null => {
     for (const ref of refs) {
       const page = 'expected' in ref
@@ -374,7 +386,16 @@ export function router(
   return computed(() => {
     const page = $match(pages, $route()) || $match(pages, null)
 
-    // The failed page is shown in place of a page that failed to load, if the pages have it
-    return page?.error ? $match(pages) || page : page
+    if (!page || !failedRef) {
+      return page
+    }
+
+    // Until a view throws, the location is not read: a new query string gives no new page
+    return page.error || ($failedAt() && $failedAt() === $location())
+      ? failedRef.page()
+      : {
+        ...page,
+        fail
+      }
   })
 }

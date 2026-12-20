@@ -1239,6 +1239,70 @@ describe('Event Board App', async () => {
       }
     })
 
+    it('should render failed page when the view of a page throws', async () => {
+      const pageErrors: string[] = []
+      const onPageError = (error: Error) => {
+        pageErrors.push(error.message)
+      }
+
+      await page.route('**/assets/Event-*.js', route => route.fulfill({
+        contentType: 'text/javascript',
+        body: 'export default () => { throw new Error("The view threw") }'
+      }))
+      page.on('pageerror', onPageError)
+
+      try {
+        await openPage(page, url)
+        await page.getByRole('link', {
+          name: 'React SSR Workshop'
+        }).click()
+
+        await page.getByRole('heading', {
+          name: 'Something went wrong'
+        }).waitFor({
+          state: 'visible',
+          timeout: UI_TIMEOUT
+        })
+        await expect.poll(() => page.title(), {
+          timeout: UI_TIMEOUT
+        }).toBe('Something went wrong | Event Board')
+        expect(pageErrors).toEqual(['The view threw'])
+
+        await page.goBack()
+        await page.getByRole('heading', {
+          name: 'React SSR Workshop'
+        }).waitFor({
+          state: 'visible',
+          timeout: UI_TIMEOUT
+        })
+      } finally {
+        page.off('pageerror', onPageError)
+        await page.unroute('**/assets/Event-*.js')
+      }
+    })
+
+    it('should render failed page when the view of the first page of the visit throws', async () => {
+      await page.route('**/assets/Event-*.js', route => route.fulfill({
+        contentType: 'text/javascript',
+        body: 'export default () => { throw new Error("The view threw") }'
+      }))
+
+      try {
+        await openPage(page, url, '/events/react-ssr-workshop')
+        await page.getByRole('heading', {
+          name: 'Something went wrong'
+        }).waitFor({
+          state: 'visible',
+          timeout: UI_TIMEOUT
+        })
+        await expect.poll(() => page.getByRole('heading').count(), {
+          timeout: UI_TIMEOUT
+        }).toBe(1)
+      } finally {
+        await page.unroute('**/assets/Event-*.js')
+      }
+    })
+
     if (isIntl(name)) {
       it('should render Russian messages from Accept-Language during SSR', async () => {
         await page.close()

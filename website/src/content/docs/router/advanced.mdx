@@ -62,7 +62,7 @@ await loadPages(pages)
 
 ## Failed Page
 
-`failed` defines the page shown in place of a page that fails. In the browser, that is a page or a layout whose code fails to load, like a chunk that a new deploy has removed: the router shows the failed page instead of keeping the fallback on screen. When it is the first page of the visit, the failed page takes the place of the HTML that the server sent. During server rendering, it is a page whose stores, head or view throw, and the failed page is rendered with the `500` status code, see [Failed Page in SSR](/router/ssr#failed-page). It matches no route of its own.
+`failed` defines the page shown in place of a page that fails. In the browser, that is a page or a layout whose code fails to load, like a chunk that a new deploy has removed: the router shows the failed page instead of keeping the fallback on screen. It is also a page or a layout whose view throws, which would otherwise leave the document blank. When it is the first page of the visit, the failed page takes the place of the HTML that the server sent. During server rendering, it is a page whose stores, head or view throw, and the failed page is rendered with the `500` status code, see [Failed Page in SSR](/router/ssr#failed-page). It matches no route of its own.
 
 ```ts
 import { page, layout, notFound, failed, loadable } from '@nano_kit/router'
@@ -77,6 +77,18 @@ export const pages = [
 ```
 
 A load that failed is not retried: a chunk that a deploy has removed comes back only with a reload of the document, so offer one on the failed page. The rejection of the load stays unhandled, so the browser logs it, and error monitoring that listens to `unhandledrejection` reports it. Without the failed page, the router gives a page ref with the `error` and no view.
+
+A view that throws is caught by the `App` component of the React, Preact and Svelte integrations: an error boundary around the page puts the failed page in its place until the next navigation, and the error is left as an unhandled rejection too. An error boundary within the page comes first, so give one to what the page can go without, like a chart. An error in an event handler takes no page down, so the page stays.
+
+When you render the page without `App`, do the same with `fail` of the page ref, which takes the error and shows the failed page. The router gives it only when the pages have the failed page:
+
+```tsx
+const { default: Page, fail } = useSignal($page)
+
+<ErrorBoundary onError={fail}>
+  <Page/>
+</ErrorBoundary>
+```
 
 The failed page goes at the top level only, and the types reject it inside a layout. It is shown when something is already broken, so it depends on as little as possible: a layout that fails would take down the failed page within it. As it goes without layouts, it sets its own head tags, like `charset`, `viewport` and `lang`. It calls [`syncHead`](#synchead) itself too: on the first page of the visit there is no layout to do it. Import it eagerly too, so that showing it never depends on loading more code.
 

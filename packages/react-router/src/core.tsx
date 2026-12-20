@@ -1,6 +1,8 @@
 'use client'
 import type { Accessor } from '@nano_kit/store'
 import {
+  type PropsWithChildren,
+  Component,
   createContext,
   useContext,
   useEffect,
@@ -94,15 +96,49 @@ export function usePage() {
   return usePageSignal($page)
 }
 
+// Lets the failed page take the place of a page whose view throws
+class PageBoundary extends Component<PropsWithChildren<{ fail(error: unknown): void }>> {
+  static getDerivedStateFromError() {
+    return {
+      failed: true
+    }
+  }
+
+  override state = {
+    failed: false
+  }
+
+  override componentDidCatch(error: unknown) {
+    this.props.fail(error)
+  }
+
+  override render() {
+    return !this.state.failed && this.props.children
+  }
+}
+
 /**
  * App component that renders the current page based on the route match.
+ * When the page throws, the failed page is shown in its place, if the pages have it.
  * Should be used inside injection context with page provided.
  * @returns Rendered page component or null if no match
  */
 export function App() {
-  const Page = usePage()
+  const $page = useInject(Page$)
+  const page = useSignal($page)
+  const Page = page?.default
 
-  return Page && <Page/>
+  if (!Page) {
+    return null
+  }
+
+  return page.fail
+    ? (
+      <PageBoundary fail={page.fail}>
+        <Page/>
+      </PageBoundary>
+    )
+    : <Page/>
 }
 
 /**

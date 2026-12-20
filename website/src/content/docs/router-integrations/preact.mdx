@@ -150,7 +150,7 @@ function App() {
 
 ### `App`
 
-`App` is a ready-made Preact component that reads `Page$` from the current injection context and renders the matched page.
+`App` is a ready-made Preact component that reads `Page$` from the current injection context and renders the matched page. When the page throws, it shows the [failed page](/router/advanced#failed-page) in its place, if the pages have one.
 
 ```tsx
 import { provide } from '@nano_kit/store'

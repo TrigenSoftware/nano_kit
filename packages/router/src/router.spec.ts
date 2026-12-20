@@ -1,7 +1,11 @@
+import process from 'node:process'
 import {
+  vi,
   describe,
   it,
-  expect
+  expect,
+  beforeEach,
+  afterEach
 } from 'vitest'
 import type { Accessor } from '@nano_kit/store'
 import { virtualNavigation } from './navigation.js'
@@ -325,6 +329,107 @@ describe('router', () => {
       navigation.push('/unknown')
 
       expect($page()).toBeNull()
+    })
+
+    describe('fail', () => {
+      const error = new Error('The view threw')
+      const onUnhandledRejection = vi.fn()
+      let listeners: NodeJS.UnhandledRejectionListener[]
+
+      beforeEach(() => {
+        // Vitest fails the run on an unhandled rejection, and here it is expected
+        listeners = process.listeners('unhandledRejection')
+        process.removeAllListeners('unhandledRejection')
+        process.on('unhandledRejection', onUnhandledRejection)
+      })
+
+      afterEach(async () => {
+        // A rejection is told unhandled only after the test that makes it
+        await new Promise((resolve) => {
+          setTimeout(resolve)
+        })
+        process.removeAllListeners('unhandledRejection')
+        listeners.forEach(listener => process.on('unhandledRejection', listener))
+        onUnhandledRejection.mockClear()
+      })
+
+      it('should render the failed page in place of the page until the next navigation', () => {
+        const [$location, navigation] = virtualNavigation('/', {
+          user: '/users/:id'
+        })
+        const $page = router($location, [
+          page('user', 'User Page'),
+          failed('Failed Page')
+        ])
+
+        navigation.push('/users/1')
+
+        expect($page()?.default).toBe('User Page')
+
+        $page()!.fail!(error)
+
+        expect($page()).toEqual({
+          default: 'Failed Page',
+          statusCode: 500
+        })
+
+        navigation.push('/users/2')
+
+        expect($page()?.default).toBe('User Page')
+
+        navigation.push('/users/1')
+
+        expect($page()?.default).toBe('User Page')
+      })
+
+      it('should render the failed page outside of the layout of the page', () => {
+        const [$location, navigation] = virtualNavigation('/', {
+          home: '/home'
+        })
+        const compose = ($outlet: Accessor<(() => string) | null>, layout: string) => () => `${layout} > ${$outlet()?.()}`
+        const $page = router($location, [
+          layout('SiteLayout', [
+            page('home', (): string => 'Home Page')
+          ]),
+          failed((): string => 'Failed Page')
+        ], compose)
+
+        navigation.push('/home')
+
+        expect($page()?.default?.()).toBe('SiteLayout > Home Page')
+
+        $page()!.fail!(error)
+
+        expect($page()?.default?.()).toBe('Failed Page')
+      })
+
+      it('should leave the error unhandled for error monitoring', async () => {
+        const [$location, navigation] = virtualNavigation('/', {
+          home: '/home'
+        })
+        const $page = router($location, [
+          page('home', 'Home Page'),
+          failed('Failed Page')
+        ])
+
+        navigation.push('/home')
+        $page()!.fail!(error)
+
+        await vi.waitFor(() => expect(onUnhandledRejection).toHaveBeenCalledOnce())
+
+        expect(onUnhandledRejection.mock.calls[0][0]).toBe(error)
+      })
+
+      it('should not be there without the failed page', () => {
+        const [$location, navigation] = virtualNavigation('/', {
+          home: '/home'
+        })
+        const $page = router($location, [page('home', 'Home Page')])
+
+        navigation.push('/home')
+
+        expect($page()?.fail).toBeUndefined()
+      })
     })
 
     describe('layout', () => {
