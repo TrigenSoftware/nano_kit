@@ -13,9 +13,12 @@ class BroadcastChannelStorage<T> implements SyncedStorage<T> {
   #open(key: string) {
     // Node has `BroadcastChannel` too, where a message of one request reaches the others
     // and a channel that only writes stays open, so on the server there is no channel
-    return this.#channel ??= typeof window === 'undefined' || typeof BroadcastChannel === 'undefined'
-      ? null
-      : new BroadcastChannel(key)
+    try {
+      return this.#channel ??= typeof window === 'undefined' ? null : new BroadcastChannel(key)
+    } catch {
+      // The browser has no channels or does not let the page use them, as Firefox with all cookies blocked
+      return null
+    }
   }
 
   get() {
