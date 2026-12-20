@@ -21,6 +21,11 @@ export interface QueryClient {
   invalidate(key: CacheShardKey | CacheKey): void
   /** Mark cached entries as stale: the queries on screen ask again, the data stays meanwhile. */
   revalidate(key: CacheShardKey | CacheKey): void
+  /**
+   * Remove every cached entry, as `invalidate()` does, and empty the storage of `persistence()`.
+   * The promise resolves once the storage is empty, and rejects when it could not be emptied.
+   */
+  clear(): Promise<unknown>
 }
 
 type Prettify<T> = { [K in keyof T]: T[K] } & {}

@@ -81,6 +81,7 @@ const {
   query,      /* Create reactive queries */
   invalidate, /* Invalidate cache entries */
   revalidate, /* Revalidate cache entries */
+  clear,      /* Remove every cache entry */
   $data,      /* Get/set cached data */
   $error,     /* Get cached error */
   $loading    /* Get cached loading state */
@@ -548,7 +549,7 @@ invalidate(PostKey)
 /* All post data is removed, all active queries will refetch */
 ```
 
-**What happens**: Invalidation removes data from cache. Data signal immediately returns `null`, and active queries refetch.
+**What happens**: Invalidation removes data from cache. Data signal immediately returns `null`, and active queries refetch. To remove every entry at once, whatever its key, use `clear()`.
 
 ### Revalidate vs Invalidate
 
@@ -918,6 +919,8 @@ eachKeyBuilder(invalidate)
 ```
 
 This is useful after broad application changes, such as sign in, sign out, locale changes, or any mutation that can affect several query domains at once.
+
+Only the builders created so far are registered, so the keys of pages not loaded yet are not among them. A cache in memory has nothing under such keys, but the storage of [`persistence()`](#persistence) can: to empty it on sign out, use [`clear()`](#signing-out).
 
 The name of a builder is its cache shard: two builders with one name share one cache.
 
@@ -1421,7 +1424,7 @@ const { query } = client(
 )
 ```
 
-A storage of your own has three methods that return promises. It keeps an entry as it is given, with no need to look inside:
+A storage of your own has four methods that return promises. It keeps an entry as it is given, with no need to look inside:
 
 ```ts
 import type { Storage } from '@nano_kit/query'
@@ -1432,9 +1435,29 @@ const storage: Storage = {
   /* Keep the entry for the lifetime in milliseconds */
   set(key, entry, lifetime) { /* ... */ },
   /* Delete the entry, or every entry of key.shard when there is no key.key */
-  delete(key) { /* ... */ }
+  delete(key) { /* ... */ },
+  /* Delete every entry. Resolves once they are gone and rejects when they could not be deleted */
+  clear() { /* ... */ }
 }
 ```
+
+#### Signing Out
+
+A storage keeps the data of a person after they sign out, on a device that the next person may use. Call `clear()` of the client: it removes every entry from the cache and from the storage, including the ones that pages not loaded in this visit have stored.
+
+```ts
+const { clear } = client(
+  persistence(indexedDbStorage(), 24 * 60 * 60 * 1000)
+)
+
+async function signOut() {
+  await logout()
+  await clear()
+  location.reload()
+}
+```
+
+The cache is empty at once, and the promise resolves when the storage is empty as well, so it is safe to leave the page after that. It rejects when the storage could not be emptied: the data is still on the device then. The answer to a query that was in flight at the call is not stored.
 
 ### `indexedDbStorage`
 
@@ -1455,7 +1478,7 @@ const { query } = client(
 
 ### `synced`
 
-Keeps the caches of several clients in sync, such as the ones in the open tabs of your app. What one tab loads, writes, invalidates or revalidates reaches the others: an edit shows in every tab without a request, and an app that invalidates its cache on sign-in leaves no data of the previous user in any of them.
+Keeps the caches of several clients in sync, such as the ones in the open tabs of your app. What one tab loads, writes, invalidates, revalidates or clears reaches the others: an edit shows in every tab without a request, and an app that invalidates its cache on sign-in leaves no data of the previous user in any of them.
 
 A signal connects the clients. For tabs it is `broadcasted` from `@nano_kit/platform-web`:
 
@@ -1470,14 +1493,14 @@ export function Client$() {
 }
 ```
 
-The optional `$pageVisible` tells when the client can send requests for what another one has invalidated or revalidated. A hidden tab waits until the user returns to it, and by then the tab that asked has usually brought the answer. Without this signal every tab sends its requests at once.
+The optional `$pageVisible` tells when the client can send requests for what another one has invalidated, revalidated or cleared. A hidden tab waits until the user returns to it, and by then the tab that asked has usually brought the answer. Without this signal every tab sends its requests at once.
 
 - A tab takes only the keys it already holds, so it does not fill up with what the others load. A key it opens for the first time comes from the storage of [`persistence()`](#persistence), which all tabs share.
 - An infinite list with more pages loaded than the one that has come is not cut: it loads its pages again.
 - Loading states and errors stay in their own tab.
 - The data is sent as a structured clone, which has no functions or instances of your classes. Encode such data with the [`codec`](#codec) setting.
 
-After a release, the tabs that are still open run the previous version of your app. Pass the version of the data format as the last argument, the same one as for [`persistence()`](#persistence): a tab does not take data of another version, while `invalidate` and `revalidate` still reach every tab. Without `$pageVisible` the version comes right after the channel, `synced(broadcasted('app'), CACHE_VERSION)`.
+After a release, the tabs that are still open run the previous version of your app. Pass the version of the data format as the last argument, the same one as for [`persistence()`](#persistence): a tab does not take data of another version, while `invalidate`, `revalidate` and `clear` still reach every tab. Without `$pageVisible` the version comes right after the channel, `synced(broadcasted('app'), CACHE_VERSION)`.
 
 ```ts
 const CACHE_VERSION = 2

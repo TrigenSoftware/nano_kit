@@ -47,7 +47,10 @@ export function persistence(
       return
     }
 
-    const { invalidate } = client
+    const {
+      invalidate,
+      clear
+    } = client
     const store = action((entry: Entry) => {
       // A mutation has no key, a failure brings no data, and the entry of an invalidated key is out of the storage
       if (entry.k && entry.e === null && !entry.z) {
@@ -116,5 +119,8 @@ export function persistence(
       storage.delete(key).catch(noop)
       invalidate(key)
     }
+
+    // The storage goes first: the queries on screen look there again as soon as the cache is empty
+    client.clear = () => Promise.all([storage.clear(), clear()])
   }
 }

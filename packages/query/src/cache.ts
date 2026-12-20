@@ -176,6 +176,19 @@ export function $evictUnused(cache: Cache, now: number, keep: Entry) {
 }
 
 /**
+ * Take every entry out of the cache. All the queries on screen hear of it before any reader of the entries does,
+ * so a reader of several shards sees no gap between the requests either.
+ * @internal
+ * @param ask - Tells the queries on screen that show a shard to ask again.
+ */
+export function evictAll(cache: Cache, ask = (shard: Shard) => touch(shard.s)) {
+  batch(() => {
+    cache.forEach(ask)
+    cache.forEach(shard => shard.forEach(evict))
+  })
+}
+
+/**
  * Reset the entry of the key, if there is one, or every entry of the shard.
  * The queries on screen hear of it once and before the readers of the entries do: one that asks again is loading
  * by the time they look, so they see no gap between the requests.

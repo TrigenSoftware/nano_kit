@@ -94,6 +94,11 @@ function jsonStorage() {
       }
 
       return Promise.resolve()
+    }),
+    clear: vi.fn(() => {
+      entries.clear()
+
+      return Promise.resolve()
     })
   }
 }
@@ -532,7 +537,8 @@ describe('query', () => {
           const { query, invalidate } = client(persistence({
             get: fail,
             set: fail,
-            delete: fail
+            delete: fail,
+            clear: fail
           }, LIFETIME))
           const unhandled = vi.fn()
           const [$item] = query(ItemKey, [1], fetchItem)
@@ -847,6 +853,74 @@ describe('query', () => {
           expect(fetcher).toHaveBeenCalledTimes(1)
 
           off()
+        })
+      })
+
+      describe('clear', () => {
+        it('should empty the storage, the keys this page has no builders for among the rest', async () => {
+          const storage = jsonStorage()
+
+          await storeItem(storage)
+          storage.entries.set('unloaded:[1]', '[]')
+
+          const { clear } = client(persistence(storage, LIFETIME))
+
+          await clear()
+
+          expect(storage.entries.size).toBe(0)
+        })
+
+        it('should not bring back what was deleted', async () => {
+          const storage = jsonStorage()
+          // With nothing to ask, the query on screen looks in the storage again as soon as its data is gone
+          const { query, $data, clear } = client(persistence(storage, LIFETIME), disabled(() => true))
+          const [$item] = query(ItemKey, [1], fetchItem)
+
+          $data(ItemKey(1), 'written')
+
+          const off = effect(() => {
+            $item()
+          })
+
+          expect($item()).toBe('written')
+
+          await clear()
+          await flush()
+
+          expect($item()).toBeNull()
+
+          off()
+        })
+
+        it('should not store an answer that comes after it, nor its entities', async () => {
+          const storage = jsonStorage()
+          const { query, clear } = client(persistence(storage, LIFETIME))
+          let resolve!: (post: Post) => void
+          const [$post] = query(PostKey, [1], () => new Promise<Post>((fn) => {
+            resolve = fn
+          }), [entities(PostEntity)])
+          const off = effect(() => {
+            $post()
+          })
+
+          await flush()
+          unmount(off)
+          await clear()
+          resolve(post)
+          await flush()
+
+          expect(storage.entries.size).toBe(0)
+        })
+
+        it('should reject when the storage could not be emptied, with the cache empty all the same', async () => {
+          const storage = jsonStorage()
+          const { $data, clear } = client(persistence(storage, LIFETIME))
+
+          storage.clear.mockRejectedValue(new Error('no storage'))
+          $data(ItemKey(1), 'one')
+
+          await expect(clear()).rejects.toThrow('no storage')
+          expect($data(ItemKey(1))).toBeNull()
         })
       })
 

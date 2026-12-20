@@ -15,6 +15,7 @@ import {
   $status,
   cacheGetterSetter,
   evict,
+  evictAll,
   getEntry,
   getShard,
   markStale,
@@ -61,7 +62,8 @@ export function client<S extends ClientExtension<never>[]>(...settings: S) {
     }) as CacheErrorFacade,
     $loading: key => !!$status(getEntry(getShard(cache, key.shard), key)).p,
     invalidate: key => resetEntries(cache, key, evict),
-    revalidate: key => resetEntries(cache, key, markStale)
+    revalidate: key => resetEntries(cache, key, markStale),
+    clear: () => Promise.resolve(evictAll(cache))
   }
 
   settings.forEach(setting => setting(ctx, self as never))

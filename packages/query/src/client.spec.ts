@@ -25,6 +25,7 @@ import {
 } from './client.mock.js'
 
 const ItemKey = queryKey<[id: number], string>('clientItem')
+const OtherKey = queryKey<[id: number], string>('clientOther')
 
 describe('query', () => {
   describe('client', () => {
@@ -276,6 +277,55 @@ describe('query', () => {
         $data(ItemKey(1), 'written')
 
         expect($item()).toBe('written')
+      })
+    })
+
+    describe('clear', () => {
+      it('should take every entry out of the cache and ask again for the ones on screen', async () => {
+        const [setting, keysOf] = cacheKeys()
+        const { query, $data, clear } = client(setting)
+        const { requests, fetcher } = manualFetcher()
+        const [$item] = query(ItemKey, [1], fetcher)
+        const off = effect(() => {
+          $item()
+        })
+
+        requests[0].resolve('old')
+        await waitTasks($item)
+        $data(ItemKey(2), 'unseen')
+        $data(OtherKey(1), 'unseen')
+        await clear()
+
+        expect(keysOf(ItemKey)).toEqual(['[1]'])
+        expect(keysOf(OtherKey)).toEqual([])
+        expect($item()).toBeNull()
+        expect(fetcher).toHaveBeenCalledTimes(2)
+
+        requests[1].resolve('new')
+        await waitTasks($item)
+
+        expect($item()).toBe('new')
+
+        off()
+      })
+
+      it('should show no gap between the data and the requests to a reader of several shards', async () => {
+        const { query, clear } = client()
+        const [$item, , $itemLoading] = query(ItemKey, [1], fetchItem)
+        const [$other, , $otherLoading] = query(OtherKey, [1], fetchItem)
+        const seen: unknown[] = []
+        const off = effect(() => {
+          seen.push([$item(), $itemLoading(), $other(), $otherLoading()])
+        })
+
+        await waitTasks($item)
+        await waitTasks($other)
+        seen.length = 0
+        void clear()
+
+        expect(seen).toEqual([[null, true, null, true]])
+
+        off()
       })
     })
   })
