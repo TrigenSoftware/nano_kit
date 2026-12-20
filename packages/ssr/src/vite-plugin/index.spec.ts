@@ -312,6 +312,30 @@ describe('ssr', () => {
       expect(renderer).toContain(JSON.stringify(path.join('dist', '.vite', 'manifest.json')))
     })
 
+    it.each([
+      ['renderer', plugin],
+      [
+        'server',
+        SsrPlugin({
+          index: input,
+          server: path.join(testAppDir, 'server.js')
+        }, adapter)
+      ]
+    ])('should copy the public files to the client build and not to the %s build', async (serverDir, plugins) => {
+      await build({
+        root: testAppDir,
+        logLevel: 'silent',
+        plugins,
+        build: {
+          minify: false
+        }
+      })
+
+      await expect(access(path.join(outDir, 'client', 'robots.txt'))).resolves.toBeUndefined()
+      await expect(access(path.join(outDir, serverDir, 'index.js'))).resolves.toBeUndefined()
+      await expect(access(path.join(outDir, serverDir, 'robots.txt'))).rejects.toThrow('ENOENT')
+    })
+
     it('should leave alone a build whose input another tool has chosen', async () => {
       const loadRenderer = vi.fn(adapter.loadRenderer)
       const plugin = SsrPlugin({
