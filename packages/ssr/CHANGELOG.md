@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.2.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.0.0...v6.2.0) (2026-12-20)
+
+### Bug Fixes
+
+* keep the public files out of the renderer and server builds ([#513](https://github.com/TrigenSoftware/nano_kit/issues/513)) ([963d0fa](https://github.com/TrigenSoftware/nano_kit/commit/963d0fa360a0b87d5b648c0744816c3aa581034d))
+
 ## [6.0.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.6.0...v6.0.0) (2026-12-19)
 
 ### Nano Kit 6.0 🎉

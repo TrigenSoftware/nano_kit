@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.2.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.1.2...v6.2.0) (2026-12-20)
+
+### Features
+
+* **platform-web:** add `$installState` and `promptInstall` to offer installing the app ([#512](https://github.com/TrigenSoftware/nano_kit/issues/512)) ([58a8e52](https://github.com/TrigenSoftware/nano_kit/commit/58a8e527a21ca5e95b9454fda1992aa3174b9862))
+
+### Bug Fixes
+
+* **ssr:** keep the public files out of the renderer and server builds ([#513](https://github.com/TrigenSoftware/nano_kit/issues/513)) ([963d0fa](https://github.com/TrigenSoftware/nano_kit/commit/963d0fa360a0b87d5b648c0744816c3aa581034d))
+
+### Performance Improvements
+
+* **platform-web:** leave the storage adapters out of the bundles that do not use them ([#514](https://github.com/TrigenSoftware/nano_kit/issues/514)) ([6ae338d](https://github.com/TrigenSoftware/nano_kit/commit/6ae338ddf0314f3cfb523531b7c049d875eee81d))
+
 ## [6.1.2](https://github.com/TrigenSoftware/nano_kit/compare/v6.1.1...v6.1.2) (2026-12-20)
 
 ### Bug Fixes
