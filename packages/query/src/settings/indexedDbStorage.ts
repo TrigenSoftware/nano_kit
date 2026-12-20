@@ -24,7 +24,7 @@ function settle<T>(request: IDBRequest<T>) {
 /**
  * Create a storage for `persistence()` over IndexedDB.
  * The entries whose lifetime has passed are deleted when a storage is created.
- * @returns The storage, `null` where there is no IndexedDB, as on a server.
+ * @returns The storage, `null` where there is no IndexedDB, as on a server, or where the browser denies it.
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function indexedDbStorage(): Storage | null {
@@ -32,10 +32,17 @@ export function indexedDbStorage(): Storage | null {
     return null
   }
 
-  // The database of the versions before 6, which nothing reads any more. Remove this line in version 7
-  indexedDB.deleteDatabase('nano_kit')
+  let opening: IDBOpenDBRequest
 
-  const opening = indexedDB.open(DB_NAME)
+  try {
+    // The database of the versions before 6, which nothing reads any more. Remove this line in version 7
+    indexedDB.deleteDatabase('nano_kit')
+    opening = indexedDB.open(DB_NAME)
+  } catch {
+    // The browser has it, but does not let the page use it, as Firefox with all cookies blocked
+    return null
+  }
+
   const connection = settle(opening)
   // Transactions that write to one store run in the order they are made in, so every one of them does
   const run = <T>(request: (store: IDBObjectStore) => IDBRequest<T>) => connection.then(

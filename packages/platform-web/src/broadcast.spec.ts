@@ -23,6 +23,7 @@ describe('platform-web', () => {
   describe('broadcasted', () => {
     beforeEach(() => {
       vi.restoreAllMocks()
+      vi.unstubAllGlobals()
     })
 
     it('should use the default value before a message is received', () => {
@@ -90,6 +91,23 @@ describe('platform-web', () => {
       })
 
       offTarget()
+    })
+
+    it('should keep a value of its own when the browser denies the channel', () => {
+      vi.stubGlobal('BroadcastChannel', function deny() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      })
+
+      const $value = broadcasted(channelName(), 'idle')
+      const off = effect(() => {
+        $value()
+      })
+
+      $value('ready')
+
+      expect($value()).toBe('ready')
+
+      off()
     })
 
     it('should support codecs', async () => {

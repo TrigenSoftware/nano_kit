@@ -243,6 +243,19 @@ describe('query', () => {
         expect(started).toHaveBeenCalledBefore(heard)
       })
 
+      it('should be null when the browser denies IndexedDB', () => {
+        const deny = () => {
+          throw new DOMException('The operation is insecure.', 'SecurityError')
+        }
+
+        vi.stubGlobal('indexedDB', {
+          open: deny,
+          deleteDatabase: deny
+        })
+
+        expect(indexedDbStorage()).toBeNull()
+      })
+
       it('should keep the cache of a client for the next one', async () => {
         const first = client(persistence(indexedDbStorage(), LIFETIME))
         const [$first] = first.query(ItemKey, [1], () => Promise.resolve('item 1'))
