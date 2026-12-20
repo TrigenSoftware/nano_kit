@@ -28,6 +28,7 @@ export function scrollToAnchor(hash: string, options?: ScrollIntoViewOptions) {
 
 /**
  * Utility class to save and restore scroll positions using session storage.
+ * Where the browser denies the storage, as with all cookies blocked, no position is saved.
  */
 export class ScrollRestorator {
   readonly #storageKeyPrefix: string
@@ -45,7 +46,9 @@ export class ScrollRestorator {
    * @param location - The location object
    */
   save(location: Pick<Location, 'href'>) {
-    sessionStorage.setItem(this.#storageKeyPrefix + location.href, String(window.scrollY))
+    try {
+      sessionStorage.setItem(this.#storageKeyPrefix + location.href, String(window.scrollY))
+    } catch {}
   }
 
   /**
@@ -54,14 +57,18 @@ export class ScrollRestorator {
    * @returns True if a saved position was restored, false otherwise
    */
   restore(location: Pick<Location, 'href'>) {
-    const value = sessionStorage.getItem(this.#storageKeyPrefix + location.href)
+    try {
+      const value = sessionStorage.getItem(this.#storageKeyPrefix + location.href)
 
-    if (value) {
-      window.scrollTo(0, Number(value))
-      this.clear(location)
+      if (value) {
+        window.scrollTo(0, Number(value))
+        this.clear(location)
+      }
+
+      return Boolean(value)
+    } catch {
+      return false
     }
-
-    return Boolean(value)
   }
 
   /**
@@ -69,6 +76,8 @@ export class ScrollRestorator {
    * @param location - The location object
    */
   clear(location: Pick<Location, 'href'>) {
-    sessionStorage.removeItem(this.#storageKeyPrefix + location.href)
+    try {
+      sessionStorage.removeItem(this.#storageKeyPrefix + location.href)
+    } catch {}
   }
 }
