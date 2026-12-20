@@ -1,6 +1,6 @@
 ---
 name: nano-kit-platform-web
-description: Browser APIs as signals with @nano_kit/platform-web. Apply when a store needs persisted settings, localStorage, sessionStorage, cookies, media queries, window or document state, permissions, geolocation, messages between tabs, the user agent, the locale or forwarded headers, also in SSR and tests.
+description: Browser APIs as signals with @nano_kit/platform-web. Apply when a store needs persisted settings, localStorage, sessionStorage, cookies, media queries, window or document state, permissions, geolocation, installing the app, messages between tabs, the user agent, the locale or forwarded headers, also in SSR and tests.
 license: MIT
 compatibility:
   - Claude Code
@@ -45,6 +45,7 @@ Browser APIs as `@nano_kit/store` signals: storage-backed settings, media querie
 - Responsive and environment decisions: `mediaQuery` and the window and document singletons, derived with `computed`, instead of ad-hoc `window` reads in components.
 - Session and preferences shared with the server: `cookieStored` on the `CookieStore$` token, never `document.cookie`.
 - Transient cross-tab events (logout, refresh): `broadcasted`, which carries structured clones, so plain objects need no codec.
+- Offering to install the app: `$installState` and `promptInstall`, called on a press. Read the signal once at the top level of a module the client entry imports (the index file with server rendering), not in a component: a read after hydration misses the offer of the browser. A bare `$installState()` is the read; `start` is for tests. `unsupported` is where to show the steps by hand, `unavailable` is not.
 - Locale negotiation: `browserLocale` on the `Locales$` token; `UserAgent$` for the user agent. Both resolve to `navigator` in the browser.
 - A locale kept in a cookie or a storage: `cookieStored(cookieStore, 'locale', browserLocale(...), localeCodec(supportedLocales))`. The cookie comes with the request and can hold anything; `localeCodec` turns an unsupported value into the default, so the locale never reaches a loader or a path unchecked. For a locale read another way (a cookie read straight from the store) use `selectLocale(locale, supportedLocales, fallback)`.
 - Storage and cookie values are strings unless a codec is given; use `JsonCodec` or `BooleanCodec` for anything else, and the rate limiter overloads for chatty writers.
