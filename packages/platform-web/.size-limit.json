@@ -4,13 +4,13 @@
     "gzip": true,
     "path": "dist/index.js",
     "import": "*",
-    "limit": "3.8 kB"
+    "limit": "3.95 kB"
   },
   {
     "name": "All publics (Brotli)",
     "path": "dist/index.js",
     "import": "*",
-    "limit": "3.4 kB"
+    "limit": "3.55 kB"
   },
   {
     "name": "Media query (Gzip)",

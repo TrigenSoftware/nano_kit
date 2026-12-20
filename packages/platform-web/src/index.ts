@@ -1,6 +1,7 @@
 export * from './broadcast.js'
 export * from './cookie.js'
 export * from './geolocation.js'
+export * from './install.js'
 export * from './localStorage.js'
 export * from './matchMedia.js'
 export * from './permission.js'

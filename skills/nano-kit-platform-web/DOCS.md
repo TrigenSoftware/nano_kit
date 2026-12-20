@@ -188,6 +188,38 @@ const stopLive = effect(() => {
 
 Both signals can contain `GeolocationPosition`, `GeolocationPositionError`, or `undefined`.
 
+## App Installation
+
+`$installState` tells whether the page can ask the user to install the app, and `promptInstall` asks, in the dialog of the browser.
+
+```ts title="src/index.ts"
+import { $installState } from '@nano_kit/platform-web'
+
+/* The first read starts listening to the browser */
+$installState()
+```
+
+```ts
+import { promptInstall } from '@nano_kit/platform-web'
+
+/* On a press of the button that is shown while $installState() is 'available' */
+const outcome = await promptInstall() /* 'accepted', 'dismissed' or undefined */
+```
+
+Chromium offers the installation once, right after the page has loaded, whatever page that is. An offer that nobody listens to is lost until the next load. From its first read on, `$installState` listens until the page is closed, so read it at the top level of a module that the client entry imports, such as the index file of an app with server rendering. Such a module runs before the page has loaded. A read in a component is too late: hydration waits for the code of the page, and on a slow device the offer comes first. On the server the read does nothing.
+
+| State           | Meaning                                                                                                                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'unsupported'` | The browser never lets a page ask, as Safari and Firefox. The user can still install the app by hand, from the Share menu on an iPhone, so this is where to show the steps.                                                                                                                                   |
+| `'unavailable'` | The browser lets pages ask, but there is nothing to ask with now: it has not made its offer yet, the user is answering it, the app is installed already or does not meet the [requirements of the browser](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable). |
+| `'available'`   | `promptInstall` asks the user.                                                                                                                                                                                                                                                                                |
+| `'installed'`   | The app has been installed while the page is open, with `promptInstall` or from the menu of the browser.                                                                                                                                                                                                      |
+| `undefined`     | On the server.                                                                                                                                                                                                                                                                                                |
+
+`promptInstall` has to be called on a press of the user, and it asks once per offer: without one it returns `undefined`. After a refusal Chromium makes a new offer, and the state is `'available'` again.
+
+The offers of the browser itself, such as the icon in the address bar, stay as they are. To tell the window of the installed app from a browser tab, use [`mediaQuery`](#media-queries): `mediaQuery('(display-mode: standalone)', false)`.
+
 ## Cookies
 
 `cookieStored` and `syncedCookieStored` adapt a [`CookieStore`](https://developer.mozilla.org/en-US/docs/Web/API/Cookie_Store_API)-compatible object to Nano Kit storage signals.
