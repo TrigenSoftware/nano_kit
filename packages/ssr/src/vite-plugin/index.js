@@ -302,6 +302,8 @@ export default function SsrPlugin(options, adapter) {
           return {
             define,
             build: {
+              // Only the files of the client build are served
+              copyPublicDir: false,
               sourcemap: true,
               rollupOptions: bundlerOptions,
               rolldownOptions: bundlerOptions,
