@@ -10,25 +10,32 @@ import {
   syncedStored
 } from '@nano_kit/store'
 
-let sessionStorageAdapter: Storage<string> = noopStorage
-let syncedSessionStorageAdapter: SyncedStorage<string> = noopStorage
-
-try {
-  // Node has a `sessionStorage` of its own since 25, one for the whole process,
-  // so on the server the storage stays inert and no request reads what another wrote
-  if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
-    sessionStorageAdapter = {
-      get(key) {
-        return sessionStorage[key] as string | null
-      },
-      set(key, value) {
-        sessionStorage[key] = value
-      },
-      del(key) {
-        sessionStorage.removeItem(key)
+// Each adapter is made once, as the module loads, and a bundler drops it where nothing uses it
+const sessionStorageAdapter: Storage<string> = /* @__PURE__ */ (() => {
+  try {
+    // Node has a `sessionStorage` of its own since 25, one for the whole process,
+    // so on the server the storage stays inert and no request reads what another wrote
+    if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
+      return {
+        get(key) {
+          return sessionStorage[key] as string | null
+        },
+        set(key, value) {
+          sessionStorage[key] = value
+        },
+        del(key) {
+          sessionStorage.removeItem(key)
+        }
       }
     }
-    syncedSessionStorageAdapter = {
+  } catch {}
+
+  return noopStorage
+})()
+const syncedSessionStorageAdapter: SyncedStorage<string> = /* @__PURE__ */ (() => (
+  sessionStorageAdapter === noopStorage
+    ? noopStorage
+    : {
       ...sessionStorageAdapter,
       sub(key, callback) {
         const listener = (event: StorageEvent) => {
@@ -49,8 +56,7 @@ try {
         }
       }
     }
-  }
-} catch {}
+))()
 
 /**
  * Creates a writable signal backed by `sessionStorage`.

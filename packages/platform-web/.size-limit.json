@@ -11,5 +11,18 @@
     "path": "dist/index.js",
     "import": "*",
     "limit": "3.4 kB"
+  },
+  {
+    "name": "Media query (Gzip)",
+    "gzip": true,
+    "path": "dist/index.js",
+    "import": "{ mediaQuery }",
+    "limit": "200 B"
+  },
+  {
+    "name": "Media query (Brotli)",
+    "path": "dist/index.js",
+    "import": "{ mediaQuery }",
+    "limit": "150 B"
   }
 ]
