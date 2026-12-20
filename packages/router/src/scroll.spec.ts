@@ -122,6 +122,20 @@ describe('router', () => {
         expect(restorator.restore($location())).toBe(false)
         expect(window.scrollTo).not.toHaveBeenCalled()
       })
+
+      it('should restore nothing when the browser denies the storage', () => {
+        vi.spyOn(globalThis, 'sessionStorage', 'get').mockImplementation(() => {
+          throw new DOMException('The operation is insecure.', 'SecurityError')
+        })
+
+        const restorator = new ScrollRestorator()
+        const [$location] = virtualNavigation('/list')
+
+        restorator.save($location())
+
+        expect(restorator.restore($location())).toBe(false)
+        expect(() => restorator.clear($location())).not.toThrow()
+      })
     })
   })
 })
