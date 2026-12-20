@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.1.1](https://github.com/TrigenSoftware/nano_kit/compare/v6.1.0...v6.1.1) (2026-12-20)
+
+### Bug Fixes
+
+* **platform-web,query:** work where the browser denies `BroadcastChannel` and IndexedDB ([#508](https://github.com/TrigenSoftware/nano_kit/issues/508)) ([79fcaf4](https://github.com/TrigenSoftware/nano_kit/commit/79fcaf45b66f72db56035d4ff1fff10fce4177f5)), closes [#507](https://github.com/TrigenSoftware/nano_kit/issues/507)
+
 ## [6.1.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.0.1...v6.1.0) (2026-12-20)
 
 ### Features
