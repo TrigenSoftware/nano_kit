@@ -10,9 +10,9 @@ export interface FormProps extends FormHTMLAttributes<HTMLFormElement> {
 }
 
 export function Form({
+  ref,
   className,
   children,
-  ref,
   ...props
 }: FormProps) {
   return (

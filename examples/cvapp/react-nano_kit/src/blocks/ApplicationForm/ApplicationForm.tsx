@@ -1,6 +1,6 @@
 import {
   type ChangeEvent,
-  type FormEvent,
+  type SubmitEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -74,26 +74,28 @@ export function ApplicationForm({
     isLoading || !isSaved && shouldPreventTransition(currentApplication, formData)
   )
   const isValid = useFormValidity(formRef)
-  const onSubmitCallback = useCallback(async (event: FormEvent<HTMLFormElement>) => {
+  const save = useCallback(async () => {
+    const task = upsertApplication(formData)
+
+    upsertTaskRef.current = task
+
+    const application = (await task)?.[0]
+
+    if (application && !formData.id) {
+      setIsSaved(true)
+      navigation.replace(paths.application({
+        id: application.id
+      }))
+    }
+  }, [formData])
+  const onSubmitCallback = useCallback((event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     if (!isLoading) {
       onSubmit?.()
-
-      const task = upsertApplication(formData)
-
-      upsertTaskRef.current = task
-
-      const application = (await task)?.[0]
-
-      if (application && !formData.id) {
-        setIsSaved(true)
-        navigation.replace(paths.application({
-          id: application.id
-        }))
-      }
+      void save()
     }
-  }, [formData, isLoading, onSubmit])
+  }, [isLoading, onSubmit, save])
   const onChangeCallback = useCallback((
     event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {

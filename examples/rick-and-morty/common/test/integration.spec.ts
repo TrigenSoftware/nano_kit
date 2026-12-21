@@ -1,3 +1,4 @@
+/* oxlint-disable vitest/no-conditional-expect -- one spec runs over all the apps, and not each of them renders on the server */
 import { join } from 'node:path'
 import {
   beforeAll,
@@ -88,15 +89,15 @@ async function openPage(
 
 let browser: Browser
 
-beforeAll(async () => {
-  browser = await chromium.launch()
-})
-
-afterAll(async () => {
-  await browser?.close()
-})
-
 describe('Rick And Morty App', async () => {
+  beforeAll(async () => {
+    browser = await chromium.launch()
+  })
+
+  afterAll(async () => {
+    await browser?.close()
+  })
+
   const list = await implementations({
     self: import.meta.dirname,
     root: join(import.meta.dirname, '..', '..')
@@ -856,7 +857,7 @@ describe('Rick And Morty App', async () => {
       }
     })
 
-    if (isNanoKit(name)) {
+    describe.runIf(isNanoKit(name))('query cache', () => {
       it('should use query cache when navigating back to characters list', async () => {
         const requests: string[] = []
         const onRequest = (request: Request) => {
@@ -957,9 +958,9 @@ describe('Rick And Morty App', async () => {
           page.off('request', onRequest)
         }
       })
-    }
+    })
 
-    if (name === 'next-app-nano_kit-ssr') {
+    describe.runIf(name === 'next-app-nano_kit-ssr')('app router', () => {
       it('should not use nextjs on characters client navigation', async () => {
         const requests: string[] = []
         const response = await openPage(page, url, '/characters')
@@ -1054,9 +1055,9 @@ describe('Rick And Morty App', async () => {
           page.off('request', onRequest)
         }
       })
-    }
+    })
 
-    if (name === 'next-pages-nano_kit-ssr') {
+    describe.runIf(name === 'next-pages-nano_kit-ssr')('pages router', () => {
       it('should not use nextjs on characters client navigation', async () => {
         const requests: string[] = []
         const response = await openPage(page, url, '/characters')
@@ -1151,7 +1152,7 @@ describe('Rick And Morty App', async () => {
           page.off('request', onRequest)
         }
       })
-    }
+    })
 
     it('should update characters pagination state across page changes', async () => {
       const documentRequests: string[] = []

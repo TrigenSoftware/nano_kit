@@ -38,7 +38,7 @@ export function useFormValidity(formRef: RefObject<HTMLFormElement | null>): boo
       clearTimeout(timer)
       form.removeEventListener('input', checkValidity)
     }
-  }, [])
+  }, [formRef])
 
   useEffect(() => {
     checkValidityRef.current?.()

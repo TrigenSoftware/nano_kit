@@ -11,8 +11,8 @@ export interface ErrorMessageProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 export function ErrorMessage({
-  children,
   className,
+  children,
   ...props
 }: ErrorMessageProps) {
   if (!children) {

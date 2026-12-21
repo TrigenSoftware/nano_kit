@@ -15,7 +15,6 @@ export function TextInput({
 }: TextInputProps) {
   return (
     <input
-      type={type}
       className={cx(
         styles.root,
         typography.text,
@@ -23,6 +22,7 @@ export function TextInput({
         mixins.focusOutline,
         className
       )}
+      type={type}
       {...props}
     />
   )

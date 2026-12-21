@@ -40,6 +40,7 @@ export interface Location extends ResourceBase {
 }
 
 export interface Episode extends ResourceBase {
+  // oxlint-disable-next-line trigen/naming-convention -- the field of the API response
   air_date: string
   episode: string
   characters: string[]

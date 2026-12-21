@@ -39,15 +39,15 @@ async function openPage(page: Page, url: Promise<string | false>) {
 
 let browser: Browser
 
-beforeAll(async () => {
-  browser = await chromium.launch()
-})
-
-afterAll(async () => {
-  await browser?.close()
-})
-
 describe('Weather App', async () => {
+  beforeAll(async () => {
+    browser = await chromium.launch()
+  })
+
+  afterAll(async () => {
+    await browser?.close()
+  })
+
   const list = await implementations({
     self: import.meta.dirname,
     root: join(import.meta.dirname, '..', '..')
@@ -207,49 +207,47 @@ describe('Weather App', async () => {
       }
     })
 
-    if (name.includes('nano_kit')) {
-      it('should reuse cached weather after returning to previous city', async () => {
-        const requests: Request[] = []
-        const cityInput = page.getByRole('combobox', {
-          name: 'Search for a city'
-        })
-        const recordRequest = (request: Request) => {
-          if (request.url().startsWith(FORECAST_URL)) {
-            requests.push(request)
-          }
-        }
-
-        page.on('request', recordRequest)
-
-        try {
-          await cityInput.fill('London')
-
-          const londonOption = page.getByRole('option', {
-            name: /London/i
-          }).first()
-
-          await londonOption.waitFor({
-            state: 'visible',
-            timeout: 10000
-          })
-          await londonOption.click()
-
-          await expect(cityInput.inputValue()).resolves.toContain('London')
-          await page.locator('.weather[data-city="London"]').waitFor({
-            state: 'visible',
-            timeout: UI_TIMEOUT
-          })
-          await page.locator('.forecast-list').waitFor({
-            state: 'visible',
-            timeout: 10000
-          })
-
-          expect(requests).toEqual([])
-        } finally {
-          page.off('request', recordRequest)
-        }
+    it.runIf(name.includes('nano_kit'))('should reuse cached weather after returning to previous city', async () => {
+      const requests: Request[] = []
+      const cityInput = page.getByRole('combobox', {
+        name: 'Search for a city'
       })
-    }
+      const recordRequest = (request: Request) => {
+        if (request.url().startsWith(FORECAST_URL)) {
+          requests.push(request)
+        }
+      }
+
+      page.on('request', recordRequest)
+
+      try {
+        await cityInput.fill('London')
+
+        const londonOption = page.getByRole('option', {
+          name: /London/i
+        }).first()
+
+        await londonOption.waitFor({
+          state: 'visible',
+          timeout: 10000
+        })
+        await londonOption.click()
+
+        await expect(cityInput.inputValue()).resolves.toContain('London')
+        await page.locator('.weather[data-city="London"]').waitFor({
+          state: 'visible',
+          timeout: UI_TIMEOUT
+        })
+        await page.locator('.forecast-list').waitFor({
+          state: 'visible',
+          timeout: 10000
+        })
+
+        expect(requests).toEqual([])
+      } finally {
+        page.off('request', recordRequest)
+      }
+    })
 
     it('should not request data for empty city search', async () => {
       const requests: Request[] = []

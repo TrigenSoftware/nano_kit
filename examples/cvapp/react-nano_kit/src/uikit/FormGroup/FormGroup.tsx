@@ -34,12 +34,12 @@ export function FormGroup({
     >
       {label && (
         <label
-          htmlFor={controlId}
           className={cx(
             styles.label,
             typography.text,
             typography.sm
           )}
+          htmlFor={controlId}
         >
           {label}
         </label>
@@ -47,12 +47,12 @@ export function FormGroup({
       {children}
       {description && (
         <div
-          id={descriptionId}
           className={cx(
             styles.description,
             typography.text,
             typography.sm
           )}
+          id={descriptionId}
         >
           {description}
         </div>
