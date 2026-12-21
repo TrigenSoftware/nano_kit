@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.2.1](https://github.com/TrigenSoftware/nano_kit/compare/v6.2.0...v6.2.1) (2026-12-21)
+
+### Bug Fixes
+
+* listen for the install offer as soon as `$installState` is imported ([#517](https://github.com/TrigenSoftware/nano_kit/issues/517)) ([cc2d6be](https://github.com/TrigenSoftware/nano_kit/commit/cc2d6beb0de09010f0836dcf20408699f4247b34))
+
 ## [6.2.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.1.1...v6.2.0) (2026-12-20)
 
 ### Features
