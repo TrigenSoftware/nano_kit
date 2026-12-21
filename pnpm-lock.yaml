@@ -139,8 +139,8 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0
       '@trigen/oxlint-config':
-        specifier: ^12.4.1
-        version: 12.4.1(oxlint-tsgolint@7.0.2001)(oxlint@1.68.0(oxlint-tsgolint@7.0.2001))
+        specifier: ^12.5.0
+        version: 12.5.0(oxlint-tsgolint@7.0.2001)(oxlint@1.68.0(oxlint-tsgolint@7.0.2001))
       '@trigen/scripts':
         specifier: ^12.0.0
         version: 12.0.0
@@ -5297,8 +5297,8 @@ packages:
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
 
-  '@trigen/oxlint-config@12.4.1':
-    resolution: {integrity: sha512-ZMMct6LbzVUp+wNFj1k+kp5aEExG7Qa299bvSILY48WGzAsGBnWfkN7nkdoNgxbKIsx4MfstvP0fDlYjWtr5Ww==}
+  '@trigen/oxlint-config@12.5.0':
+    resolution: {integrity: sha512-mEphnJlmzd4fhdgn3v6ZLmUZRGuBY1HK2PyIiQzvxSsbUwzfiI9yQ2mEMGJfInhigEJSMOLbuHju0nrpsno8Sw==}
     engines: {node: '>=22'}
     peerDependencies:
       oxlint: '>=1.0.0'
@@ -11596,7 +11596,7 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.1
 
-  '@trigen/oxlint-config@12.4.1(oxlint-tsgolint@7.0.2001)(oxlint@1.68.0(oxlint-tsgolint@7.0.2001))':
+  '@trigen/oxlint-config@12.5.0(oxlint-tsgolint@7.0.2001)(oxlint@1.68.0(oxlint-tsgolint@7.0.2001))':
     dependencies:
       '@stylistic/eslint-plugin': 5.5.0
       oxc-resolver: 11.24.2

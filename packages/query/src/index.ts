@@ -1,5 +1,3 @@
-export * from './queries/index.js'
-export * from './settings/index.js'
 export type {
   CacheKeyId,
   CacheKey,
@@ -27,6 +25,8 @@ export type {
   RequestContext,
   RequestPromise
 } from './request.type.js'
+export * from './queries/index.js'
+export * from './settings/index.js'
 export {
   append,
   drop,
