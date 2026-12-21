@@ -46,6 +46,8 @@ jobs:
         run: pnpm install
       - name: Lint files
         run: pnpm lint
+      - name: Lint the examples
+        run: pnpm examples:lint
   unit:
     runs-on: ubuntu-latest
     name: unit (${{ matrix.node-version || '.tool-versions' }})
