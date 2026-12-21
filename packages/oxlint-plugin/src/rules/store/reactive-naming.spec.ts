@@ -239,13 +239,13 @@ export const reset = () => $count(0)
 `
           },
           {
-            name: 'should pass names with $ at the end: tokens and helpers of nanoviews',
+            name: 'should pass tokens and hooks of nanoviews',
             code: `
 import { signal } from '@nano_kit/store'
 
 const $title = signal('')
 
-export function syncHead$() {
+export function useSyncHead() {
   document.title = $title()
 }
 

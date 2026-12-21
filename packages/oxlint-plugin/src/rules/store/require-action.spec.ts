@@ -127,7 +127,7 @@ export function createUser() {
   return { logout }
 }
 
-export function syncHead$() {
+export function useSyncHead() {
   const update = () => document.title
 
   return { update }

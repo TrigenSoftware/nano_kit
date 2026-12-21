@@ -17,7 +17,7 @@ export const SIGNAL_NAME = /^\$[A-Za-z_]/
  */
 export const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/
 /**
- * The name of a hook of React or Preact.
+ * The name of a hook of React, Preact or nanoviews.
  */
 export const HOOK_NAME = /^use[A-Z]/
 
@@ -46,7 +46,7 @@ export function isJsxFile(filename: string): boolean {
 }
 
 /**
- * Tells whether a module is one of React or Preact, where a function named `use…` is a hook:
+ * Tells whether a module is one of React or Preact, where a function named `use…` is a hook of theirs:
  * a JSX file, or one that imports React, Preact or the kit's adapters to them.
  * @param program - The program node.
  * @param filename - The file name.

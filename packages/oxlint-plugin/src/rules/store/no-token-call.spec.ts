@@ -54,7 +54,7 @@ export function Profile() {
           {
             name: 'should pass names that are no tokens',
             code: `
-syncHead$()
+effect$(() => console.log('Mounted'))
 
 const Page = component$(() => null)
 const profile = Profile()
