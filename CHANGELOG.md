@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.2.2](https://github.com/TrigenSoftware/nano_kit/compare/v6.2.1...v6.2.2) (2026-12-21)
+
+### Bug Fixes
+
+* **kida:** infer the type of `when` without `otherwise` from its operands ([#519](https://github.com/TrigenSoftware/nano_kit/issues/519)) ([b08cc48](https://github.com/TrigenSoftware/nano_kit/commit/b08cc48e71b9fc2bdaa756119762cf9a4061ccdb))
+
 ## [6.2.1](https://github.com/TrigenSoftware/nano_kit/compare/v6.2.0...v6.2.1) (2026-12-21)
 
 ### Bug Fixes
