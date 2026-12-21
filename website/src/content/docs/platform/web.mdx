@@ -206,21 +206,17 @@ Both signals can contain `GeolocationPosition`, `GeolocationPositionError`, or `
 
 `$installState` tells whether the page can ask the user to install the app, and `promptInstall` asks, in the dialog of the browser.
 
-```ts title="src/index.ts"
-import { $installState } from '@nano_kit/platform-web'
-
-/* The first read starts listening to the browser */
-$installState()
-```
-
 ```ts
-import { promptInstall } from '@nano_kit/platform-web'
+import { computed } from '@nano_kit/store'
+import { $installState, promptInstall } from '@nano_kit/platform-web'
 
-/* On a press of the button that is shown while $installState() is 'available' */
+const $installable = computed(() => $installState() === 'available')
+
+/* On a press of the button that is shown while $installable() is true */
 const outcome = await promptInstall() /* 'accepted', 'dismissed' or undefined */
 ```
 
-Chromium offers the installation once, right after the page has loaded, whatever page that is. An offer that nobody listens to is lost until the next load. From its first read on, `$installState` listens until the page is closed, so read it at the top level of a module that the client entry imports, such as the [index file](/ssr/#app-index-file) of an app with server rendering. Such a module runs before the page has loaded. A read in a component is too late: hydration waits for the code of the page, and on a slow device the offer comes first. On the server the read does nothing.
+Chromium offers the installation once, right after the page has loaded, whatever page that is, and an offer that nobody listens to is lost until the next load. `$installState` listens from the moment it is imported until the page is closed, so there is nothing to start. Import it or `promptInstall` in code that loads with the page, such as a layout, and not only in the chunk of a lazy page: by the time that chunk loads, the offer may have passed.
 
 | State | Meaning |
 | --- | --- |

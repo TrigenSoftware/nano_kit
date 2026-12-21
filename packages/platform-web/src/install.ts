@@ -1,6 +1,6 @@
 import {
   type WritableSignal,
-  external
+  signal
 } from '@nano_kit/store'
 
 /**
@@ -25,26 +25,27 @@ let promptEvent: BeforeInstallPromptEvent | undefined
 
 /**
  * A signal containing whether the page can ask the user to install the app.
- * It listens to the browser from its first read on, so read it at the top level of a module that the client entry
- * imports, not in a component: the browser makes its offer right after the page has loaded and does not repeat it.
+ * It listens to the browser from its import on. Import it or `promptInstall` in code that loads with the page, not only
+ * in the chunk of a lazy page: the browser makes its offer right after the page has loaded and does not repeat it.
  */
-export const $installState: WritableSignal<InstallState | undefined> = /* @__PURE__ */ external(($state) => {
-  if (typeof window === 'undefined') {
-    return
+export const $installState: WritableSignal<InstallState | undefined> = /* @__PURE__ */ (() => {
+  // Runs as the module loads. A bundler drops it, listeners and all, where nothing uses the signal
+  const $state = signal<InstallState | undefined>()
+
+  if (typeof window !== 'undefined') {
+    $state('onbeforeinstallprompt' in window ? 'unavailable' : 'unsupported')
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      promptEvent = event as BeforeInstallPromptEvent
+      $state('available')
+    })
+    window.addEventListener('appinstalled', () => {
+      $state('installed')
+    })
   }
 
-  $state('onbeforeinstallprompt' in window ? 'unavailable' : 'unsupported')
-
-  // Never removed: an offer that comes while nobody reads the signal would be lost
-  window.addEventListener('beforeinstallprompt', (event) => {
-    promptEvent = event as BeforeInstallPromptEvent
-    $state('available')
-  })
-  window.addEventListener('appinstalled', () => {
-    promptEvent = undefined
-    $state('installed')
-  })
-})
+  return $state
+})()
 
 /**
  * Asks the user to install the app, in the dialog of the browser. Call it on a press of the user.
@@ -53,12 +54,12 @@ export const $installState: WritableSignal<InstallState | undefined> = /* @__PUR
 export async function promptInstall(): Promise<InstallOutcome | undefined> {
   const event = promptEvent
 
-  if (!event) {
+  // The signal goes first: without it Rollup finds nothing that sets the event and drops the rest of the function
+  if ($installState() !== 'available' || !event) {
     return undefined
   }
 
   // An event asks once. After a refusal the browser sends another one
-  promptEvent = undefined
   $installState('unavailable')
   await event.prompt()
 
