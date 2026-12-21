@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.2.3](https://github.com/TrigenSoftware/nano_kit/compare/v6.2.2...v6.2.3) (2026-12-21)
+
+### Bug Fixes
+
+* **oxlint-plugin:** pass the hooks of nanoviews in `store-inject-context` ([#525](https://github.com/TrigenSoftware/nano_kit/issues/525)) ([339128d](https://github.com/TrigenSoftware/nano_kit/commit/339128d96e7c996717c9c1884d829b280201c1ce))
+
 ## [6.2.2](https://github.com/TrigenSoftware/nano_kit/compare/v6.2.1...v6.2.2) (2026-12-21)
 
 ### Bug Fixes
