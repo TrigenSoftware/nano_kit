@@ -6,7 +6,6 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { effect } from '@nano_kit/store'
 import type * as Install from './install.js'
 import {
   type InstallOutcome,
@@ -28,7 +27,7 @@ function offerInstall(outcome: InstallOutcome) {
   return prompt
 }
 
-// The module as another page has it: with no read and no offer yet
+// The module as another page has it: with no offer yet
 function openPage(name: string): Promise<typeof Install> {
   return import(/* @vite-ignore */ `./install.ts?page=${name}`)
 }
@@ -37,7 +36,6 @@ describe('platform-web', () => {
   describe('install', () => {
     beforeEach(() => {
       // Takes away the offer of the previous test
-      window.dispatchEvent(new Event('appinstalled'))
       $installState('unavailable')
     })
 
@@ -53,7 +51,6 @@ describe('platform-web', () => {
       })
 
       it('should be unsupported where the browser makes no offers', async () => {
-        const { $installState } = await openPage('unsupported')
         const property = Object.getOwnPropertyDescriptor(window, 'onbeforeinstallprompt')!
 
         Reflect.deleteProperty(window, 'onbeforeinstallprompt')
@@ -61,15 +58,14 @@ describe('platform-web', () => {
           Object.defineProperty(window, 'onbeforeinstallprompt', property)
         })
 
+        const { $installState } = await openPage('unsupported')
+
         expect($installState()).toBe('unsupported')
       })
 
-      it('should keep an offer that comes while nobody reads it', () => {
-        const stop = effect(() => {
-          $installState()
-        })
+      it('should be available if the offer came before the first read', async () => {
+        const { $installState } = await openPage('unread')
 
-        stop()
         offerInstall('accepted')
 
         expect($installState()).toBe('available')
@@ -117,6 +113,14 @@ describe('platform-web', () => {
       })
 
       it('should return nothing without an offer', async () => {
+        expect(await promptInstall()).toBeUndefined()
+      })
+
+      it('should return nothing if the app has set the state itself', async () => {
+        const { $installState, promptInstall } = await openPage('set')
+
+        $installState('available')
+
         expect(await promptInstall()).toBeUndefined()
       })
     })
