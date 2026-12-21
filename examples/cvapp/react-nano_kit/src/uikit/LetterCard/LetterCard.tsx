@@ -14,11 +14,11 @@ export function LetterCard({
 }: LetterCardProps) {
   return (
     <Paper
-      as='article'
       className={cx(
         styles.root,
         className
       )}
+      as='article'
       {...props}
     >
       {children}

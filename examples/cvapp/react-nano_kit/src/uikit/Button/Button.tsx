@@ -26,8 +26,8 @@ export type ButtonProps<T extends ElementType = 'button'> = BaseButtonProps & As
 export function Button<T extends ElementType = 'button'>(props: ButtonProps<T>): JSX.Element
 
 export function Button({
-  as: Component = 'button',
   className,
+  as: Component = 'button',
   variant = 'default',
   size = 'md',
   color,

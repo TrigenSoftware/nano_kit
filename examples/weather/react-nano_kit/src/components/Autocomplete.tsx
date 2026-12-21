@@ -41,10 +41,10 @@ function AutocompleteOption({
   return (
     <li role='presentation'>
       <button
-        aria-selected={isActive}
         className={isActive
           ? 'autocomplete-option autocomplete-option-active'
           : 'autocomplete-option'}
+        aria-selected={isActive}
         role='option'
         type='button'
         onClick={handleClick}
@@ -121,11 +121,11 @@ export function Autocomplete({
       </label>
       <div className='autocomplete-control'>
         <input
+          className='autocomplete-field'
           aria-autocomplete='list'
           aria-controls={`${id}-suggestions`}
           aria-expanded={hasSuggestions}
           autoComplete='off'
-          className='autocomplete-field'
           id={id}
           name={name}
           role='combobox'

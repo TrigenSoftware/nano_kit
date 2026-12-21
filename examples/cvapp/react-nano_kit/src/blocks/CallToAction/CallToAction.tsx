@@ -31,8 +31,8 @@ export function CallToAction({
 
   return (
     <Paper
-      as='aside'
       className={cx(styles.root, className)}
+      as='aside'
       color='success'
       {...props}
     >

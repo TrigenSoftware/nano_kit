@@ -44,10 +44,6 @@ async function numberText(locator: Locator) {
   return Number((await locator.textContent())?.match(/\d+/)?.[0])
 }
 
-function isIntl(name: string) {
-  return name.includes('-intl')
-}
-
 let browser: Browser
 
 describe('Event Board App', async () => {
@@ -64,10 +60,7 @@ describe('Event Board App', async () => {
     root: join(import.meta.dirname, '..', '..')
   })
 
-  describe.each(list)('$name', ({
-    name,
-    start
-  }) => {
+  describe.each(list)('$name', ({ start }) => {
     const url = start()
     let page!: Page
 
@@ -1239,7 +1232,7 @@ describe('Event Board App', async () => {
       }
     })
 
-    if (isIntl(name)) {
+    describe('locale', () => {
       it('should render Russian messages from Accept-Language during SSR', async () => {
         await page.close()
 
@@ -1459,6 +1452,6 @@ describe('Event Board App', async () => {
           await page.unroute(TRANSLATION_ASSET_PATTERN)
         }
       })
-    }
+    })
   })
 })

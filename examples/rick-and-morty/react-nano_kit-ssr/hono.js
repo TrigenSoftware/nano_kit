@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/no-console -- the log of the server */
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { compress } from 'hono/compress'

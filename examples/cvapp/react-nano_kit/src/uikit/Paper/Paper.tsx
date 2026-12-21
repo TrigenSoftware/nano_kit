@@ -13,8 +13,8 @@ export interface PaperProps extends HTMLAttributes<HTMLElement> {
 }
 
 export function Paper({
-  as: Component = 'div',
   className,
+  as: Component = 'div',
   color,
   children,
   ...props

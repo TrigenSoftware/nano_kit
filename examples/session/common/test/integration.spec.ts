@@ -45,15 +45,15 @@ async function openPage(
 
 let browser: Browser
 
-beforeAll(async () => {
-  browser = await chromium.launch()
-})
-
-afterAll(async () => {
-  await browser?.close()
-})
-
 describe('Session App', async () => {
+  beforeAll(async () => {
+    browser = await chromium.launch()
+  })
+
+  afterAll(async () => {
+    await browser?.close()
+  })
+
   const list = await implementations({
     self: import.meta.dirname,
     root: join(import.meta.dirname, '..', '..')
