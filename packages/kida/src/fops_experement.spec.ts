@@ -50,7 +50,8 @@ describe('kida', () => {
       it('should type the plain result', () => {
         expectTypeOf(not(0)).toEqualTypeOf<boolean>()
         expectTypeOf(gt(2, 1)).toEqualTypeOf<boolean>()
-        expectTypeOf(when(true, 'then', 1)).toEqualTypeOf<string | number | undefined>()
+        expectTypeOf(when(true, 'then', 1)).toEqualTypeOf<string | number>()
+        expectTypeOf(when(true, 'then')).toEqualTypeOf<string | undefined>()
       })
     })
 
@@ -136,9 +137,24 @@ describe('kida', () => {
 
         expectTypeOf(not($flag)).toEqualTypeOf<Accessor<boolean>>()
         expectTypeOf(when($flag, 'on')).toEqualTypeOf<Accessor<'on' | undefined>>()
+        expectTypeOf(when($flag, 'on', 'off')).toEqualTypeOf<Accessor<'on' | 'off'>>()
         expectTypeOf(maybe('primary')).toEqualTypeOf<Signalish<boolean>>()
         expect(maybe('primary')).toBe(true)
         expect((maybe(() => 'secondary') as Accessor<boolean>)()).toBe(false)
+      })
+
+      it('should keep to the types of the operands where a wider type is expected', () => {
+        type Child = string | undefined | Accessor<string | undefined> | { node: Node }
+
+        const $flag = signal(true)
+        const child = (value: Child) => value
+        const hint = (value: Signalish<string>) => child(when($flag, value))
+        const status = (on: Signalish<string>, off: Signalish<string>) => child(when($flag, on, when(not($flag), off)))
+
+        expect((hint('on') as Accessor<string>)()).toBe('on')
+        expect((status('on', 'off') as Accessor<string>)()).toBe('on')
+        // @ts-expect-error -- a number is not among what is expected
+        child(when($flag, 1))
       })
 
       it('should be tracked by an effect', () => {

@@ -232,17 +232,28 @@ export function lte(left: Signalish<number>, right: Signalish<number>) {
 }
 
 /**
+ * A value for a condition that is truthy, and `undefined` for one that is falsy.
+ * @param condition - The condition to evaluate
+ * @param then - Value to return if the condition is truthy
+ * @returns The value or `undefined`, or an accessor of it when there is an accessor among the operands
+ */
+export function when<C, T>(
+  condition: C,
+  then: T
+): Fop<[C, T], SignalishValue<T> | undefined>
+
+/**
  * Ternary conditional (?:): one of two values, picked by a condition.
  * @param condition - The condition to evaluate
  * @param then - Value to return if the condition is truthy
- * @param otherwise - Optional value to return if the condition is falsy
+ * @param otherwise - Value to return if the condition is falsy
  * @returns The picked value, or an accessor of it when there is an accessor among the operands
  */
-export function when<C, T, U = undefined>(
+export function when<C, T, U>(
   condition: C,
   then: T,
-  otherwise?: U
-): Fop<[C, T, U], SignalishValue<T> | SignalishValue<U> | undefined>
+  otherwise: U
+): Fop<[C, T, U], SignalishValue<T> | SignalishValue<U>>
 
 /* @__NO_SIDE_EFFECTS__ */
 export function when(condition: unknown, then: unknown, otherwise?: unknown) {
