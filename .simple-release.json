@@ -5,6 +5,9 @@
   "releaser": {
     "verbose": true
   },
+  "bump": {
+    "extraScopes": ["deps"]
+  },
   "pullRequest": {
     "draft": true
   },
