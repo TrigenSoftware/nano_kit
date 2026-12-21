@@ -66,23 +66,25 @@ export async function Session$() {
 `
           },
           {
-            name: 'should pass the render of component$ and the name$ helpers it calls',
+            name: 'should pass the render of component$ and the hooks it calls',
             code: `
 import { inject } from 'nanoviews/store'
 import { component$, div } from 'nanoviews'
 
-export function syncHead$() {
+export function useSyncHead() {
   return inject(Head$)
 }
 
-export const syncTitle$ = () => inject(Title$)
+export const useSyncTitle = () => inject(Title$)
 
 export const Page = component$(() => {
   const api = inject(Api$)
+  const useUser = () => inject(User$)
 
-  syncHead$()
+  useSyncHead()
+  useSyncTitle()
 
-  return div()(api.title)
+  return div()(api.title, useUser().name)
 })
 `
           },
@@ -435,9 +437,25 @@ export function Cart$() {
 }
 `,
             errors: [
-              startsWith('`inject()` in `load`, a function nested in a factory or a render'),
+              {
+                message: /^`inject\(\)` in `load`, a function nested in a factory or a render: .* and use it in `load`\.$/
+              },
               startsWith('`inject()` in `refresh`, a function nested in a factory or a render')
             ]
+          },
+          {
+            name: 'should report inject in a hook nested in a component of React',
+            filename: 'x.tsx',
+            code: `
+import { inject } from '@nano_kit/store'
+
+export function Profile() {
+  const useUser = () => inject(User$)
+
+  return <b>{useUser().name}</b>
+}
+`,
+            errors: [startsWith('`inject()` in `useUser`, a function nested in a factory or a render')]
           },
           {
             name: 'should report inject at the top level of a Svelte script with getInject as the fix',

@@ -41,6 +41,6 @@ export class Session$ extends Injectable$ {
 ## What the rule looks at
 
 - A call or `new` of an identifier named as a token: a capital letter at the start and `$` at the end, such as `User$`, `Api$` or `API_URL$`. Tokens are known by the name the kit's convention gives them, so the app's own tokens count too, wherever they are imported from.
-- `Injectable$`, the base class of injectable classes, is no token. Neither are functions in camelCase with `$` at the end, such as `syncHead$` or `component$`.
+- `Injectable$`, the base class of injectable classes, is no token. Neither are functions in camelCase with `$` at the end, such as `component$` or `effect$` of nanoviews.
 - The fix is `inject(User$)` in a factory, `useInject(User$)` in a React or Preact component and `getInject(User$)` in a Svelte one.
 - The rule itself does not look at the name of the file: the presets turn it off in tests, specs, stories and the config of Storybook.

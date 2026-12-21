@@ -160,9 +160,9 @@ export default {
 
       const name = functionName(fn)
 
-      // A token factory and a helper named `name$`, which runs while the view is built, have the context.
+      // A token factory and a hook of nanoviews, which runs while the view is built, have the context.
       // A function without a name, as a method or a function returned, may run anywhere
-      if (!name || name.endsWith('$')) {
+      if (!name || name.endsWith('$') || (!react && HOOK_NAME.test(name))) {
         return null
       }
 
@@ -175,7 +175,7 @@ export default {
       }
 
       if (enclosingFunction(fn)) {
-        return `\`inject()\` in \`${name}\`, a function nested in a factory or a render: it runs when it is called, outside the injection context, so \`inject()\` throws. Get the dependency ${getItEarlier} and use it in \`${name}\`. If \`${name}\` runs while the view is built, name it with \`$\` at the end, like \`syncHead$\`.`
+        return `\`inject()\` in \`${name}\`, a function nested in a factory or a render: it runs when it is called, outside the injection context, so \`inject()\` throws. Get the dependency ${getItEarlier} and use it in \`${name}\`.`
       }
 
       return null
