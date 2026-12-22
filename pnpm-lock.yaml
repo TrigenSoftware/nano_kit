@@ -2300,8 +2300,8 @@ importers:
         specifier: workspace:^
         version: link:../svelte
       '@sveltejs/package':
-        specifier: ^3.0.0
-        version: 3.0.1(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)
+        specifier: ^4.0.0
+        version: 4.0.0(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)
       '@sveltejs/vite-plugin-svelte':
         specifier: 'catalog:'
         version: 7.2.0(svelte@5.57.2(@typescript-eslint/types@8.46.4))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -5050,16 +5050,20 @@ packages:
     resolution: {integrity: sha512-VT3qmUb8pRV2QrZjd8iAmtg8lf4W0TIjZbvXtz5MKei/q96teWZgGJyyidJzOjzZzvdq616eSRVeMYIQChUTAQ==}
     engines: {node: '>= 18.0.0'}
 
-  '@sveltejs/package@3.0.1':
-    resolution: {integrity: sha512-QblEaqd2r685OZWVO4I0DLAKUOozIp7YxvahxPYntv+4zzMQbisX2vubBEg2d8riF+bPF13AqTzMFlhyuSlaRQ==}
-    engines: {node: '>=22'}
+  '@sveltejs/load-config@0.2.4':
+    resolution: {integrity: sha512-7DhNT+Yc8xTaWsMpTRokkpr1WBuI/LGK2EI+s5m2f/5YkfP2IhRP6e6fzf3Q5CeuwFmBD64rNWxPPVdtCpcybQ==}
+    engines: {node: '>= 18.0.0'}
+
+  '@sveltejs/package@4.0.0':
+    resolution: {integrity: sha512-YnzxwmkOm9NR7dVAkTCbEhKFjTX0OW4AmAe4bnrplW35sKj86+sWNKBCZ11EQeUWhVGLdQEtQmg8DDtTt0kM9g==}
+    engines: {node: ^24.22.0 || >=26.9.0}
     hasBin: true
     peerDependencies:
-      svelte: ^3.44.0 || ^4.0.0 || ^5.0.0-next.1
-      typescript: ^6.0.0
-    peerDependenciesMeta:
-      typescript:
-        optional: true
+      svelte: ^5.0.0
+      typescript: ^7.1.0
+
+  '@sveltejs/ts-content-mapper@0.2.2':
+    resolution: {integrity: sha512-BgamNV0e1Pn+3sPRjkfsPCT0ny0YAYPcWJedRLt+bF0ZDw4G9vbvh1kVRxX2ILIcoc5yDAU74xlgXDr9/M3fbw==}
 
   '@sveltejs/vite-plugin-svelte@7.2.0':
     resolution: {integrity: sha512-1SpkuMSRLfugrVX+IrKfE1RUegzo8AQzKQ6qQPfVzbcWi5IhuTPaKb5ZrLpucleFznkc4/RTeSPoRnGWFxX+EQ==}
@@ -8395,11 +8399,11 @@ packages:
       svelte: ^4.0.0 || ^5.0.0-next.0
       typescript: ^5.0.0 || ^6.0.0
 
-  svelte2tsx@0.7.62:
-    resolution: {integrity: sha512-ZXfsmL0jzAs01ho0w5z5LSIC2WgSdpTF0QCwaXLq7oHgho4P9fTgHlLp1pKAx6/xtVYRSW5nGH5ZRpEHZCqliA==}
+  svelte2tsx@0.7.68:
+    resolution: {integrity: sha512-KY3LJvlReKo/IBvmT87C8NU67plFD/OX6BvQPCA5qbNjsEA7kvp0fe/fOSE4P9BKJSWK5zdGj2SNkyXigbmcpg==}
     peerDependencies:
-      svelte: ^3.55 || ^4.0.0-next.0 || ^4.0 || ^5.0.0-next.0
-      typescript: ^4.9.4 || ^5.0.0 || ^6.0.0
+      svelte: ^3.55 || ^4.0.0 || ^5.0.0
+      typescript: ^4.9.4 || ^5.0.0 || ^6.0.0 || ^7.1.0-0 || ^7.1.1-0
 
   svelte@5.57.2:
     resolution: {integrity: sha512-1YiPCAXT0Ct6g1vOMmSLa0Nsc3QRMvtDF32ihgglGVrugIuIK38RyDiFNXVDhtQ81TJjSO57NdMw6DyYLqSGDQ==}
@@ -9151,6 +9155,9 @@ packages:
 
   zimmerframe@1.1.4:
     resolution: {integrity: sha512-B58NGBEoc8Y9MWWCQGl/gq9xBCe4IiKM0a2x7GZdQKOW5Exr8S1W24J6OgM1njK8xCRGvAJIL/MxXHf6SkmQKQ==}
+
+  zimmerframe@1.1.5:
+    resolution: {integrity: sha512-msJxIvYDYcoNL+PJsu+7qmpDWsYmAxTY+2TNYXXF0hzBzBk0BMecOqDOG/EckUoKCuKwObfbugIl8QpqHDXeFA==}
 
   zod@4.5.4:
     resolution: {integrity: sha512-sC95tT5iHHH9gtpj6A81kh+NEaRAUFN+qlUPDUbRfOMvNf5QCBqsb3WgvnpVtK5Y+4UfA6KqufotuTvMGiTlsA==}
@@ -11285,14 +11292,25 @@ snapshots:
 
   '@sveltejs/load-config@0.2.3': {}
 
-  '@sveltejs/package@3.0.1(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)':
+  '@sveltejs/load-config@0.2.4': {}
+
+  '@sveltejs/package@4.0.0(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)':
     dependencies:
-      '@sveltejs/load-config': 0.2.3
-      chokidar: 5.0.0
+      '@sveltejs/acorn-typescript': 1.0.13(acorn@8.19.0)
+      '@sveltejs/ts-content-mapper': 0.2.2(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)
+      acorn: 8.19.0
       svelte: 5.57.2(@typescript-eslint/types@8.46.4)
-      svelte2tsx: 0.7.62(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)
-    optionalDependencies:
       typescript: 6.0.3
+      zimmerframe: 1.1.5
+
+  '@sveltejs/ts-content-mapper@0.2.2(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)':
+    dependencies:
+      '@sveltejs/load-config': 0.2.4
+      svelte2tsx: 0.7.68(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3)
+      vscode-jsonrpc: 8.2.0
+    transitivePeerDependencies:
+      - svelte
+      - typescript
 
   '@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.46.4))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))':
     dependencies:
@@ -15406,7 +15424,7 @@ snapshots:
     transitivePeerDependencies:
       - picomatch
 
-  svelte2tsx@0.7.62(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3):
+  svelte2tsx@0.7.68(svelte@5.57.2(@typescript-eslint/types@8.46.4))(typescript@6.0.3):
     dependencies:
       dedent-js: 1.0.1
       scule: 1.3.0
@@ -16057,6 +16075,8 @@ snapshots:
   yocto-queue@1.2.1: {}
 
   zimmerframe@1.1.4: {}
+
+  zimmerframe@1.1.5: {}
 
   zod@4.5.4: {}
 
