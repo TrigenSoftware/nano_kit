@@ -4,6 +4,7 @@ import {
   listen
 } from '@nano_kit/store'
 import type {
+  CacheDataFacade,
   CacheKey,
   CacheShardKey,
   Entry,
@@ -56,6 +57,7 @@ export function synced(
  * and it takes a new value when one of them has written.
  * @param $active - Tells when the client can send requests for what another one has invalidated or revalidated.
  * Until then it waits, and asks only for what the others have not brought meanwhile.
+ * What another client has updated without having loaded it always waits for the client to become active again.
  * @param version - The version of the data format. The data of a client with another version is not taken,
  * while what it invalidates or revalidates is, so change it along with the format.
  * @returns The client setting function.
@@ -74,45 +76,42 @@ export function synced(
 ): ClientExtension<QueryClient> {
   const hasActive = typeof $activeOrVersion === 'function'
   const version = hasActive ? maybeVersion : $activeOrVersion
+  const $active = hasActive ? $activeOrVersion : () => true
 
   return (ctx, client) => {
-    // The shards to ask for once the client is active
-    let waiting: Set<Shard> | undefined
-    let changed: Set<Entry | CacheReset> | undefined
-    let sent: CacheChange[] | undefined
-    // An answer writes its entry and the ones of its entities, so the changes of one tick go together
-    const share = (change: Entry | CacheReset) => {
+    // Set while the client waits to become active
+    let off: (() => void) | undefined
+    let changed: Set<Entry> | undefined
+    let message: CacheChange[] | undefined
+    // An answer writes its entry and the ones of its entities, so the changes of one tick go together.
+    // The resets go first: the entries are sent as they are by the end of the tick
+    const openMessage = () => {
       if (!changed) {
         changed = new Set()
+        message = []
 
         queueMicrotask(() => {
-          sent = []
+          changed!.forEach((entry) => {
+            if (!entry.z) {
+              const packed = $packEntry(ctx, entry)
 
-          for (const change of changed!) {
-            if (!('d' in change)) {
-              sent.push(change)
-            } else if (!change.z) {
-              const packed = $packEntry(ctx, change)
-
-              if (packed) {
-                sent.push([...packed, version, change.o])
-              }
+              // An update of what is not loaded here has no data to send: the others can hold it, so they get its key
+              message!.push(packed ? [...packed, version, entry.o] : [entry.k!])
             }
-          }
-
+          })
           changed = undefined
-          $channel(sent)
+          $channel(message)
         })
       }
 
-      changed.add(change)
+      return message!
     }
     // Without a key it is the reset of the whole cache
     const shareReset = <R>(reset: (key: CacheKey | CacheShardKey) => R, drop: boolean) => (key?: CacheKey | CacheShardKey) => {
       const result = reset(key!)
 
       // Told after it: a storage is being emptied by then, so nobody finds there what is to go
-      share([
+      openMessage().push([
         {
           shard: key?.shard,
           key: key?.key
@@ -122,29 +121,29 @@ export function synced(
 
       return result
     }
+    // The queries on screen ask for what is stale once the client becomes active
+    const wait = () => {
+      // The signal can outlive the client, as `$pageVisible` does the clients of a server,
+      // so it is listened to only while something waits
+      off ||= listen($active, (isActive) => {
+        if (isActive) {
+          off!()
+          off = undefined
+          ctx.c.forEach(shard => touch(shard.s))
+        }
+      })
+    }
     const $ask = (shard: Shard) => {
-      if (!hasActive || $activeOrVersion()) {
+      if ($active()) {
         touch(shard.s)
       } else {
-        // The signal can outlive the client, as `$pageVisible` does the clients of a server,
-        // so it is listened to only while something waits
-        if (!waiting) {
-          const off = listen($activeOrVersion, () => {
-            off()
-            waiting!.forEach($ask)
-            waiting = undefined
-          })
-
-          waiting = new Set()
-        }
-
-        waiting.add(shard)
+        wait()
       }
     }
 
     listen($channel, (changes) => {
       // The signal gives the client its own changes as well
-      if (changes !== sent) {
+      if (changes !== message) {
         // A listener runs while the effects are flushed, so the readers see all the changes at once
         changes?.forEach((change) => {
           const [key] = change
@@ -155,6 +154,12 @@ export function synced(
 
           if (change.length === 2) {
             return resetEntries(ctx.c, key, change[1] ? evict : markStale, $ask)
+          }
+
+          // Another client has updated it without having loaded it. It is not asked for at once:
+          // when every client writes the events of a socket, each event would send a request
+          if (change.length === 1) {
+            return resetEntries(ctx.c, key, markStale, wait)
           }
 
           const shard = getShard(ctx.c, key.shard)
@@ -199,9 +204,21 @@ export function synced(
     ctx.h = addFn(ctx.h, (entry, failed) => {
       // A mutation has no key, and a failure brings no data
       if (entry.k && !failed) {
-        share(entry)
+        openMessage()
+        changed!.add(entry)
       }
     })
+
+    client.$data = addFn<Parameters<CacheDataFacade>, unknown>(({ shard, key }) => {
+      // Only a write takes a whole shard. It changes the keys that are loaded here, and the others can hold more of them
+      if (!key) {
+        openMessage().push([
+          {
+            shard
+          }
+        ])
+      }
+    }, client.$data) as CacheDataFacade
 
     client.invalidate = shareReset(client.invalidate, true)
     client.revalidate = shareReset(client.revalidate, false)
