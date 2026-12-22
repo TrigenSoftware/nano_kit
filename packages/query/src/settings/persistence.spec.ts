@@ -141,6 +141,32 @@ async function storeItem(storage: Storage, data = 'stored', version?: number | s
   unmount(off)
 }
 
+/**
+ * Opens a page that shows an item and dedupes its answers for good.
+ * @returns What it has shown and how many requests it has sent.
+ */
+async function visit(storage: Storage, key = ItemKey, id = 1, fetch = fetchItem) {
+  const { query } = client(dedupeTime(Infinity), persistence(storage, LIFETIME))
+  const fetcher = vi.fn(fetch)
+  const [$item] = query(key, [id], fetcher)
+  const seen: unknown[] = []
+
+  // An answer takes time, so it is later than what was done before the page was opened
+  vi.advanceTimersByTime(1)
+
+  const off = effect(() => {
+    seen.push($item())
+  })
+
+  await flush()
+  unmount(off)
+
+  return {
+    seen,
+    requests: fetcher.mock.calls.length
+  }
+}
+
 describe('query', () => {
   describe('settings', () => {
     describe('persistence', () => {
@@ -755,9 +781,9 @@ describe('query', () => {
           off()
         })
 
-        describe('an update of a key that is not loaded', () => {
-          const update = (item: string | null) => item && `${item}!`
+        const update = (item: string | null) => item && `${item}!`
 
+        describe('an update of a key that is not loaded', () => {
           it('should keep the stored data', async () => {
             const storage = jsonStorage()
 
@@ -896,6 +922,73 @@ describe('query', () => {
             expect(fetcher).not.toHaveBeenCalled()
 
             off()
+          })
+        })
+
+        describe('an update of a whole shard', () => {
+          it('should make the stored data of a key that is not loaded asked for as soon as it is shown', async () => {
+            const storage = jsonStorage()
+
+            await storeItem(storage)
+
+            const { query, $data } = client(persistence(storage, LIFETIME))
+            const { fetcher } = manualFetcher()
+            const [$item] = query(ItemKey, [1], fetcher)
+
+            $data(ItemKey, update)
+
+            const off = effect(() => {
+              $item()
+            })
+
+            await flush()
+
+            expect($item()).toBe('stored')
+            expect(fetcher).toHaveBeenCalledTimes(1)
+
+            off()
+          })
+
+          it('should make the next page ask for it as well', async () => {
+            const storage = jsonStorage()
+
+            await visit(storage)
+            client(persistence(storage, LIFETIME)).$data(ItemKey, update)
+
+            expect(await visit(storage)).toEqual({
+              seen: [null, 'item 1'],
+              requests: 1
+            })
+          })
+
+          it('should leave the data of a loaded key deduped', async () => {
+            const storage = jsonStorage()
+            const { query, $data } = client(dedupeTime(Infinity), persistence(storage, LIFETIME))
+            const [$item] = query(ItemKey, [1], fetchItem)
+            const off = effect(() => {
+              $item()
+            })
+
+            await waitTasks($item)
+            $data(ItemKey, update)
+            unmount(off)
+
+            expect(await visit(storage)).toEqual({
+              seen: [null, 'item 1!'],
+              requests: 0
+            })
+          })
+
+          it('should give the function that undoes it', () => {
+            const { $data } = client(persistence(jsonStorage(), LIFETIME))
+
+            $data(ItemKey(1), 'written')
+
+            const revert = $data(ItemKey, update, (current, prev) => `${current} ${prev}`)
+
+            revert()
+
+            expect($data(ItemKey(1))).toBe('written! written')
           })
         })
 
@@ -1059,32 +1152,6 @@ describe('query', () => {
       })
 
       describe('revalidate', () => {
-        /**
-         * Opens a page that shows an item and dedupes its answers for good.
-         * @returns What it has shown and how many requests it has sent.
-         */
-        async function visit(storage: Storage, key = ItemKey, id = 1, fetch = fetchItem) {
-          const { query } = client(dedupeTime(Infinity), persistence(storage, LIFETIME))
-          const fetcher = vi.fn(fetch)
-          const [$item] = query(key, [id], fetcher)
-          const seen: unknown[] = []
-
-          // An answer takes time, so it is later than what was done before the page was opened
-          vi.advanceTimersByTime(1)
-
-          const off = effect(() => {
-            seen.push($item())
-          })
-
-          await flush()
-          unmount(off)
-
-          return {
-            seen,
-            requests: fetcher.mock.calls.length
-          }
-        }
-
         it('should make the stored data asked for as soon as it is shown', async () => {
           const storage = jsonStorage()
 

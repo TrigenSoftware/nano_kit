@@ -765,7 +765,7 @@ Persists the query cache using any storage adapter that implements the `Storage`
 
 A query looks for its key in the storage before its first request. What it finds is shown at once, and a request is sent only when the dedupe window of the stored answer has closed. Data whose [`cacheTime`](/query/core-concepts#cachetime) has passed is not shown.
 
-[`revalidate()`](/query/core-concepts#revalidating-cache) and [`invalidate()`](/query/core-concepts#invalidating-cache) reach the storage too, including the keys that the page has not loaded. After `revalidate()` a query still shows the stored answer at once, and asks for a new one. After `invalidate()` the stored answer is gone. When `$data` updates a key that the page has not loaded, the stored answer lacks that update, so a query that shows it asks for a new one as well.
+[`revalidate()`](/query/core-concepts#revalidating-cache) and [`invalidate()`](/query/core-concepts#invalidating-cache) reach the storage too, including the keys that the page has not loaded. After `revalidate()` a query still shows the stored answer at once, and asks for a new one. After `invalidate()` the stored answer is gone. When `$data` updates a key that the page has not loaded, by itself or as a part of its whole shard, the stored answer lacks that update, so a query that shows it asks for a new one as well.
 
 `persistence()` is an extension of the client and covers its whole cache, so it does not go into the settings of a single query.
 
