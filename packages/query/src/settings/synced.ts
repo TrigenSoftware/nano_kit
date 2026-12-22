@@ -196,9 +196,9 @@ export function synced(
       }
     })
 
-    ctx.h = addFn(ctx.h, (entry) => {
+    ctx.h = addFn(ctx.h, (entry, failed) => {
       // A mutation has no key, and a failure brings no data
-      if (entry.k && entry.e === null) {
+      if (entry.k && !failed) {
         share(entry)
       }
     })

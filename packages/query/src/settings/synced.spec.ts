@@ -434,6 +434,38 @@ describe('query', () => {
           expect(channel.messages).toEqual([])
         })
 
+        it('should bring data written by hand after a failure, without the error', async () => {
+          const { one, two } = await showItemTwice()
+
+          vi.advanceTimersByTime(5000)
+          one.$id(2)
+          one.$id(1)
+          one.requests.at(-1)!.reject(new Error('Failed'))
+          await flush()
+          one.$data(ItemKey(1), 'written')
+          await flush()
+
+          expect(one.$error()).toBe('Failed')
+          expect([two.$item(), two.$error()]).toEqual(['written', null])
+        })
+
+        it('should take away the error of the client that the data comes to', async () => {
+          const { one, two } = await showItemTwice()
+
+          vi.advanceTimersByTime(5000)
+          two.$id(2)
+          two.$id(1)
+          two.requests.at(-1)!.reject(new Error('Failed'))
+          await flush()
+
+          expect(two.$error()).toBe('Failed')
+
+          one.$data(ItemKey(1), 'written')
+          await flush()
+
+          expect([two.$item(), two.$error()]).toEqual(['written', null])
+        })
+
         it('should keep the answer to a request of its own over what comes while it is in flight', async () => {
           const { one, two } = await showItemTwice()
 

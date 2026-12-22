@@ -63,9 +63,10 @@ export interface QueryClientContext<P extends unknown[] = unknown[], R = unknown
   n?: AnyCodec
   /**
    * onEntryWritten - Called with the entry of a request that has settled, or whose data was written: by hand or as an entity.
+   * `failed` tells that the request has written no data: the error alone does not, as data can be written over it by hand.
    * An effect can write data, so a hook that reads signals is an `action`.
    */
-  h?(entry: Entry): void
+  h?(entry: Entry, failed?: boolean): void
   /** retry - Called with the entry of a request that has settled and with its error, `undefined` after a success. */
   r?(entry: Entry, error: unknown): void
   /** onSource - Called with a new query or operation: its data signal, the accessor of its entry and its context. */
