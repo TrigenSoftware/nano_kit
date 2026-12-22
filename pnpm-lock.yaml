@@ -1412,8 +1412,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       '@nanoviews/testing-library':
-        specifier: ^1.0.0
-        version: 1.0.0(@testing-library/dom@10.4.1)(nanoviews@1.0.0)(vitest@5.0.0)
+        specifier: ^2.0.0
+        version: 2.0.0(@testing-library/dom@10.4.1)(nanoviews@1.0.0)(vitest@5.0.0)
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.1
@@ -3773,12 +3773,12 @@ packages:
       nanoviews: ^1.0.0
       storybook: ^10.5.10
 
-  '@nanoviews/testing-library@1.0.0':
-    resolution: {integrity: sha512-y5o/XXwIfJC3cJnZCc7XTV34V7jaXrwqfoQrhrx0YJX9grDeQjpN8i8CpRHKmP6Y74Ry/BV7humxf62C6F6NaQ==}
+  '@nanoviews/testing-library@2.0.0':
+    resolution: {integrity: sha512-NKIhnS7kufWUfMHR/EWtfIHhBOhDHoPVb3TNZ9Fm4N8+HT/wQhQ8ycWQemR632sprgrRABnplyq79qAX019NEw==}
     engines: {node: '>=24'}
     peerDependencies:
       '@testing-library/dom': '>=7'
-      nanoviews: ^1.0.0
+      nanoviews: ^2.0.0
       vitest: '>=1'
     peerDependenciesMeta:
       vitest:
@@ -10392,7 +10392,7 @@ snapshots:
       storybook: 10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8)
       type-fest: 5.9.0
 
-  '@nanoviews/testing-library@1.0.0(@testing-library/dom@10.4.1)(nanoviews@1.0.0)(vitest@5.0.0)':
+  '@nanoviews/testing-library@2.0.0(@testing-library/dom@10.4.1)(nanoviews@1.0.0)(vitest@5.0.0)':
     dependencies:
       '@testing-library/dom': 10.4.1
       nanoviews: 1.0.0
