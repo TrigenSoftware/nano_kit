@@ -1406,8 +1406,8 @@ importers:
         version: 1.0.0
     devDependencies:
       '@nanoviews/storybook':
-        specifier: ^1.0.0
-        version: 1.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))
+        specifier: ^2.0.0
+        version: 2.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))
       '@nanoviews/storybook-vite':
         specifier: ^1.0.0
         version: 1.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -3772,6 +3772,13 @@ packages:
     peerDependencies:
       nanoviews: ^1.0.0
       storybook: ^10.5.10
+
+  '@nanoviews/storybook@2.0.0':
+    resolution: {integrity: sha512-hoAkH2BoI1NhtZnpiD2BEigPjvOwE3jQ/71DLz3Lf/+CeLBTghtU8TeBmO5kv9plM1ICEr0OMKCn11qOO6ugFA==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      nanoviews: ^2.0.0
+      storybook: ^11.0.0
 
   '@nanoviews/testing-library@1.0.0':
     resolution: {integrity: sha512-y5o/XXwIfJC3cJnZCc7XTV34V7jaXrwqfoQrhrx0YJX9grDeQjpN8i8CpRHKmP6Y74Ry/BV7humxf62C6F6NaQ==}
@@ -10391,6 +10398,11 @@ snapshots:
       nanoviews: 1.0.0
       storybook: 10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8)
       type-fest: 5.9.0
+
+  '@nanoviews/storybook@2.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))':
+    dependencies:
+      nanoviews: 1.0.0
+      storybook: 10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8)
 
   '@nanoviews/testing-library@1.0.0(@testing-library/dom@10.4.1)(nanoviews@1.0.0)(vitest@5.0.0)':
     dependencies:

@@ -65,7 +65,7 @@
     "nanoviews": "^1.0.0"
   },
   "devDependencies": {
-    "@nanoviews/storybook": "^1.0.0",
+    "@nanoviews/storybook": "^2.0.0",
     "@nanoviews/storybook-vite": "^1.0.0",
     "@nanoviews/testing-library": "^1.0.0",
     "@testing-library/dom": "catalog:",
