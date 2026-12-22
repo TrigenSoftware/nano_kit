@@ -1,4 +1,7 @@
-import type { CacheKey } from '../cache.type.js'
+import type {
+  CacheKey,
+  Entry
+} from '../cache.type.js'
 import type { PackedEntry } from './codec.type.js'
 
 /**
@@ -19,3 +22,12 @@ export type CacheReset = readonly [
 
 /** A change of the cache as the clients of `synced()` tell each other about it: an entry with its new data, or a reset. */
 export type CacheChange = PackedEntry | CacheReset
+
+/**
+ * What `synced()` keeps in an entry.
+ * @internal
+ */
+export interface SyncedEntry extends Entry {
+  /** known - Whether it has ever had data or an answer, here or from another client: only then the others hear that it has none. */
+  j?: boolean
+}
