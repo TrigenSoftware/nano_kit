@@ -1,4 +1,4 @@
-import type { PackedEntry } from './codec.type.js'
+import type { StorageEntry } from './persistence.type.js'
 
 /**
  * What the database holds under `[shard, key]`.
@@ -6,7 +6,7 @@ import type { PackedEntry } from './codec.type.js'
  */
 export interface StoredRecord {
   /** The entry. */
-  entry: PackedEntry
+  entry: StorageEntry
   /** When the lifetime of the entry passes. */
   expires: number
 }

@@ -5,7 +5,10 @@ export type {
   EntityMapper
 } from './entities.type.js'
 export type * from './keys.type.js'
-export type { Storage } from './persistence.type.js'
+export type {
+  Storage,
+  StorageEntry
+} from './persistence.type.js'
 export type * from './refetching.type.js'
 export type { CalcRetryDelay } from './retryOnError.type.js'
 export type * from './synced.type.js'

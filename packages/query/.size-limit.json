@@ -4,13 +4,13 @@
     "gzip": true,
     "path": "dist/index.production.js",
     "import": "*",
-    "limit": "5.3 kB"
+    "limit": "5.4 kB"
   },
   {
     "name": "All publics (Brotli)",
     "path": "dist/index.production.js",
     "import": "*",
-    "limit": "4.9 kB"
+    "limit": "5 kB"
   },
   {
     "name": "Minimal set (Gzip)",

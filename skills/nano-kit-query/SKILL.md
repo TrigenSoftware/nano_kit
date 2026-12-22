@@ -58,7 +58,7 @@ The data layer on top of `@nano_kit/store`: cached, deduplicated queries bound t
 
 ## Cache updates
 
-- After a mutation, `revalidate` the affected keys: cached data stays visible while the refetch runs. `invalidate` blanks the entries: use it for session changes and hard resets.
+- After a mutation, `revalidate` the affected keys: cached data stays visible while the refetch runs. `invalidate` blanks the entries: use it for session changes and hard resets. With `persistence()` both reach the stored entries too, whether the page has loaded them or not.
 - After a create, write the new item under its own key with `$data`: the page that opens on it shows it at once while its own request confirms it.
 - With entities, give the query of one item the entity id from its parameters, `entities(XEntity, ([id]) => id)`: until its own data comes, it shows the entity, so an item opened from a list shows at once. A create then needs no write to the key: write the entity, or give the create mutation `entities(XEntity)`, which writes it.
 - Optimistic update: write the cache first, register the revert with the error callback of the request context, then send the request.

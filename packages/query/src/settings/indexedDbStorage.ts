@@ -14,13 +14,6 @@ function getId(key: CacheShardKey | CacheKey) {
   return [key.shard, key.key!]
 }
 
-function settle<T>(request: IDBRequest<T>) {
-  return new Promise<T>((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error!)
-  })
-}
-
 /**
  * Create a storage for `persistence()` over IndexedDB.
  * The entries whose lifetime has passed are deleted when a storage is created.
@@ -43,11 +36,21 @@ export function indexedDbStorage(): Storage | null {
     return null
   }
 
-  const connection = settle(opening)
+  const connection = new Promise<IDBDatabase>((resolve, reject) => {
+    opening.onsuccess = () => resolve(opening.result)
+    opening.onerror = () => reject(opening.error!)
+  })
   // Transactions that write to one store run in the order they are made in, so every one of them does
-  const run = <T>(request: (store: IDBObjectStore) => IDBRequest<T>) => connection.then(
-    db => settle(request(db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME)))
-  )
+  const run = <T>(makeRequest: (store: IDBObjectStore) => IDBRequest<T>) => connection.then(db => new Promise<T>((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, 'readwrite')
+    const request = makeRequest(transaction.objectStore(STORE_NAME))
+
+    // The request succeeds before the transaction does, and only the transaction makes the change last
+    transaction.oncomplete = () => resolve(request.result)
+    transaction.onabort = () => reject(transaction.error!)
+    // By itself it is committed only after the page has got the result, and the page can be left before that
+    transaction.commit()
+  }))
 
   opening.onupgradeneeded = () => opening.result.createObjectStore(STORE_NAME).createIndex('expires', 'expires')
 
@@ -72,13 +75,6 @@ export function indexedDbStorage(): Storage | null {
         // Every key of the shard: an array sorts after any string and any number
         : IDBKeyRange.bound([key.shard], [key.shard, []])
     )),
-    // The request succeeds before the transaction does, and only the transaction makes the change last
-    clear: () => connection.then(db => new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, 'readwrite')
-
-      transaction.oncomplete = resolve
-      transaction.onabort = () => reject(transaction.error!)
-      transaction.objectStore(STORE_NAME).clear()
-    }))
+    clear: () => run(store => store.clear())
   }
 }
