@@ -4,6 +4,8 @@ import {
   listen
 } from '@nano_kit/store'
 import type {
+  CacheKey,
+  CacheShardKey,
   Entry,
   Shard
 } from '../cache.type.js'
@@ -15,6 +17,7 @@ import {
   evictAll,
   getShard,
   markStale,
+  resetEntries,
   touch
 } from '../cache.js'
 import { addFn } from '../utils.js'
@@ -104,15 +107,20 @@ export function synced(
 
       changed.add(change)
     }
-    const shareReset = (reset: QueryClient['invalidate'], drop: boolean): typeof reset => (key) => {
-      reset(key)
+    // Without a key it is the reset of the whole cache
+    const shareReset = <R>(reset: (key: CacheKey | CacheShardKey) => R, drop: boolean) => (key?: CacheKey | CacheShardKey) => {
+      const result = reset(key!)
+
+      // Told after it: a storage is being emptied by then, so nobody finds there what is to go
       share([
         {
-          shard: key.shard,
-          key: key.key
+          shard: key?.shard,
+          key: key?.key
         },
         drop
-      ])
+      ] as CacheReset)
+
+      return result
     }
     const $ask = (shard: Shard) => {
       if (!hasActive || $activeOrVersion()) {
@@ -145,20 +153,14 @@ export function synced(
             return evictAll(ctx.c, $ask)
           }
 
+          if (change.length === 2) {
+            return resetEntries(ctx.c, key, change[1] ? evict : markStale, $ask)
+          }
+
           const shard = getShard(ctx.c, key.shard)
           const entry = shard.get(key.key!)
 
-          if (change.length === 2) {
-            const reset = change[1] ? evict : markStale
-
-            $ask(shard)
-
-            if (!key.key) {
-              shard.forEach(reset)
-            } else if (entry) {
-              reset(entry, key.key, shard)
-            }
-          } else if (
+          if (
             // A key the client does not hold is left out, or each would hold what all of them have loaded,
             // and so is one it is asking for: its own answer comes later and is newer
             entry
@@ -203,16 +205,6 @@ export function synced(
 
     client.invalidate = shareReset(client.invalidate, true)
     client.revalidate = shareReset(client.revalidate, false)
-
-    const { clear } = client
-
-    client.clear = () => {
-      const cleared = clear()
-
-      // Told after it: the storage is being emptied by then, so nobody finds there what is to go
-      share([{}, true])
-
-      return cleared
-    }
+    client.clear = shareReset(client.clear, true)
   }
 }
