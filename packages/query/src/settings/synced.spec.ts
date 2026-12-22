@@ -140,6 +140,25 @@ async function showItemTwice($active?: () => boolean) {
   }
 }
 
+/**
+ * @returns A storage that holds an item whose answer is not deduped any more.
+ */
+function createStorage(expiresAt: number | null = null): Storage {
+  return {
+    get: () => Promise.resolve([
+      ItemKey(1),
+      'stored',
+      null,
+      1,
+      expiresAt,
+      0
+    ]),
+    set: () => Promise.resolve(),
+    delete: () => Promise.resolve(),
+    clear: () => Promise.resolve()
+  }
+}
+
 describe('query', () => {
   describe('settings', () => {
     describe('synced', () => {
@@ -207,6 +226,44 @@ describe('query', () => {
           await flush()
 
           expect(two.$item()).toBe('item')
+        })
+
+        it('should not take the data away by an update of a key whose stored data has expired', async () => {
+          const channel = createChannel()
+          const one = client(persistence(createStorage(1), 1000), synced(channel.connect()))
+          const two = showItem(channel.connect())
+          const [$item] = one.query(ItemKey, [1], manualFetcher().fetcher)
+          const off = effect(() => {
+            $item()
+          })
+
+          two.requests[0].resolve('item')
+          await flush()
+          one.$data(ItemKey(1), item => item && `${item}, renamed`)
+          await flush()
+
+          expect(two.$item()).toBe('item')
+
+          off()
+        })
+
+        it('should take away by hand the data that has come from the storage and is asked for again', async () => {
+          const channel = createChannel()
+          const one = client(persistence(createStorage(), 1000), synced(channel.connect()))
+          const two = showItem(channel.connect())
+          const [$item] = one.query(ItemKey, [1], manualFetcher().fetcher)
+          const off = effect(() => {
+            $item()
+          })
+
+          two.requests[0].resolve('item')
+          await flush()
+          one.$data(ItemKey(1), null)
+          await flush()
+
+          expect(two.$item()).toBeNull()
+
+          off()
         })
 
         it('should take away by hand the data that has come from another client', async () => {

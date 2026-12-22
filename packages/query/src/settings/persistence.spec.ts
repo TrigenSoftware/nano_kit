@@ -697,6 +697,191 @@ describe('query', () => {
           off()
         })
 
+        it('should store `null` written over data that has come from the storage', async () => {
+          const storage = jsonStorage()
+
+          client(persistence(storage, LIFETIME)).$data(ItemKey(1), 'written')
+
+          const { query, $data } = client(persistence(storage, LIFETIME), disabled(() => true))
+          const [$item] = query(ItemKey, [1], fetchItem)
+          const off = effect(() => {
+            $item()
+          })
+
+          await flush()
+          $data(ItemKey(1), null)
+
+          expect(storage.read(ItemKey(1))?.[1]).toBeNull()
+
+          off()
+        })
+
+        it('should store an answer that there is no data', async () => {
+          const storage = jsonStorage()
+          const { query } = client(persistence(storage, LIFETIME))
+          const [$item] = query(NullableKey, [], () => Promise.resolve(null))
+          const off = effect(() => {
+            $item()
+          })
+
+          await waitTasks($item)
+
+          expect(storage.read(NullableKey())?.[1]).toBeNull()
+
+          off()
+        })
+
+        describe('an update of a key that is not loaded', () => {
+          const update = (item: string | null) => item && `${item}!`
+
+          it('should keep the stored data', async () => {
+            const storage = jsonStorage()
+
+            await storeItem(storage)
+            client(persistence(storage, LIFETIME)).$data(ItemKey(1), update)
+            await flush()
+
+            expect(storage.read(ItemKey(1))?.[1]).toBe('stored')
+          })
+
+          it('should keep the stored data when the server could not load the key', async () => {
+            const storage = jsonStorage()
+
+            await storeItem(storage)
+
+            const { query, $data } = client(
+              hydratable(new StaticHydrator([['@nano_kit/query', [[ItemKey(1), null, 'failed', 0, null]]]])),
+              persistence(storage, LIFETIME),
+              dedupe(false)
+            )
+            const [$item] = query(ItemKey, [1], manualFetcher().fetcher)
+            const off = effect(() => {
+              $item()
+            })
+
+            $data(ItemKey(1), update)
+            await flush()
+
+            expect(storage.read(ItemKey(1))?.[1]).toBe('stored')
+
+            off()
+          })
+
+          it('should make the stored data asked for as soon as it is shown', async () => {
+            const storage = jsonStorage()
+
+            await storeItem(storage)
+
+            const { query, $data } = client(persistence(storage, LIFETIME))
+            const { fetcher } = manualFetcher()
+            const [$item] = query(ItemKey, [1], fetcher)
+
+            $data(ItemKey(1), update)
+
+            const off = effect(() => {
+              $item()
+            })
+
+            await flush()
+
+            expect($item()).toBe('stored')
+            expect(fetcher).toHaveBeenCalledTimes(1)
+
+            off()
+          })
+
+          it('should make it asked for when the query is already looking for it', async () => {
+            const storage = jsonStorage()
+
+            await storeItem(storage)
+
+            const { query, $data } = client(persistence(storage, LIFETIME))
+            const { fetcher } = manualFetcher()
+            const [$item] = query(ItemKey, [1], fetcher)
+            const off = effect(() => {
+              $item()
+            })
+
+            $data(ItemKey(1), update)
+            await flush()
+
+            expect($item()).toBe('stored')
+            expect(fetcher).toHaveBeenCalledTimes(1)
+
+            off()
+          })
+
+          it('should make it asked for on the next page as well, even when it was deduped for good', async () => {
+            const storage = jsonStorage()
+            const first = client(dedupeTime(Infinity), persistence(storage, LIFETIME))
+            const [$first] = first.query(ItemKey, [1], () => Promise.resolve('stored'))
+            const offFirst = effect(() => {
+              $first()
+            })
+
+            await waitTasks($first)
+            unmount(offFirst)
+            client(persistence(storage, LIFETIME)).$data(ItemKey(1), update)
+            await flush()
+
+            const { query } = client(persistence(storage, LIFETIME))
+            const { fetcher } = manualFetcher()
+            const [$item] = query(ItemKey, [1], fetcher)
+            const off = effect(() => {
+              $item()
+            })
+
+            await flush()
+
+            expect($item()).toBe('stored')
+            expect(fetcher).toHaveBeenCalledTimes(1)
+
+            off()
+          })
+
+          it('should look for the stored data once, however many updates there are', async () => {
+            const storage = jsonStorage()
+
+            await storeItem(storage)
+            storage.get.mockClear()
+            storage.set.mockClear()
+
+            const { $data } = client(persistence(storage, LIFETIME))
+
+            $data(ItemKey(1), update)
+            await flush()
+            $data(ItemKey(1), update)
+            await flush()
+
+            expect(storage.get).toHaveBeenCalledTimes(1)
+            expect(storage.set).toHaveBeenCalledTimes(1)
+          })
+
+          it('should not put the stored data back over what was written meanwhile', async () => {
+            const storage = manualStorage()
+            const { $data } = client(persistence(storage, LIFETIME))
+
+            $data(ItemKey(1), update)
+            $data(ItemKey(1), 'written')
+            storage.answer(ItemKey(1), 'stored')
+            await flush()
+
+            expect(storage.read(ItemKey(1))?.[1]).toBe('written')
+          })
+
+          it('should not put the stored data back when the key was invalidated meanwhile', async () => {
+            const storage = manualStorage()
+            const { $data, invalidate } = client(persistence(storage, LIFETIME))
+
+            $data(ItemKey(1), update)
+            invalidate(ItemKey(1))
+            storage.answer(ItemKey(1), 'stored')
+            await flush()
+
+            expect(storage.read(ItemKey(1))).toBeNull()
+          })
+        })
+
         it('should store nothing when data is read', () => {
           const storage = jsonStorage()
           const { $data } = client(persistence(storage, LIFETIME))

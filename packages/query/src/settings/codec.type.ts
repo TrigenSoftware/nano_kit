@@ -1,4 +1,7 @@
-import type { CacheKey } from '../cache.type.js'
+import type {
+  CacheKey,
+  Entry
+} from '../cache.type.js'
 
 /**
  * An entry outside of the cache. A page or a storage can carry it as JSON,
@@ -13,3 +16,12 @@ export type PackedEntry = readonly [
   expiresAt: number | null,
   version?: number | string
 ]
+
+/**
+ * What the packing keeps in an entry.
+ * @internal
+ */
+export interface KnownEntry extends Entry {
+  /** known - Whether there has ever been data, an error or an answer in it: only then it is packed when it is empty. */
+  j?: boolean
+}

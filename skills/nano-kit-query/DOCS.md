@@ -1399,7 +1399,7 @@ const { query } = client(
 
 Persists the query cache using any storage adapter that implements the `Storage` interface. The second argument tells how long the storage keeps an entry, in milliseconds.
 
-A query looks for its key in the storage before its first request. What it finds is shown at once, and a request is sent only when the dedupe window of the stored answer has closed. Data whose `cacheTime` has passed is not shown.
+A query looks for its key in the storage before its first request. What it finds is shown at once, and a request is sent only when the dedupe window of the stored answer has closed. When `$data` updates a key that the page has not loaded, the stored answer lacks that update, so its window closes early. Data whose `cacheTime` has passed is not shown.
 
 `persistence()` is an extension of the client and covers its whole cache, so it does not go into the settings of a single query.
 
