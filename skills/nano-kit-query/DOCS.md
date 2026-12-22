@@ -948,6 +948,48 @@ eachKey(PostsKey, (key) => {
 
 The key works with every method that takes a concrete key: `revalidate()`, `invalidate()`, `$data()` and `$error()`. Iteration is batched, as with `eachKeyBuilder()`.
 
+## Refetching
+
+`eachKeyBuilder(revalidate)` asks for everything on screen again, but does not tell how that goes. The `refetching()` extension does: its `$refetching` signal tells whether anything on screen is being refetched, and `$refetchFailed` whether anything could not be refetched. It only tells the state: queries refetch without it as well.
+
+```ts
+import { client, eachKeyBuilder, refetching } from '@nano_kit/query'
+
+const { $refetching, $refetchFailed, revalidate } = client(refetching())
+
+/* Ask for everything on screen again */
+const refresh = () => eachKeyBuilder(revalidate)
+```
+
+One component in the layout then serves every page, whatever queries the page shows:
+
+```tsx
+import { useSignal } from '@nano_kit/react'
+
+export function Refresh() {
+  const refetching = useSignal($refetching)
+  const refetchFailed = useSignal($refetchFailed)
+
+  return (
+    <div>
+      <button onClick={refresh} disabled={refetching}>
+        {refetching ? 'Refreshing...' : 'Refresh'}
+      </button>
+
+      {refetchFailed && <p>Some of the data could not be refreshed</p>}
+    </div>
+  )
+}
+```
+
+The signals cover every query on screen that has something to show, its data or an [entity](#entities), whatever has asked for it again: the button above, [`revalidateOn`](#revalidateon) or a page opened with cached data. `$refetchFailed` is on until the query that failed is asked again or leaves the screen.
+
+What has a state of its own does not count:
+
+- The first load of a query, while there is nothing to show: it has `$loading` and `$error`.
+- The next page of an [infinite query](#infinite): it has `$nextLoading` and `$nextError`.
+- An [operation](#operations), as only a call of it sends a request.
+
 ## Cache Mutation Helpers
 
 For comfortable cache mutations, use helpers that fit naturally into `$data` reducers. They are especially handy for optimistic updates.
