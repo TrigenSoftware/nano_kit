@@ -17,5 +17,8 @@ export type CacheReset = readonly [
   drop: true
 ]
 
-/** A change of the cache as the clients of `synced()` tell each other about it: an entry with its new data, or a reset. */
-export type CacheChange = PackedEntry | CacheReset
+/**
+ * A change of the cache as the clients of `synced()` tell each other about it: an entry with its new data, or a reset.
+ * `mark` is what a setting has to tell of the data.
+ */
+export type CacheChange = readonly [...PackedEntry, mark?: unknown] | CacheReset

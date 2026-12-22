@@ -34,6 +34,7 @@ export function onSuccess<T>(ctx: RequestContext<T>, fn: OnSuccess<T>) {
  */
 export function onError<T>(ctx: RequestContext<T>, fn: OnError) {
   ctx.e = addFn(ctx.e, fn)
+  ctx.w?.()
 }
 
 /**
@@ -158,7 +159,7 @@ export function trackRequest<R>(
       } else {
         const now = Date.now()
 
-        entry.d(data)
+        entry.d(ctx.y(data, entry, req))
         // An entry marked as stale since the request was sent stays so
         entry.t &&= now + ctx.d
         // Without a cache time it is NaN: the data never expires
@@ -184,6 +185,10 @@ export function trackRequest<R>(
 
     return [data, error] as const
   })
+
+  // Goes first, so whoever waits for the response hears of it before the callbacks of the request do
+  ctx.i?.(entry, req, response)
+
   // The server waits for the tasks of the data it renders
   const promise: RequestPromise<R> = task($data, response.then(settle, error => settle(undefined, error, true)))
 

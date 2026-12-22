@@ -20,7 +20,8 @@ export const DEFAULT_DEDUPE_TIME = 4_000
 export const DEFAULTS: Partial<QueryClientContext> = {
   d: DEFAULT_DEDUPE_TIME,
   m: error => (error as Error | undefined)?.message ?? error as string,
-  v: data => data
+  v: data => data,
+  y: data => data
 }
 
 /**
@@ -40,6 +41,18 @@ export function forkContext(client: QueryClientContext, settings?: ClientSetting
   settings.forEach(setting => setting(ctx as never))
 
   return ctx
+}
+
+/**
+ * Get the context of the client that the one of a query or a mutation is made over.
+ * @internal
+ * @returns The context of the client: the given one when it is made over the defaults, which have no cache.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export function getClientContext(ctx: QueryClientContext) {
+  const parent = Object.getPrototypeOf(ctx) as QueryClientContext
+
+  return parent.c ? parent : ctx
 }
 
 /**

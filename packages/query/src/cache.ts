@@ -245,7 +245,7 @@ export function cacheGetterSetter<T>(
     const write = (entry: Entry) => {
       let prev: T
 
-      $value(entry, current => nextValue(prev = current, value, (key as CacheKey).params || entry.k!.params))
+      $value(entry, current => nextValue(prev = current, value, (key as CacheKey).params || entry.k!.params), key)
       // The entry is taken from the shard again: a revert brings back an entry invalidated since
       reverts.push(() => $value(getEntry(shard, entry.k!), current => (undo ? undo(current, prev) : prev)))
     }

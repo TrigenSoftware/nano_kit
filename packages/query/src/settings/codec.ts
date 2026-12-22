@@ -57,7 +57,7 @@ export function $packEntry({ n: codec }: QueryClientContext, entry: KnownEntry) 
 export function unpackEntry(
   { n: codec }: QueryClientContext,
   entry: KnownEntry,
-  [, data, error, dedupedUntil, expiresAt]: PackedEntry
+  [, data, error, dedupedUntil, expiresAt]: readonly [...PackedEntry, ...unknown[]]
 ) {
   entry.d(codec ? codec.decode(data) : data)
   entry.j = data !== null

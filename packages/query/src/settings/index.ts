@@ -22,4 +22,5 @@ export {
   retryOnError
 } from './retryOnError.js'
 export { revalidateOn } from './revalidateOn.js'
+export { revalidateOnRace } from './revalidateOnRace.js'
 export { synced } from './synced.js'

@@ -24,6 +24,8 @@ export interface RequestContext<T = unknown> {
   e?: OnError
   /** onSettled - The callback of either outcome. */
   t?: OnSettled<T>
+  /** onErrorAdded - Called when an error callback is added: it undoes what was written right before. */
+  w?: () => void
   /** stopErrorPropagation - Whether the propagation of the error is stopped. */
   x?: boolean
 }

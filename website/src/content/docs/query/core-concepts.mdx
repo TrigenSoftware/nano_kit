@@ -670,4 +670,6 @@ const [updatePost] = mutation<[params: UpdatePostParams], Post>(
 updatePost({ title: 'New Title' })
 ```
 
+A refetch that is on its way meanwhile can bring the post as it was before the change and overwrite the update. Add [`revalidateOnRace()`](/query/advanced/#revalidateonrace) to the client: the update stays on screen, and the post is revalidated once the mutation is over.
+
 <Aside>Learn more about request context and lifecycle hooks on the [Advanced](/query/advanced) page.</Aside>

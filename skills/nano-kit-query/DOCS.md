@@ -728,6 +728,8 @@ const [updatePost] = mutation<[params: UpdatePostParams], Post>(
 updatePost({ title: 'New Title' })
 ```
 
+A refetch that is on its way meanwhile can bring the post as it was before the change and overwrite the update. Add `revalidateOnRace()` to the client: the update stays on screen, and the post is revalidated once the mutation is over.
+
 > Note: Learn more about request context and lifecycle hooks on the Advanced page.
 
 ---
@@ -1395,6 +1397,56 @@ const { query } = client(
 
 **When to use:** Keep data fresh when the page becomes visible again, recover after network outages, poll server state, or revalidate from any domain-specific condition.
 
+### `revalidateOnRace`
+
+Keeps what was written to the cache when an older answer comes after it.
+
+Say a post is being refetched when the user likes it. The server may have read the post before the like, and such an answer takes the like off the screen again. With this setting the like stays, and the post is revalidated instead:
+
+```ts
+import { client, mutations, onError, revalidateOnRace } from '@nano_kit/query'
+
+const { mutation, $data } = client(
+  mutations(),
+  revalidateOnRace()
+)
+
+const [likePost] = mutation<[postId: number], void>((postId, ctx) => {
+  /* Stays on screen, whenever the answer to a refetch comes */
+  const revert = $data(PostKey(postId), post => post && ({
+    ...post,
+    liked: true
+  }))
+
+  onError(ctx, revert)
+
+  return PostsService.like(postId)
+})
+```
+
+An answer is older when its request was sent before the write. Every write counts, whether a mutation, a socket or a click has made it. The key is revalidated only when an older answer comes: when nothing has raced, nothing more is sent, so there is no need to `revalidate` after every mutation just in case.
+
+What a mutation writes before its own request, as in this example, the server does not have yet. So the written key takes no answers until that mutation is over, and if any has come, it is revalidated then. Other mutations do not hold it, however long they take.
+
+In the settings of a query it is turned on or off for that query alone:
+
+```ts
+/* Takes every answer as it comes */
+const [$stats] = query(StatsKey, [], fetchStats, [
+  revalidateOnRace(false)
+])
+```
+
+- When the mutation has to `await` something before the update, such as [the previous request](#waiting-for-the-previous-request), give the undo to `onError` right after the write, as above: it tells whose write it is.
+- A race is followed by one request. If the key is written again before its answer comes, as a socket can do, the written data stays, and nothing is asked until the next revalidation.
+- With [`entities`](#entities) only the written entity is kept, and the rest of the answer is taken, such as the other posts of a list.
+- An [operation](#operations) and `fetchNext` of an infinite query always take their own answer: nothing would ask for it again.
+- A query that fills its own key while it loads writes to it by its [context](#request-context), `$data(ctx, data)`, so it does not race with itself.
+- With [`synced`](#synced) it holds between the tabs too: an older answer in one tab does not overwrite what another one has written.
+- After a mutation that changes more than it has written, such as a counter the server keeps, call `revalidate` as before.
+
+**When to use:** Apps that write to the cache by themselves: optimistic updates, the results of mutations, the events of a socket.
+
 ### `persistence`
 
 Persists the query cache using any storage adapter that implements the `Storage` interface. The second argument tells how long the storage keeps an entry, in milliseconds.
@@ -1497,6 +1549,7 @@ The optional `$pageVisible` tells when the client can send requests for what ano
 
 - A tab takes only the keys it already holds, so it does not fill up with what the others load. A key it opens for the first time comes from the storage of [`persistence()`](#persistence), which all tabs share.
 - An infinite list with more pages loaded than the one that has come is not cut: it loads its pages again.
+- If the app writes to the cache by itself, add [`revalidateOnRace`](#revalidateonrace) as well. Otherwise an older answer in one tab takes away what another one has just written.
 - Loading states and errors stay in their own tab.
 - The data is sent as a structured clone, which has no functions or instances of your classes. Encode such data with the [`codec`](#codec) setting.
 
