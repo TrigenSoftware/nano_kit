@@ -6,6 +6,11 @@ import {
   onStart,
   task
 } from '@nano_kit/store'
+import type {
+  CacheKey,
+  CacheKeyId,
+  CacheShardKey
+} from '../cache.type.js'
 import type { QueryClient } from '../client.type.js'
 import type {
   ClientExtension,
@@ -17,16 +22,33 @@ import {
   touch
 } from '../cache.js'
 import { addFn } from '../utils.js'
-import type { PackedEntry } from './codec.type.js'
 import type {
+  PersistedEntry,
   Storage,
-  StoredEntry
+  StorageEntry
 } from './persistence.type.js'
 import {
   DEDUPED_UNTIL,
   $packEntry,
   unpackEntry
 } from './codec.js'
+
+// The place of `storedAt` in an entry of a storage
+const STORED_AT = 6
+
+/**
+ * Get the key of the empty entry that is stored when a key or a whole shard is revalidated: what was stored before it
+ * is stale. It lies in the same shard, so it is deleted along with the rest.
+ * @returns The key. No query has the same one: theirs are JSON arrays.
+ */
+/* @__NO_SIDE_EFFECTS__ */
+function getRevalidationKey(shard: string, key: CacheKeyId = '') {
+  return {
+    shard,
+    key: `@revalidated${key}`,
+    params: [] as unknown[]
+  } as CacheKey
+}
 
 /**
  * Keep the cache in a storage, so its data is there after the page is loaded again.
@@ -50,9 +72,34 @@ export function persistence(
 
     const {
       invalidate,
+      revalidate,
       clear
     } = client
-    const store = action((entry: StoredEntry) => {
+    // The stored data stays, and the queries that find it ask for it again
+    const revalidateStored = (key: CacheKey | CacheShardKey) => {
+      const revalidationKey = getRevalidationKey(key.shard, key.key)
+
+      storage.set(revalidationKey, [revalidationKey, null, null, 0, null, version, Date.now()], lifetime).catch(noop)
+    }
+    const getStored = async (key: CacheKey) => {
+      const packed = await storage.get(key)
+
+      // What is not deduped any more is asked for in any case
+      if (packed && Date.now() < (packed[DEDUPED_UNTIL] ?? Infinity)) {
+        const revalidations = await Promise.all([
+          storage.get(getRevalidationKey(key.shard, key.key)),
+          storage.get(getRevalidationKey(key.shard))
+        ])
+
+        // The answer can be older when both are of one millisecond, and when it has no time: the earlier versions of the package left it out
+        if (revalidations.some(revalidation => revalidation && !(packed[STORED_AT]! > revalidation[STORED_AT]!))) {
+          return packed.with(DEDUPED_UNTIL, 0) as unknown as StorageEntry
+        }
+      }
+
+      return packed
+    }
+    const store = action((entry: PersistedEntry) => {
       const { k: key } = entry
 
       // A mutation has no key, a failure brings no data, and the entry of an invalidated key is out of the storage
@@ -60,18 +107,16 @@ export function persistence(
         const packed = $packEntry(ctx, entry)
 
         if (packed) {
-          storage.set(key, [...packed, version], lifetime).catch(noop)
-        } else if (!entry.m) {
+          storage.set(key, [...packed, version, Date.now()], lifetime).catch(noop)
+        } else {
+          // The stored data lacks this update
           entry.m = true
-          // The stored data lacks this update. It stays, but it is stale from now on, unless something newer has come meanwhile
-          storage.get(key).then(
-            stored => stored && entry.d() === null && storage.set(key, stored.with(DEDUPED_UNTIL, 0) as unknown as PackedEntry, lifetime)
-          ).catch(noop)
+          revalidateStored(key)
         }
       }
     })
     // Finds an entry in the storage, once. Only a query that asks by itself waits for that
-    const $find = (entry: StoredEntry, query?: QueryClientContext) => {
+    const $find = (entry: PersistedEntry, query?: QueryClientContext) => {
       const { k: key } = entry
 
       if (!key || entry.l || entry.t || entry.d() !== null) {
@@ -87,7 +132,7 @@ export function persistence(
         touch(entry.s)
       }
 
-      void task(entry.d, storage.get(key).catch(noop).then(packed => batch(() => {
+      void task(entry.d, getStored(key).catch(noop).then(packed => batch(() => {
         const now = Date.now()
         const {
           p: request,
@@ -133,6 +178,11 @@ export function persistence(
     client.invalidate = (key) => {
       storage.delete(key).catch(noop)
       invalidate(key)
+    }
+
+    client.revalidate = (key) => {
+      revalidateStored(key)
+      revalidate(key)
     }
 
     // The storage goes first: the queries on screen look there again as soon as the cache is empty

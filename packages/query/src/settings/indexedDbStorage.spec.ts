@@ -19,6 +19,7 @@ import {
   type CacheKey,
   type PackedEntry,
   client,
+  dedupeTime,
   entity,
   indexedDbStorage,
   persistence,
@@ -180,7 +181,8 @@ describe('query', () => {
         const { clear } = IDBObjectStore.prototype
 
         await storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
-        // The request has succeeded by then
+        // The transaction fails in place of being committed, when the request has succeeded already
+        vi.spyOn(IDBTransaction.prototype, 'commit').mockImplementationOnce(() => {})
         vi.spyOn(IDBObjectStore.prototype, 'clear').mockImplementationOnce(function clearAndAbort(this: IDBObjectStore) {
           const request = clear.call(this)
 
@@ -204,6 +206,20 @@ describe('query', () => {
 
         expect(await stored).not.toBeNull()
         expect(await missing).toBeNull()
+      })
+
+      it('should commit a call without waiting for its result', async () => {
+        const commit = vi.spyOn(IDBTransaction.prototype, 'commit')
+        const storage = indexedDbStorage()!
+
+        // The database is open after that
+        await storage.get(ItemKey(1))
+        commit.mockClear()
+        void storage.set(ItemKey(1), pack(ItemKey(1)), LIFETIME)
+        await Promise.resolve()
+
+        // The call is committed for a page that is left right after it, and no test can leave its page
+        expect(commit).toHaveBeenCalledTimes(1)
       })
 
       it('should reject when the database does not open', async () => {
@@ -277,6 +293,35 @@ describe('query', () => {
 
         expect($item()).toBe('item 1')
         expect(fetcher).not.toHaveBeenCalled()
+
+        off()
+      })
+
+      it('should remember that an answer was revalidated for as long as it keeps the answer', async () => {
+        const storage = indexedDbStorage()!
+        const first = client(dedupeTime(Infinity), persistence(storage, LIFETIME))
+        const [$first] = first.query(ItemKey, [1], () => Promise.resolve('item 1'))
+        const offFirst = effect(() => {
+          $first()
+        })
+
+        await waitTasks($first)
+        offFirst()
+        client(persistence(storage, LIFETIME)).revalidate(ItemKey(1))
+        // Waits for what was stored before it
+        await storage.get(ItemKey(1))
+        vi.setSystemTime(Date.now() + LIFETIME - 1)
+
+        const { query } = client(persistence(storage, LIFETIME))
+        const seen: unknown[] = []
+        const [$item] = query(ItemKey, [1], () => Promise.resolve('new'))
+        const off = effect(() => {
+          seen.push($item())
+        })
+
+        await waitTasks($item)
+
+        expect(seen).toEqual([null, 'item 1', 'new'])
 
         off()
       })

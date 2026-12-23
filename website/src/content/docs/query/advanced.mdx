@@ -763,7 +763,9 @@ const [$stats] = query(StatsKey, [], fetchStats, [
 
 Persists the query cache using any storage adapter that implements the `Storage` interface. The second argument tells how long the storage keeps an entry, in milliseconds.
 
-A query looks for its key in the storage before its first request. What it finds is shown at once, and a request is sent only when the dedupe window of the stored answer has closed. When `$data` updates a key that the page has not loaded, the stored answer lacks that update, so its window closes early. Data whose [`cacheTime`](/query/core-concepts#cachetime) has passed is not shown.
+A query looks for its key in the storage before its first request. What it finds is shown at once, and a request is sent only when the dedupe window of the stored answer has closed. Data whose [`cacheTime`](/query/core-concepts#cachetime) has passed is not shown.
+
+[`revalidate()`](/query/core-concepts#revalidating-cache) and [`invalidate()`](/query/core-concepts#invalidating-cache) reach the storage too, including the keys that the page has not loaded. After `revalidate()` a query still shows the stored answer at once, and asks for a new one. After `invalidate()` the stored answer is gone. When `$data` updates a key that the page has not loaded, the stored answer lacks that update, so a query that shows it asks for a new one as well.
 
 `persistence()` is an extension of the client and covers its whole cache, so it does not go into the settings of a single query.
 
@@ -788,7 +790,7 @@ const { query } = client(
 )
 ```
 
-A storage of your own has four methods that return promises. It keeps an entry as it is given, with no need to look inside:
+A storage of your own has four methods that return promises. It keeps an entry as it is given, with no need to look inside. Some entries only tell when a key or its shard was revalidated, and have no data:
 
 ```ts
 import type { Storage } from '@nano_kit/query'

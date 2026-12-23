@@ -19,10 +19,10 @@ import {
   type ClientExtension,
   type ClientSetting,
   type InfinitePages,
-  type PackedEntry,
   type QueryClient,
   type QueryClientContext,
   type Storage,
+  type StorageEntry,
   cacheTime,
   client,
   codec,
@@ -54,6 +54,7 @@ interface Post {
 
 const LIFETIME = 60_000
 const ItemKey = queryKey<[id: number], string>('persistedItem')
+const OtherKey = queryKey<[id: number], string>('persistedOther')
 const NullableKey = queryKey<[], string | null>('persistedNullable')
 const ReportKey = operationKey<[id: number], [], string>('persistedReport')
 const PagesKey = queryKey<[], InfinitePages<number, number>>('persistedPages')
@@ -79,9 +80,9 @@ function jsonStorage() {
   return {
     entries,
     getId,
-    read: (key: CacheKey) => JSON.parse(entries.get(getId(key)) ?? 'null') as PackedEntry | null,
-    get: vi.fn((key: CacheKey) => Promise.resolve(JSON.parse(entries.get(getId(key)) ?? 'null') as PackedEntry | null)),
-    set: vi.fn((key: CacheKey, entry: PackedEntry, _lifetime: number) => {
+    read: (key: CacheKey) => JSON.parse(entries.get(getId(key)) ?? 'null') as StorageEntry | null,
+    get: vi.fn((key: CacheKey) => Promise.resolve(JSON.parse(entries.get(getId(key)) ?? 'null') as StorageEntry | null)),
+    set: vi.fn((key: CacheKey, entry: StorageEntry, _lifetime: number) => {
       entries.set(getId(key), JSON.stringify(entry))
 
       return Promise.resolve()
@@ -104,18 +105,19 @@ function jsonStorage() {
 }
 
 /**
- * @returns A storage whose search the test answers by hand.
+ * @returns A storage whose first search the test answers by hand.
  */
 function manualStorage() {
   const storage = jsonStorage()
-  let answer: (entry: PackedEntry) => void
+  let answer: (entry: StorageEntry) => void
+
+  storage.get.mockImplementationOnce(() => new Promise((resolve) => {
+    answer = resolve
+  }))
 
   return {
     ...storage,
-    get: vi.fn((_key: CacheKey) => new Promise<PackedEntry>((resolve) => {
-      answer = resolve
-    })),
-    answer: (key: CacheKey, data: unknown) => answer([key, data, null, null, null, 0])
+    answer: (key: CacheKey, data: unknown) => answer([key, data, null, null, null, 0, Date.now()])
   }
 }
 
@@ -334,6 +336,27 @@ describe('query', () => {
           expect(storage.get).toHaveBeenCalledTimes(1)
         })
 
+        it('should look for nothing else when the stored answer is asked for again anyway', async () => {
+          const storage = jsonStorage()
+
+          await storeItem(storage)
+          vi.advanceTimersByTime(4000)
+          storage.get.mockClear()
+
+          const { query } = client(persistence(storage, LIFETIME))
+          const [$item] = query(ItemKey, [1], fetchItem)
+          const off = effect(() => {
+            $item()
+          })
+
+          await flush()
+
+          expect($item()).toBe('item 1')
+          expect(storage.get).toHaveBeenCalledTimes(1)
+
+          off()
+        })
+
         it('should show the stored answer while the requests are disabled', async () => {
           const storage = jsonStorage()
 
@@ -534,7 +557,7 @@ describe('query', () => {
 
         it('should ask when the storage fails', async () => {
           const fail = () => Promise.reject(new Error('no storage'))
-          const { query, invalidate } = client(persistence({
+          const { query, revalidate, invalidate } = client(persistence({
             get: fail,
             set: fail,
             delete: fail,
@@ -554,6 +577,7 @@ describe('query', () => {
           expect($item()).toBe('item 1')
 
           off()
+          revalidate(ItemKey(1))
           invalidate(ItemKey(1))
           vi.useRealTimers()
           await new Promise(resolve => setTimeout(resolve))
@@ -790,10 +814,21 @@ describe('query', () => {
             off()
           })
 
-          it('should make it asked for when the query is already looking for it', async () => {
+          it.for([
+            ['the stored data', 5],
+            ['what was revalidated', 15]
+          ] as const)('should make it asked for when the query is already looking for %s', async ([, time]) => {
             const storage = jsonStorage()
 
             await storeItem(storage)
+            // Finds in 10 ms what was stored at the time of the call
+            storage.get.mockImplementation((key) => {
+              const entry = storage.read(key)
+
+              return new Promise((resolve) => {
+                setTimeout(() => resolve(entry), 10)
+              })
+            })
 
             const { query, $data } = client(persistence(storage, LIFETIME))
             const { fetcher } = manualFetcher()
@@ -802,8 +837,9 @@ describe('query', () => {
               $item()
             })
 
+            await vi.advanceTimersByTimeAsync(time)
             $data(ItemKey(1), update)
-            await flush()
+            await vi.advanceTimersByTimeAsync(20 - time)
 
             expect($item()).toBe('stored')
             expect(fetcher).toHaveBeenCalledTimes(1)
@@ -839,46 +875,27 @@ describe('query', () => {
             off()
           })
 
-          it('should look for the stored data once, however many updates there are', async () => {
+          it('should leave an answer that is stored after it deduped', async () => {
             const storage = jsonStorage()
 
             await storeItem(storage)
-            storage.get.mockClear()
-            storage.set.mockClear()
+            client(persistence(storage, LIFETIME)).$data(ItemKey(1), update)
+            vi.advanceTimersByTime(4000)
+            await storeItem(storage, 'newer')
 
-            const { $data } = client(persistence(storage, LIFETIME))
+            const { query } = client(persistence(storage, LIFETIME))
+            const { fetcher } = manualFetcher()
+            const [$item] = query(ItemKey, [1], fetcher)
+            const off = effect(() => {
+              $item()
+            })
 
-            $data(ItemKey(1), update)
-            await flush()
-            $data(ItemKey(1), update)
-            await flush()
-
-            expect(storage.get).toHaveBeenCalledTimes(1)
-            expect(storage.set).toHaveBeenCalledTimes(1)
-          })
-
-          it('should not put the stored data back over what was written meanwhile', async () => {
-            const storage = manualStorage()
-            const { $data } = client(persistence(storage, LIFETIME))
-
-            $data(ItemKey(1), update)
-            $data(ItemKey(1), 'written')
-            storage.answer(ItemKey(1), 'stored')
             await flush()
 
-            expect(storage.read(ItemKey(1))?.[1]).toBe('written')
-          })
+            expect($item()).toBe('newer')
+            expect(fetcher).not.toHaveBeenCalled()
 
-          it('should not put the stored data back when the key was invalidated meanwhile', async () => {
-            const storage = manualStorage()
-            const { $data, invalidate } = client(persistence(storage, LIFETIME))
-
-            $data(ItemKey(1), update)
-            invalidate(ItemKey(1))
-            storage.answer(ItemKey(1), 'stored')
-            await flush()
-
-            expect(storage.read(ItemKey(1))).toBeNull()
+            off()
           })
         })
 
@@ -1038,6 +1055,194 @@ describe('query', () => {
           expect(fetcher).toHaveBeenCalledTimes(1)
 
           off()
+        })
+      })
+
+      describe('revalidate', () => {
+        /**
+         * Opens a page that shows an item and dedupes its answers for good.
+         * @returns What it has shown and how many requests it has sent.
+         */
+        async function visit(storage: Storage, key = ItemKey, id = 1, fetch = fetchItem) {
+          const { query } = client(dedupeTime(Infinity), persistence(storage, LIFETIME))
+          const fetcher = vi.fn(fetch)
+          const [$item] = query(key, [id], fetcher)
+          const seen: unknown[] = []
+
+          // An answer takes time, so it is later than what was done before the page was opened
+          vi.advanceTimersByTime(1)
+
+          const off = effect(() => {
+            seen.push($item())
+          })
+
+          await flush()
+          unmount(off)
+
+          return {
+            seen,
+            requests: fetcher.mock.calls.length
+          }
+        }
+
+        it('should make the stored data asked for as soon as it is shown', async () => {
+          const storage = jsonStorage()
+
+          await storeItem(storage)
+
+          const { query, revalidate } = client(persistence(storage, LIFETIME))
+          const { fetcher } = manualFetcher()
+          const [$item] = query(ItemKey, [1], fetcher)
+
+          revalidate(ItemKey(1))
+
+          const off = effect(() => {
+            $item()
+          })
+
+          await flush()
+
+          expect($item()).toBe('stored')
+          expect(fetcher).toHaveBeenCalledTimes(1)
+
+          off()
+        })
+
+        it('should make the next page ask for it as well', async () => {
+          const storage = jsonStorage()
+
+          await visit(storage)
+
+          expect(await visit(storage)).toEqual({
+            seen: [null, 'item 1'],
+            requests: 0
+          })
+
+          client(persistence(storage, LIFETIME)).revalidate(ItemKey(1))
+
+          expect(await visit(storage, ItemKey, 1, () => Promise.resolve('new'))).toEqual({
+            seen: [null, 'item 1', 'new'],
+            requests: 1
+          })
+        })
+
+        it('should make the next page ask for a key that is loaded but not on screen', async () => {
+          const storage = jsonStorage()
+          const { query, revalidate } = client(dedupeTime(Infinity), persistence(storage, LIFETIME))
+          const [$item] = query(ItemKey, [1], fetchItem)
+          const off = effect(() => {
+            $item()
+          })
+
+          await waitTasks($item)
+          unmount(off)
+          revalidate(ItemKey(1))
+
+          expect(await visit(storage)).toEqual({
+            seen: [null, 'item 1'],
+            requests: 1
+          })
+        })
+
+        it('should reach one key alone', async () => {
+          const storage = jsonStorage()
+
+          await visit(storage)
+          await visit(storage, ItemKey, 2)
+          client(persistence(storage, LIFETIME)).revalidate(ItemKey(1))
+
+          expect((await visit(storage)).requests).toBe(1)
+          expect((await visit(storage, ItemKey, 2)).requests).toBe(0)
+        })
+
+        it('should reach every key of one shard alone', async () => {
+          const storage = jsonStorage()
+
+          await visit(storage)
+          await visit(storage, ItemKey, 2)
+          await visit(storage, OtherKey)
+          client(persistence(storage, LIFETIME)).revalidate(ItemKey)
+
+          expect((await visit(storage)).requests).toBe(1)
+          expect((await visit(storage, ItemKey, 2)).requests).toBe(1)
+          expect((await visit(storage, OtherKey)).requests).toBe(0)
+        })
+
+        it.for([
+          ['a key', ItemKey(1)],
+          ['a shard', ItemKey]
+        ] as const)('should leave an answer that is stored after it deduped when it was called with %s', async ([, key]) => {
+          const storage = jsonStorage()
+
+          await visit(storage)
+          client(persistence(storage, LIFETIME)).revalidate(key)
+          await visit(storage)
+
+          expect((await visit(storage)).requests).toBe(0)
+        })
+
+        it('should make every page ask until an answer comes', async () => {
+          const storage = jsonStorage()
+          const fail = () => Promise.reject(new Error('offline'))
+
+          await visit(storage)
+          client(persistence(storage, LIFETIME)).revalidate(ItemKey(1))
+
+          expect(await visit(storage, ItemKey, 1, fail)).toEqual({
+            seen: [null, 'item 1'],
+            requests: 1
+          })
+          expect(await visit(storage, ItemKey, 1, fail)).toEqual({
+            seen: [null, 'item 1'],
+            requests: 1
+          })
+        })
+
+        it('should reach an answer that was stored in the same millisecond', async () => {
+          const storage = jsonStorage()
+          const { query, revalidate } = client(dedupeTime(Infinity), persistence(storage, LIFETIME))
+          const [$item] = query(ItemKey, [1], fetchItem)
+          const off = effect(() => {
+            $item()
+          })
+
+          await waitTasks($item)
+          off()
+          revalidate(ItemKey(1))
+
+          expect((await visit(storage)).requests).toBe(1)
+        })
+
+        it('should reach an answer that an earlier version of the package stored without its time', async () => {
+          const storage = jsonStorage()
+
+          await storage.set(ItemKey(1), [ItemKey(1), 'stored', null, null, null, 0], LIFETIME)
+
+          expect(await visit(storage)).toEqual({
+            seen: [null, 'stored'],
+            requests: 0
+          })
+
+          client(persistence(storage, LIFETIME)).revalidate(ItemKey(1))
+
+          expect(await visit(storage)).toEqual({
+            seen: [null, 'stored', 'item 1'],
+            requests: 1
+          })
+        })
+
+        it('should leave nothing in the storage once the shard is invalidated', async () => {
+          const storage = jsonStorage()
+
+          await storeItem(storage)
+
+          const { revalidate, invalidate } = client(persistence(storage, LIFETIME))
+
+          revalidate(ItemKey(1))
+          revalidate(ItemKey)
+          invalidate(ItemKey)
+
+          expect(storage.entries.size).toBe(0)
         })
       })
 
