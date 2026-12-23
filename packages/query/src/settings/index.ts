@@ -6,6 +6,7 @@ export type {
 } from './entities.type.js'
 export type * from './keys.type.js'
 export type { Storage } from './persistence.type.js'
+export type * from './refetching.type.js'
 export type { CalcRetryDelay } from './retryOnError.type.js'
 export type * from './synced.type.js'
 export { codec } from './codec.js'
@@ -17,6 +18,7 @@ export { hydratable } from './hydratable.js'
 export { indexedDbStorage } from './indexedDbStorage.js'
 export { keys } from './keys.js'
 export { persistence } from './persistence.js'
+export { refetching } from './refetching.js'
 export {
   defaultCalcRetryDelay,
   retryOnError

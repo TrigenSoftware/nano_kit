@@ -45,7 +45,7 @@ The data layer on top of `@nano_kit/store`: cached, deduplicated queries bound t
 - `operation`: manual work whose result deserves the cache (AI generation, reports, explicit search submits, lazy loading that must not start on mount).
 - `infinite`: pages behind a cursor; a parameter change restarts from the first page, while revalidation refetches every loaded page, so it is safe on a long list.
 - `preserve`: search results or a filtered list that must stay on screen while the next key loads. Take what the shown data was found by from the parameters of its key, not from the input, which runs ahead. Give it a predicate when preserved data must not cross a scope, such as another account, or should give way to an error: by default it stays after a failed request.
-- Create the client once per app as an injectable `Client$()` factory with the extensions the app needs (`mutations()`, `infinites()`, `operations()`, `keys()`) and `hydratable()` when the app renders on the server.
+- Create the client once per app as an injectable `Client$()` factory with the extensions the app needs (`mutations()`, `infinites()`, `operations()`, `keys()`, `refetching()`) and `hydratable()` when the app renders on the server.
 - `revalidateOn` with the visibility, network and interval signals keeps data fresh; `retryOnError` handles flaky requests, `abortSignal(ctx)` with `abortPrevious(ctx)` superseded ones.
 
 ## Keys and parameters
@@ -68,6 +68,7 @@ The data layer on top of `@nano_kit/store`: cached, deduplicated queries bound t
 - `eachKeyBuilder(...)` sweeps every registered builder at once; on login, logout or locale change invalidate everything except keys that must survive, such as translations.
 - With `persistence()`, `await clear()` on logout instead, after the request that signs out and before the reload. The sweep misses the keys of pages not loaded in this visit, and their data stays on the device for the next person. Handle the rejection: the storage was not emptied then.
 - A builder passed to `revalidate`, `invalidate` or `$data` reaches its whole shard. To reach only the entries with some parameters, add the `keys()` extension and pick them by `key.params` in `eachKey(Key, key => ...)`.
+- For one refresh indicator over everything on screen, such as a button or pull to refresh with `eachKeyBuilder(revalidate)`, add the `refetching()` extension and show `$refetching()` and `$refetchFailed()`. It only tells the state: queries refetch without it as well. Show the first load of a query and the next page of an infinite one in their own place: these signals leave them out.
 - `persistence(storage, lifetime, version)`: raise the version in the same change that alters the shape of cached data, such as a renamed field of an API answer. Without it users open the new release on data in the old shape, and the page can break before the fresh answer comes.
 - `synced(broadcasted(name), $pageVisible, version)` shares writes, answers, `invalidate`, `revalidate` and `clear` with the other tabs, so the sweep on login or logout clears them too. Create the signal in `Client$()`, not at the top level of a module. Pass the same version as to `persistence()`, not as a part of the name: the tabs left open after a release run the old code, and with another name a logout would not reach them.
 
