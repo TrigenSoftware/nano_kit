@@ -50,7 +50,7 @@
     "build:sprite": "node ./scripts/svg-sprite.js",
     "build:dist": "run -p emitDeclarations [ vite build ]",
     "build": "run clear:dist build:dist",
-    "storybook": "storybook dev -p 6006 --no-open",
+    "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build",
     "lint": "oxlint",
     "format": "oxlint --fix",
@@ -62,18 +62,18 @@
   "dependencies": {
     "@nano_kit/platform-web": "workspace:^",
     "@nano_kit/store": "workspace:^",
-    "nanoviews": "^1.0.0"
+    "nanoviews": "^2.0.0"
   },
   "devDependencies": {
-    "@nanoviews/storybook": "^1.0.0",
-    "@nanoviews/storybook-vite": "^1.0.0",
-    "@nanoviews/testing-library": "^1.0.0",
+    "@nanoviews/storybook": "^2.0.0",
+    "@nanoviews/storybook-vite": "^2.0.0",
+    "@nanoviews/testing-library": "^2.0.0",
     "@testing-library/dom": "catalog:",
     "@types/svg-sprite": "^0.0.39",
     "@vitest/coverage-v8": "catalog:",
     "csstype": "^3.1.3",
     "happy-dom": "catalog:",
-    "storybook": "^10.5.10",
+    "storybook": "^11.0.0",
     "svg-sprite": "^2.0.4",
     "typescript": "catalog:",
     "vite": "catalog:",
