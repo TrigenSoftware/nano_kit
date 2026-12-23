@@ -817,6 +817,21 @@ describe('query', () => {
             off()
           })
 
+          it('should keep the stored data while the error of the server is shown', async () => {
+            const storage = jsonStorage()
+
+            await storeItem(storage)
+
+            const { $data } = client(
+              hydratable(new StaticHydrator([['@nano_kit/query', [[ItemKey(1), null, 'failed', 0, null]]]])),
+              persistence(storage, LIFETIME)
+            )
+
+            $data(ItemKey(1), update)
+
+            expect(storage.read(ItemKey(1))?.[1]).toBe('stored')
+          })
+
           it('should make the stored data asked for as soon as it is shown', async () => {
             const storage = jsonStorage()
 
@@ -1020,6 +1035,56 @@ describe('query', () => {
           expect(storage.set).not.toHaveBeenCalled()
 
           off()
+        })
+
+        describe('after a failed request', () => {
+          /**
+           * Opens a page that shows the stored item, but has no network to ask for it again.
+           * @returns The client of the page.
+           */
+          async function openOffline(storage: Storage) {
+            await storeItem(storage)
+            vi.advanceTimersByTime(4000)
+
+            const self = client(persistence(storage, LIFETIME))
+            const [$item] = self.query(ItemKey, [1], () => Promise.reject(new Error('offline')))
+
+            effect(() => {
+              $item()
+            })
+            await waitTasks($item)
+
+            return self
+          }
+
+          it('should store data written by hand', async () => {
+            const storage = jsonStorage()
+            const { $data, $error } = await openOffline(storage)
+
+            $data(ItemKey(1), update)
+
+            expect([$data(ItemKey(1)), $error(ItemKey(1))]).toEqual(['stored!', 'offline'])
+            expect(storage.read(ItemKey(1))?.[1]).toBe('stored!')
+          })
+
+          it('should not bring its error to the next page', async () => {
+            const storage = jsonStorage()
+            const { $data } = await openOffline(storage)
+
+            $data(ItemKey(1), update)
+
+            const { query } = client(persistence(storage, LIFETIME), disabled(() => true))
+            const [$item, $error] = query(ItemKey, [1], fetchItem)
+            const off = effect(() => {
+              $item()
+            })
+
+            await flush()
+
+            expect([$item(), $error()]).toEqual(['stored!', null])
+
+            off()
+          })
         })
 
         it('should not store the answer of a mutation', async () => {

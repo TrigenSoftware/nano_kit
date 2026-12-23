@@ -22,6 +22,6 @@ export type PackedEntry = readonly [
  * @internal
  */
 export interface KnownEntry extends Entry {
-  /** known - Whether there has ever been data, an error or an answer in it: only then it is packed when it is empty. */
+  /** known - Whether there has ever been data, an answer or, on a server, an error in it: only then it is packed when it is empty. */
   j?: boolean
 }

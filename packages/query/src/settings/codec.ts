@@ -29,22 +29,24 @@ export function codec(codec: AnyCodec): ClientSetting<QueryClientContext> {
 /**
  * Pack an entry to take it out of the cache.
  * @internal
+ * @param error - The error of the entry when it goes from a server to its page. A storage and other clients get none:
+ * an error stays in its own tab.
  * @returns The packed entry, stale when it has no answer. Nothing when there has never been anything in it,
  * as after an update of a key that is not loaded: it would only take away the data that is out there.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export function $packEntry({ n: codec }: QueryClientContext, entry: KnownEntry) {
+export function $packEntry({ n: codec }: QueryClientContext, entry: KnownEntry, error: string | null = null) {
   const data = entry.d()
-  // A request in its place is no number
-  const dedupedUntil = +entry.t || 0
+  // A failure is no answer, whatever time `hydratable()` has given it. A request in place of the time is no number
+  const dedupedUntil = entry.e === null && +entry.t || 0
 
-  entry.j ||= data !== null || entry.e !== null || dedupedUntil > 0
+  entry.j ||= data !== null || error !== null || dedupedUntil > 0
 
   return entry.j && [
     entry.k!,
     // `null` is no data: a codec takes it only when it decodes
     codec && data !== null ? codec.encode(data) : data,
-    entry.e,
+    error,
     dedupedUntil,
     entry.x
   ] as const satisfies PackedEntry

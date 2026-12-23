@@ -166,7 +166,7 @@ export function trackRequest<R>(
         entry.x = now + ctx.e!
       }
 
-      ctx.h?.(entry)
+      ctx.h?.(entry, failed)
       ctx.r?.(entry, error)
     }
 

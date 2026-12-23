@@ -96,11 +96,11 @@ export function persistence(
 
       return packed
     }
-    const store = action((entry: PersistedEntry) => {
+    const store = action((entry: PersistedEntry, failed?: boolean) => {
       const { k: key } = entry
 
       // A mutation has no key, a failure brings no data, and the entry of an invalidated key is out of the storage
-      if (key && entry.e === null && !entry.z) {
+      if (key && !failed && !entry.z) {
         const packed = $packEntry(ctx, entry)
 
         if (packed) {

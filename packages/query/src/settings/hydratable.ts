@@ -52,7 +52,7 @@ export function hydratable(
         const list: PackedEntry[] = []
 
         ctx.c.forEach(shard => shard.forEach((entry) => {
-          const packed = $packEntry(ctx, entry)
+          const packed = $packEntry(ctx, entry, entry.e)
 
           if (packed) {
             list.push(packed)

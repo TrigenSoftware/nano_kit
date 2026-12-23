@@ -385,6 +385,27 @@ describe('query', () => {
           off()
         })
 
+        it('should take them out when the requests fail as well', async () => {
+          const [setting, keysOf] = cacheKeys()
+          const { query } = client(setting, cacheTime(1000))
+          const $id = signal(1)
+          const [$item] = query(ItemKey, [$id], () => Promise.reject(new Error('Failed')))
+          const off = effect(() => {
+            $item()
+          })
+
+          await waitTasks($item)
+          $id(2)
+          await waitTasks($item)
+          vi.advanceTimersByTime(1000)
+          $id(3)
+          await waitTasks($item)
+
+          expect(keysOf(ItemKey)).toEqual(['[3]'])
+
+          off()
+        })
+
         it('should look through the cache once per the given time', async () => {
           const [setting, keysOf] = cacheKeys()
           const { query } = client(setting, cacheTime(1000))
