@@ -1402,18 +1402,18 @@ importers:
         specifier: workspace:^
         version: link:../store
       nanoviews:
-        specifier: ^1.0.0
-        version: 1.0.0
+        specifier: ^2.0.0
+        version: 2.0.0
     devDependencies:
       '@nanoviews/storybook':
         specifier: ^1.0.0
-        version: 1.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))
+        version: 1.0.0(nanoviews@2.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))
       '@nanoviews/storybook-vite':
         specifier: ^1.0.0
-        version: 1.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+        version: 1.0.0(nanoviews@2.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       '@nanoviews/testing-library':
         specifier: ^1.0.0
-        version: 1.0.0(@testing-library/dom@10.4.1)(nanoviews@1.0.0)(vitest@5.0.0)
+        version: 1.0.0(@testing-library/dom@10.4.1)(nanoviews@2.0.0)(vitest@5.0.0)
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.1
@@ -7541,8 +7541,8 @@ packages:
     resolution: {integrity: sha512-PGd3uPojJB9Z07d5NX3Db/SOSBbyy3wLMUGq0GpnEEJfVzY9mq7daPMAZ3jObV5D3Jn+YKND636eI5ULg7F80Q==}
     engines: {node: ^20.0.0 || >=22.0.0}
 
-  nanoviews@1.0.0:
-    resolution: {integrity: sha512-tIRzlI4ff+RtTZ1PZ1bwLfGN4FS3KyyHb47O2z1iS4STAPZ5qFzqPrgaquSYwMROP1pp4ygWqFoz20gLzIYdNg==}
+  nanoviews@2.0.0:
+    resolution: {integrity: sha512-RU+QW7Tn8mzMYfXosBL9IYajJjBGyf6fGetwD/p3gI0EDBAUofmtz0dMUAG7wSDD46i7mh4tlGNBeg7kIO2ymw==}
     engines: {node: '>=24'}
 
   neotraverse@1.0.1:
@@ -10377,25 +10377,25 @@ snapshots:
       nanostores: 1.4.1
       solid-js: 1.9.14
 
-  '@nanoviews/storybook-vite@1.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))':
+  '@nanoviews/storybook-vite@1.0.0(nanoviews@2.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))':
     dependencies:
-      '@nanoviews/storybook': 1.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))
+      '@nanoviews/storybook': 1.0.0(nanoviews@2.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))
       '@storybook/builder-vite': 10.6.0(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       storybook: 10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8)
       vite: 8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
     transitivePeerDependencies:
       - nanoviews
 
-  '@nanoviews/storybook@1.0.0(nanoviews@1.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))':
+  '@nanoviews/storybook@1.0.0(nanoviews@2.0.0)(storybook@10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8))':
     dependencies:
-      nanoviews: 1.0.0
+      nanoviews: 2.0.0
       storybook: 10.6.0(@types/react@19.2.17)(prettier@3.8.1)(react@19.2.8)
       type-fest: 5.9.0
 
-  '@nanoviews/testing-library@1.0.0(@testing-library/dom@10.4.1)(nanoviews@1.0.0)(vitest@5.0.0)':
+  '@nanoviews/testing-library@1.0.0(@testing-library/dom@10.4.1)(nanoviews@2.0.0)(vitest@5.0.0)':
     dependencies:
       '@testing-library/dom': 10.4.1
-      nanoviews: 1.0.0
+      nanoviews: 2.0.0
     optionalDependencies:
       vitest: 5.0.0(@types/node@24.13.2)(@vitest/browser-playwright@5.0.0)(@vitest/coverage-v8@5.0.0)(@vitest/ui@5.0.0)(happy-dom@21.0.1)(vite@8.2.1(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
@@ -14212,7 +14212,7 @@ snapshots:
 
   nanostores@1.4.1: {}
 
-  nanoviews@1.0.0:
+  nanoviews@2.0.0:
     dependencies:
       csstype: 3.2.3
       kida: link:packages/kida
