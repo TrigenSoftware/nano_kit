@@ -1593,6 +1593,7 @@ The optional `$pageVisible` tells when the client can send requests for what ano
 
 - A tab takes only the keys it already holds, so it does not fill up with what the others load. A key it opens for the first time comes from the storage of [`persistence()`](#persistence), which all tabs share.
 - An infinite list with more pages loaded than the one that has come is not cut: it loads its pages again.
+- When `$data` updates a key that the tab has not loaded, by itself or as a part of its whole shard, the tab has no data to send. The others keep showing what they have, and ask for new data when the user returns to them or opens the key again. To refresh them at once, call `revalidate()` when the server has the change.
 - If the app writes to the cache by itself, add [`revalidateOnRace`](#revalidateonrace) as well. Otherwise an older answer in one tab takes away what another one has just written.
 - Loading states and errors stay in their own tab.
 - The data is sent as a structured clone, which has no functions or instances of your classes. Encode such data with the [`codec`](#codec) setting.

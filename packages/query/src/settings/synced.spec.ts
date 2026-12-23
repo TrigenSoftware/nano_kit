@@ -157,6 +157,38 @@ async function showItemTwice($active?: () => boolean) {
 }
 
 /**
+ * Shows an item that the other client of the channel has not loaded, while each of them holds the first one.
+ * @returns The channel, the client that updates the items, and the one that shows them.
+ */
+async function showAnotherItem($active?: () => boolean) {
+  const {
+    channel,
+    one,
+    two
+  } = await showItemTwice($active)
+
+  two.$id(2)
+  two.requests[0].resolve('another')
+  await flush()
+  channel.messages.length = 0
+  two.fetcher.mockClear()
+  two.requests.length = 0
+
+  return {
+    channel,
+    one,
+    two
+  }
+}
+
+/**
+ * @returns The new title of an item, nothing when there is no item.
+ */
+function rename(item: string | null) {
+  return item && `${item}, renamed`
+}
+
+/**
  * @returns A storage that holds an item whose answer is not deduped any more.
  */
 function createStorage(expiresAt: number | null = null): Storage {
@@ -933,6 +965,48 @@ describe('query', () => {
           expect(two.fetcher).toHaveBeenCalledTimes(1)
         })
 
+        it('should wait again after it has asked', async () => {
+          const $active = signal(false)
+          const { one, two } = await showItemTwice($active)
+
+          one.revalidate(ItemKey(1))
+          await flush()
+          $active(true)
+          two.requests[0].resolve('new')
+          await flush()
+          $active(false)
+          one.revalidate(ItemKey(1))
+          await flush()
+
+          expect(two.fetcher).toHaveBeenCalledTimes(1)
+
+          $active(true)
+
+          expect(two.fetcher).toHaveBeenCalledTimes(2)
+        })
+
+        it('should ask for everything on screen that was reset, whatever its shard', async () => {
+          const $active = signal(false)
+          const { one, two } = await showItemTwice($active)
+          const fetcher = vi.fn(() => Promise.resolve([post]))
+          const [$posts] = two.query(PostsKey, [], fetcher)
+          const off = effect(() => {
+            $posts()
+          })
+
+          await flush()
+          fetcher.mockClear()
+          one.revalidate(ItemKey)
+          one.revalidate(PostsKey)
+          await flush()
+          $active(true)
+
+          expect(two.fetcher).toHaveBeenCalledTimes(1)
+          expect(fetcher).toHaveBeenCalledTimes(1)
+
+          off()
+        })
+
         it('should listen to the signal only while something waits', async () => {
           const $visible = mountable(signal(false))
           const stopped = vi.fn()
@@ -944,6 +1018,8 @@ describe('query', () => {
 
           expect(started).not.toHaveBeenCalled()
 
+          one.revalidate(ItemKey(1))
+          await flush()
           one.invalidate(ItemKey(1))
           await flush()
 
@@ -1003,6 +1079,141 @@ describe('query', () => {
           expect(storage.get).not.toHaveBeenCalled()
 
           off()
+        })
+      })
+
+      describe('update of what is not loaded', () => {
+        it('should be asked for once the client is active again', async () => {
+          const $active = signal(true)
+          const { one, two } = await showAnotherItem($active)
+
+          one.$data(ItemKey(2), rename)
+          await flush()
+          $active(false)
+
+          expect([two.$item(), two.$loading()]).toEqual(['another', false])
+          expect(two.fetcher).not.toHaveBeenCalled()
+
+          $active(true)
+
+          expect([two.$item(), two.$loading()]).toEqual(['another', true])
+          expect(two.fetcher).toHaveBeenCalledTimes(1)
+        })
+
+        it('should be asked for when the client was not active', async () => {
+          const $active = signal(false)
+          const { one, two } = await showAnotherItem($active)
+
+          one.$data(ItemKey(2), rename)
+          await flush()
+          $active(true)
+
+          expect(two.fetcher).toHaveBeenCalledTimes(1)
+        })
+
+        it('should be asked for along with the rest of its shard, except for what has come', async () => {
+          const $active = signal(true)
+          const { one, two } = await showAnotherItem($active)
+
+          one.$data(ItemKey, rename)
+          await flush()
+          two.$id(1)
+
+          expect(two.$item()).toBe('old, renamed')
+          expect(two.fetcher).not.toHaveBeenCalled()
+
+          $active(false)
+          $active(true)
+
+          expect(two.fetcher).not.toHaveBeenCalled()
+
+          two.$id(2)
+
+          expect(two.$item()).toBe('another')
+          expect(two.fetcher).toHaveBeenCalledTimes(1)
+        })
+
+        it('should not be asked for while the client stays active, however many of them come', async () => {
+          const { one, two } = await showAnotherItem(signal(true))
+
+          for (let i = 0; i < 5; i++) {
+            one.$data(ItemKey, rename)
+            await flush()
+          }
+
+          expect(two.$item()).toBe('another')
+          expect(two.fetcher).not.toHaveBeenCalled()
+        })
+
+        it('should be asked for when its key is shown next, without a signal of activity', async () => {
+          const { one, two } = await showAnotherItem()
+
+          one.$data(ItemKey(2), rename)
+          await flush()
+
+          expect(two.fetcher).not.toHaveBeenCalled()
+
+          two.$id(1)
+          two.$id(2)
+
+          expect(two.fetcher.mock.calls.map(([id]) => id)).toEqual([2])
+        })
+
+        it('should be asked for after the answer to a request sent before it', async () => {
+          const $active = signal(true)
+          const { one, two } = await showAnotherItem($active)
+
+          two.revalidate(ItemKey(2))
+          one.$data(ItemKey(2), rename)
+          await flush()
+          two.requests[0].resolve('another')
+          await flush()
+          $active(false)
+          $active(true)
+
+          expect(two.fetcher).toHaveBeenCalledTimes(2)
+        })
+
+        it('should not make stale what was written before it in the same tick', async () => {
+          const $active = signal(true)
+          const { one, two } = await showAnotherItem($active)
+
+          one.$data(ItemKey(1), 'written')
+          one.$data(ItemKey, rename)
+          await flush()
+          two.$id(1)
+
+          expect(two.$item()).toBe('written, renamed')
+          expect(two.fetcher).not.toHaveBeenCalled()
+        })
+
+        it('should come as a key alone, which the clients of the earlier versions leave out', async () => {
+          const { channel, one } = await showAnotherItem()
+
+          one.$data(ItemKey, rename)
+          await flush()
+          one.$data(ItemKey(2), rename)
+          await flush()
+
+          expect(channel.messages).toEqual([
+            [
+              [
+                {
+                  shard: 'syncedItem'
+                }
+              ],
+              [
+                ItemKey(1),
+                'old, renamed',
+                null,
+                expect.any(Number),
+                NaN,
+                0,
+                undefined
+              ]
+            ],
+            [[ItemKey(2)]]
+          ])
         })
       })
 
@@ -1251,8 +1462,8 @@ describe('query', () => {
             two.requests[0].resolve('old')
             await vi.advanceTimersByTimeAsync(100)
 
-            // Both answers, and the later of them once more
-            expect(channel.messages.filter(changes => changes.length)).toHaveLength(3)
+            // Both answers, and the later of them once more. The updates have brought no data
+            expect(channel.messages.filter(([change]) => change.length > 2)).toHaveLength(3)
           })
 
           it('should not stay in the storage the clients share', async () => {
