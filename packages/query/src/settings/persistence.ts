@@ -7,9 +7,11 @@ import {
   task
 } from '@nano_kit/store'
 import type {
+  CacheDataFacade,
   CacheKey,
   CacheKeyId,
-  CacheShardKey
+  CacheShardKey,
+  RevertData
 } from '../cache.type.js'
 import type { QueryClient } from '../client.type.js'
 import type {
@@ -71,15 +73,16 @@ export function persistence(
     }
 
     const {
+      $data,
       invalidate,
       revalidate,
       clear
     } = client
-    // The stored data stays, and the queries that find it ask for it again
-    const revalidateStored = (key: CacheKey | CacheShardKey) => {
+    // The stored data stays, and the queries that find it ask for it again, unless it is younger than `age` milliseconds
+    const revalidateStored = (key: CacheKey | CacheShardKey, age = 0) => {
       const revalidationKey = getRevalidationKey(key.shard, key.key)
 
-      storage.set(revalidationKey, [revalidationKey, null, null, 0, null, version, Date.now()], lifetime).catch(noop)
+      storage.set(revalidationKey, [revalidationKey, null, null, 0, null, version, Date.now() - age], lifetime).catch(noop)
     }
     const getStored = async (key: CacheKey) => {
       const packed = await storage.get(key)
@@ -174,6 +177,16 @@ export function persistence(
     ctx.q = addFn(ctx.q, ($data, $entry, source) => {
       onStart($data, () => effect(() => $find($entry(), source.a ? undefined : source)))
     })
+
+    client.$data = ((key: CacheKey | CacheShardKey, value: unknown, undo?: RevertData<unknown>) => {
+      // Only a write takes a whole shard. The stored data of the keys that are not loaded lacks it.
+      // The one of the loaded keys is stored again right away, in the same millisecond, and stays fresh
+      if (!key.key) {
+        revalidateStored(key, 1)
+      }
+
+      return $data(key, value, undo)
+    }) as CacheDataFacade
 
     client.invalidate = (key) => {
       storage.delete(key).catch(noop)
