@@ -27,4 +27,6 @@ export interface Storage {
 export interface StoredEntry extends Entry {
   /** lookedUp - Whether the entry was looked for in the storage. */
   l?: boolean
+  /** missed - Whether an update has found no data in the entry, so the stored data lacks that update. */
+  m?: boolean
 }

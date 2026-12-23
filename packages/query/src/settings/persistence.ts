@@ -6,7 +6,6 @@ import {
   onStart,
   task
 } from '@nano_kit/store'
-import type { Entry } from '../cache.type.js'
 import type { QueryClient } from '../client.type.js'
 import type {
   ClientExtension,
@@ -18,11 +17,13 @@ import {
   touch
 } from '../cache.js'
 import { addFn } from '../utils.js'
+import type { PackedEntry } from './codec.type.js'
 import type {
   Storage,
   StoredEntry
 } from './persistence.type.js'
 import {
+  DEDUPED_UNTIL,
   $packEntry,
   unpackEntry
 } from './codec.js'
@@ -51,10 +52,22 @@ export function persistence(
       invalidate,
       clear
     } = client
-    const store = action((entry: Entry) => {
+    const store = action((entry: StoredEntry) => {
+      const { k: key } = entry
+
       // A mutation has no key, a failure brings no data, and the entry of an invalidated key is out of the storage
-      if (entry.k && entry.e === null && !entry.z) {
-        storage.set(entry.k, [...$packEntry(ctx, entry), version], lifetime).catch(noop)
+      if (key && entry.e === null && !entry.z) {
+        const packed = $packEntry(ctx, entry)
+
+        if (packed) {
+          storage.set(key, [...packed, version], lifetime).catch(noop)
+        } else if (!entry.m) {
+          entry.m = true
+          // The stored data lacks this update. It stays, but it is stale from now on, unless something newer has come meanwhile
+          storage.get(key).then(
+            stored => stored && entry.d() === null && storage.set(key, stored.with(DEDUPED_UNTIL, 0) as unknown as PackedEntry, lifetime)
+          ).catch(noop)
+        }
       }
     })
     // Finds an entry in the storage, once. Only a query that asks by itself waits for that
@@ -81,16 +94,18 @@ export function persistence(
           t: dedupedUntil
         } = entry
 
-        // Data written since is newer, and so is an answer that has brought none
-        if (packed?.[5] === version && entry.d() === null && (request || !dedupedUntil)) {
+        if (
+          packed?.[5] === version
+          // Expired data is the same as none
+          && (!packed[4] || now < packed[4])
+          // Data written since is newer, and so is an answer that has brought none
+          && entry.d() === null
+          && (request || !dedupedUntil)
+        ) {
           // Data the codec cannot decode any more is the same as none: the query asks for it
           try {
             unpackEntry(ctx, entry, packed)
           } catch {}
-
-          if (now >= entry.x) {
-            entry.d(null)
-          }
 
           // It was asked for since
           if (dedupedUntil !== search) {
@@ -101,7 +116,7 @@ export function persistence(
         if (request === search) {
           entry.p = undefined
 
-          if (query!.t || !(now < (entry.t as number))) {
+          if (query!.t || entry.m || !(now < (entry.t as number))) {
             touch(getShard(ctx.c, key.shard).s)
             markStale(entry)
           }

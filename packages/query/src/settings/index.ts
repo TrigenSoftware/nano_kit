@@ -7,10 +7,7 @@ export type {
 export type * from './keys.type.js'
 export type { Storage } from './persistence.type.js'
 export type { CalcRetryDelay } from './retryOnError.type.js'
-export type {
-  CacheChange,
-  CacheReset
-} from './synced.type.js'
+export type * from './synced.type.js'
 export { codec } from './codec.js'
 export {
   entities,

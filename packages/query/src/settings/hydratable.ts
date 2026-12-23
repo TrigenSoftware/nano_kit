@@ -54,8 +54,7 @@ export function hydratable(
         ctx.c.forEach(shard => shard.forEach((entry) => {
           const packed = $packEntry(ctx, entry)
 
-          // An entry with nothing in it would only take the data of the browser away
-          if (entry.d() !== null || entry.e !== null || packed[3]) {
+          if (packed) {
             list.push(packed)
           }
         }))
