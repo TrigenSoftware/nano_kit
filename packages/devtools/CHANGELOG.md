@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.3.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.0.0...v6.3.0) (2026-12-23)
+
+### Bug Fixes
+
+* update nanoviews to v2 so the panel shares one core with the app ([#548](https://github.com/TrigenSoftware/nano_kit/issues/548)) ([1a0d6b4](https://github.com/TrigenSoftware/nano_kit/commit/1a0d6b42dd276ac805c6c37bbf7be9e91d6e2547))
+
 ## [6.0.0](https://github.com/TrigenSoftware/nano_kit/compare/v5.1.0...v6.0.0) (2026-12-19)
 
 ### Nano Kit 6.0 🎉

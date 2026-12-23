@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.3.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.2.3...v6.3.0) (2026-12-23)
+
+### Features
+
+* **query:** add `refetching` to show how a refresh of everything on screen goes ([#538](https://github.com/TrigenSoftware/nano_kit/issues/538)) ([2a2bba2](https://github.com/TrigenSoftware/nano_kit/commit/2a2bba242ceffa67e6e56c1525c3af4908bda688)), closes [#533](https://github.com/TrigenSoftware/nano_kit/issues/533)
+* **query:** add `revalidateOnRace` to keep what was written when an older answer comes ([#537](https://github.com/TrigenSoftware/nano_kit/issues/537)) ([de32a1e](https://github.com/TrigenSoftware/nano_kit/commit/de32a1ed1b45d6f52cb5cfe0bc88c1ae06249b9e)), closes [#532](https://github.com/TrigenSoftware/nano_kit/issues/532)
+
+### Bug Fixes
+
+* **devtools:** update nanoviews to v2 so the panel shares one core with the app ([#548](https://github.com/TrigenSoftware/nano_kit/issues/548)) ([1a0d6b4](https://github.com/TrigenSoftware/nano_kit/commit/1a0d6b42dd276ac805c6c37bbf7be9e91d6e2547))
+* **query:** keep the data of other tabs when `$data()` updates a key that is not loaded ([#534](https://github.com/TrigenSoftware/nano_kit/issues/534)) ([2508ac9](https://github.com/TrigenSoftware/nano_kit/commit/2508ac9c696df3e8583e018b52e4c7eaf85ca69d)), references [#530](https://github.com/TrigenSoftware/nano_kit/issues/530)
+* **query:** keep the stored data when `$data()` updates a key that is not loaded ([#535](https://github.com/TrigenSoftware/nano_kit/issues/535)) ([67d6df8](https://github.com/TrigenSoftware/nano_kit/commit/67d6df851eadccce277cfad4dd7c7b528f0f0adc)), closes [#530](https://github.com/TrigenSoftware/nano_kit/issues/530)
+* **query:** make `$data()` after a failed request reach the storage and other tabs ([#544](https://github.com/TrigenSoftware/nano_kit/issues/544)) ([5761feb](https://github.com/TrigenSoftware/nano_kit/commit/5761feba88ffd4bbb71b0621d1275d302d691808))
+* **query:** make `$data()` of a whole shard reach the storage of `persistence()` ([#542](https://github.com/TrigenSoftware/nano_kit/issues/542)) ([0223759](https://github.com/TrigenSoftware/nano_kit/commit/0223759c981bdb023aeaef0c11297966aeb35671))
+* **query:** make `$data()` of what is not loaded reach other tabs ([#545](https://github.com/TrigenSoftware/nano_kit/issues/545)) ([a1f4cb3](https://github.com/TrigenSoftware/nano_kit/commit/a1f4cb33fcc60188f4a89ac798c3115f5fc1ca22))
+* **query:** make `revalidate()` reach the storage of `persistence()` ([#541](https://github.com/TrigenSoftware/nano_kit/issues/541)) ([6f9725c](https://github.com/TrigenSoftware/nano_kit/commit/6f9725c815a423b83ea6e589f8aa3305482a8535)), closes [#529](https://github.com/TrigenSoftware/nano_kit/issues/529)
+
+### Performance Improvements
+
+* **query:** shrink `synced()` and `persistence()` by sharing code with the core ([#543](https://github.com/TrigenSoftware/nano_kit/issues/543)) ([dd1a4cc](https://github.com/TrigenSoftware/nano_kit/commit/dd1a4ccbe1d92ac96d4b4b4b632506b5714503bf))
+
 ## [6.2.3](https://github.com/TrigenSoftware/nano_kit/compare/v6.2.2...v6.2.3) (2026-12-21)
 
 ### Bug Fixes
