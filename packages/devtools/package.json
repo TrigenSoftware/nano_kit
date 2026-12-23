@@ -62,7 +62,7 @@
   "dependencies": {
     "@nano_kit/platform-web": "workspace:^",
     "@nano_kit/store": "workspace:^",
-    "nanoviews": "^1.0.0"
+    "nanoviews": "^2.0.0"
   },
   "devDependencies": {
     "@nanoviews/storybook": "^1.0.0",
