@@ -10,8 +10,7 @@ import type {
   CacheDataFacade,
   CacheKey,
   CacheKeyId,
-  CacheShardKey,
-  RevertData
+  CacheShardKey
 } from '../cache.type.js'
 import type { QueryClient } from '../client.type.js'
 import type {
@@ -72,12 +71,7 @@ export function persistence(
       return
     }
 
-    const {
-      $data,
-      invalidate,
-      revalidate,
-      clear
-    } = client
+    const { clear } = client
     // The stored data stays, and the queries that find it ask for it again, unless it is younger than `age` milliseconds
     const revalidateStored = (key: CacheKey | CacheShardKey, age = 0) => {
       const revalidationKey = getRevalidationKey(key.shard, key.key)
@@ -178,25 +172,21 @@ export function persistence(
       onStart($data, () => effect(() => $find($entry(), source.a ? undefined : source)))
     })
 
-    client.$data = ((key: CacheKey | CacheShardKey, value: unknown, undo?: RevertData<unknown>) => {
+    client.$data = addFn<Parameters<CacheDataFacade>, unknown>((key) => {
       // Only a write takes a whole shard. The stored data of the keys that are not loaded lacks it.
       // The one of the loaded keys is stored again right away, in the same millisecond, and stays fresh
       if (!key.key) {
         revalidateStored(key, 1)
       }
+    }, client.$data) as CacheDataFacade
 
-      return $data(key, value, undo)
-    }) as CacheDataFacade
-
-    client.invalidate = (key) => {
+    client.invalidate = addFn((key) => {
       storage.delete(key).catch(noop)
-      invalidate(key)
-    }
+    }, client.invalidate)
 
-    client.revalidate = (key) => {
+    client.revalidate = addFn((key) => {
       revalidateStored(key)
-      revalidate(key)
-    }
+    }, client.revalidate)
 
     // The storage goes first: the queries on screen look there again as soon as the cache is empty
     client.clear = () => Promise.all([storage.clear(), clear()])

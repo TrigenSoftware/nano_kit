@@ -194,18 +194,20 @@ export function evictAll(cache: Cache, ask = (shard: Shard) => touch(shard.s)) {
  * by the time they look, so they see no gap between the requests.
  * @internal
  * @param reset - Resets an entry: `markStale` or `evict`.
+ * @param ask - Tells the queries on screen that show the shard to ask again.
  */
 export function resetEntries(
   cache: Cache,
-  key: CacheKey | CacheShardKey,
-  reset: (entry: Entry, key: CacheKeyId, shard: Shard) => void
+  key: Pick<CacheKey | CacheShardKey, 'shard' | 'key'>,
+  reset: (entry: Entry, key: CacheKeyId, shard: Shard) => void,
+  ask = (shard: Shard) => touch(shard.s)
 ) {
   const shard = getShard(cache, key.shard)
 
   batch(() => {
     const entry = shard.get(key.key!)
 
-    touch(shard.s)
+    ask(shard)
 
     // A key of one entry is never empty
     if (!key.key) {
