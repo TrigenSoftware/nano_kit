@@ -25,7 +25,8 @@ import {
   onSuccess,
   queryKey,
   retryOnError,
-  revalidateOn
+  revalidateOn,
+  revalidateOnRace
 } from '../index.js'
 import {
   fetchItem,
@@ -260,6 +261,8 @@ describe('query', () => {
         mutation(fetchItem, [retryOnError()])
         // @ts-expect-error a mutation is never sent again by itself
         mutation(fetchItem, [revalidateOn(signal(true))])
+        // @ts-expect-error the data of a mutation is its own, so no answer races with it
+        mutation(fetchItem, [revalidateOnRace(false)])
       })
 
       it('should infer its types from the mutator', () => {

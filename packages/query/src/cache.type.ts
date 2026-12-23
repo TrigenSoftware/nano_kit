@@ -88,14 +88,16 @@ export interface Entry {
   s?: WritableSignal<unknown>
   /** evicted - Whether the entry is out of the cache. */
   z?: boolean
+  /** mark - What a setting has to tell of the data. It goes along with the data to other clients. */
+  o?: unknown
 }
 
 /**
- * Reads a value of an entry, or updates it with a function of the current one.
+ * Reads a value of an entry, or updates it with a function of the current one. A write tells its key, a revert has none.
  * Only a read gives the value, so the result is typed by the facades.
  * @internal
  */
-export type EntryAccessor<T> = (entry: Entry, update?: (current: T) => T) => unknown
+export type EntryAccessor<T> = (entry: Entry, update?: (current: T) => T, key?: CacheKey | CacheShardKey) => unknown
 
 /**
  * The entries of a shard by their keys. Its own signal tells the queries on screen

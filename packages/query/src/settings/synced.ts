@@ -92,7 +92,7 @@ export function synced(
               const packed = $packEntry(ctx, change)
 
               if (packed) {
-                sent.push([...packed, version])
+                sent.push([...packed, version, change.o])
               }
             }
           }
@@ -158,16 +158,34 @@ export function synced(
             } else if (entry) {
               reset(entry, key.key, shard)
             }
-          } else if (entry && !entry.p && change[5] === version) {
+          } else if (
             // A key the client does not hold is left out, or each would hold what all of them have loaded,
             // and so is one it is asking for: its own answer comes later and is newer
+            entry
+            && change[5] === version
+            && (ctx.j ? ctx.j(entry, change[6]) : !entry.p)
+          ) {
+            const {
+              p: request,
+              t: dedupedUntil
+            } = entry
             const data = entry.d()
 
             unpackEntry(ctx, entry, change)
 
-            // Fewer pages than are loaded here would cut the list on screen: it is asked for again at its length
-            if (getPagesCount(data)! > getPagesCount(entry.d())!) {
+            // Fewer pages than are loaded here would cut the list on screen
+            const isShorter = getPagesCount(data)! > getPagesCount(entry.d())!
+
+            if (isShorter) {
               entry.d(data)
+            } else {
+              entry.o = change[6]
+            }
+
+            if (request) {
+              // Its answer tells when to ask again, and brings a list at its length
+              entry.t = dedupedUntil
+            } else if (isShorter) {
               $ask(shard)
               markStale(entry)
             }

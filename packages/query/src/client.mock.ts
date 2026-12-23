@@ -8,13 +8,13 @@ export const fetchItem = (id: number) => Promise.resolve(`item ${id}`)
 /**
  * @returns A fetcher whose requests the test settles by hand.
  */
-export function manualFetcher() {
+export function manualFetcher<T = string>() {
   const requests: {
     id: number
-    resolve(data: string): void
+    resolve(data: T): void
     reject(error: unknown): void
   }[] = []
-  const fetcher = vi.fn((id: number) => new Promise<string>((resolve, reject) => {
+  const fetcher = vi.fn((id: number) => new Promise<T>((resolve, reject) => {
     requests.push({
       id,
       resolve,

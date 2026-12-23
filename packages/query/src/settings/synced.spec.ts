@@ -21,17 +21,22 @@ import {
   type InfinitePages,
   type PackedEntry,
   type QueryClient,
+  type RequestContext,
   type Storage,
   client,
   codec,
+  dedupe,
   dedupeTime,
   entities,
   entity,
   infinites,
+  mapPages,
   mutations,
+  onError,
   onSuccess,
   persistence,
   queryKey,
+  revalidateOnRace,
   synced
 } from '../index.js'
 import {
@@ -55,9 +60,10 @@ const post: Post = {
 
 /**
  * @param copy - What the channel does to a message on its way.
+ * @param delay - How long a message is on its way in milliseconds. It arrives at once by default.
  * @returns The function that connects one more client to the channel, and the messages sent to it.
  */
-function createChannel(copy: (changes: CacheChange[]) => CacheChange[] = structuredClone) {
+function createChannel(copy: (changes: CacheChange[]) => CacheChange[] = structuredClone, delay?: number) {
   const messages: CacheChange[][] = []
   const signals: WritableSignal<CacheChange[] | undefined>[] = []
 
@@ -73,7 +79,17 @@ function createChannel(copy: (changes: CacheChange[]) => CacheChange[] = structu
 
           messages.push(changes)
           $received(changes)
-          signals.forEach($other => $other !== $received && $other(copy(changes)))
+          signals.forEach(($other) => {
+            if ($other === $received) {
+              return
+            }
+
+            if (delay) {
+              setTimeout(() => $other(copy(changes)), delay)
+            } else {
+              $other(copy(changes))
+            }
+          })
         }
       })
 
@@ -156,6 +172,87 @@ function createStorage(expiresAt: number | null = null): Storage {
     set: () => Promise.resolve(),
     delete: () => Promise.resolve(),
     clear: () => Promise.resolve()
+  }
+}
+
+/**
+ * @param settings - What the client has besides the setting that keeps what is written.
+ * @returns A query of one client of the channel, on screen, along with a mutation that writes it before it is saved.
+ */
+function showRacedItem($channel: WritableSignal<CacheChange[] | undefined>, ...settings: ClientExtension<QueryClient>[]) {
+  const self = client(mutations(), dedupeTime(0), revalidateOnRace(), ...settings, synced($channel))
+  const { requests, fetcher } = manualFetcher()
+  const { requests: saves, fetcher: send } = manualFetcher()
+  const $id = signal(1)
+  const [$item, , $loading] = self.query(ItemKey, [$id], fetcher)
+  const [save] = self.mutation((write: (item: string | null) => string | null, ctx: RequestContext<string>) => {
+    onError(ctx, self.$data(ItemKey(1), write))
+
+    return send(1)
+  }, [dedupe(false)])
+
+  effect(() => {
+    $item()
+  })
+
+  return {
+    ...self,
+    requests,
+    fetcher,
+    saves,
+    save,
+    $item,
+    $loading,
+    // Asks here alone, as a return to the page does, and gives the request
+    ask() {
+      $id(2)
+      $id(1)
+
+      return requests.at(-1)!
+    }
+  }
+}
+
+/**
+ * Shows the same loaded item in two clients of one channel, both of which keep what is written.
+ * @returns The channel and both clients.
+ */
+async function showRacedItemTwice(channel = createChannel()) {
+  const one = showRacedItem(channel.connect())
+  const two = showRacedItem(channel.connect())
+
+  one.requests[0].resolve('old')
+  two.requests[0].resolve('old')
+  await vi.advanceTimersByTimeAsync(100)
+  channel.messages.length = 0
+  one.fetcher.mockClear()
+  two.fetcher.mockClear()
+
+  return {
+    channel,
+    one,
+    two
+  }
+}
+
+/**
+ * @param settings - What the client has besides the channel.
+ * @returns An infinite list of one client of the channel, on screen: a page is the number of itself.
+ */
+function showPages($channel: WritableSignal<CacheChange[] | undefined>, ...settings: ClientExtension<QueryClient>[]) {
+  const self = client(infinites(), ...settings, synced($channel))
+  const fetcher = vi.fn((cursor = 1) => Promise.resolve(cursor))
+  const [fetchNext, $pages] = self.infinite(PagesKey, [], page => page < 9 && page + 1, fetcher)
+  const off = effect(() => {
+    $pages()
+  })
+
+  return {
+    ...self,
+    fetchNext,
+    fetcher,
+    $pages,
+    off
   }
 }
 
@@ -878,22 +975,6 @@ describe('query', () => {
       })
 
       describe('infinite', () => {
-        function showPages($channel: WritableSignal<CacheChange[] | undefined>) {
-          const fetcher = vi.fn((cursor = 1) => Promise.resolve(cursor))
-          const [fetchNext, $pages] = client(infinites(), synced($channel))
-            .infinite(PagesKey, [], page => page < 9 && page + 1, fetcher)
-          const off = effect(() => {
-            $pages()
-          })
-
-          return {
-            fetchNext,
-            fetcher,
-            $pages,
-            off
-          }
-        }
-
         it('should take a list that is as long or longer', async () => {
           const channel = createChannel()
           const one = showPages(channel.connect())
@@ -958,6 +1039,561 @@ describe('query', () => {
           await loading
 
           expect(two.$pages()?.pages).toEqual([1, 2])
+        })
+      })
+
+      describe('with `revalidateOnRace`', () => {
+        describe('write', () => {
+          it('should not be overwritten by an answer to a request sent before it', async () => {
+            const { one, two } = await showRacedItemTwice()
+            const request = two.ask()
+            const seen: unknown[] = []
+            const off = effect(() => {
+              seen.push(two.$item())
+            })
+
+            one.$data(ItemKey(1), 'written')
+            await flush()
+            request.resolve('old')
+            await flush()
+
+            expect(seen).toEqual(['old', 'written'])
+            expect(one.$item()).toBe('written')
+
+            off()
+          })
+
+          it('should be taken while a mutation is in flight', async () => {
+            const { one, two } = await showRacedItemTwice()
+
+            void two.save(item => `${item}, liked`)
+            await flush()
+            one.$data(ItemKey(1), item => `${item}, renamed`)
+            await flush()
+
+            expect([one.$item(), two.$item()]).toEqual(['old, liked, renamed', 'old, liked, renamed'])
+          })
+
+          it('should not overwrite a later one when the two have crossed on the way', async () => {
+            const { one, two } = await showRacedItemTwice(createChannel(structuredClone, 5))
+
+            one.$data(ItemKey(1), 'earlier')
+            await vi.advanceTimersByTimeAsync(1)
+            two.$data(ItemKey(1), 'later')
+            await vi.advanceTimersByTimeAsync(10)
+
+            expect([one.$item(), two.$item()]).toEqual(['later', 'later'])
+          })
+
+          it('should leave the request in flight to dedupe the ones after it', async () => {
+            const { channel, two } = await showRacedItemTwice()
+            // It has not asked for the item, so the item is stale there
+            const three = client(revalidateOnRace(), synced(channel.connect()))
+
+            two.ask()
+            three.$data(ItemKey(1), 'written')
+            await flush()
+            two.fetcher.mockClear()
+            two.ask()
+
+            expect(two.$item()).toBe('written')
+            expect(two.fetcher).not.toHaveBeenCalled()
+          })
+
+          it('should not hold the answers off when the clock of its client is ahead', async () => {
+            const { channel, one } = await showRacedItemTwice()
+
+            channel.connect()([
+              [
+                ItemKey(1),
+                'written',
+                null,
+                0,
+                null,
+                0,
+                [Date.now() + 60_000, true]
+              ]
+            ])
+
+            expect(one.$item()).toBe('written')
+
+            one.ask().resolve('new')
+            await flush()
+
+            expect(one.$item()).toBe('new')
+          })
+        })
+
+        describe('answer', () => {
+          it('should be taken when its request was sent after the write', async () => {
+            const { one, two } = await showRacedItemTwice()
+
+            one.$data(ItemKey(1), 'written')
+            await flush()
+            two.ask().resolve('new')
+            await flush()
+
+            expect([one.$item(), two.$item()]).toEqual(['new', 'new'])
+          })
+
+          it('should be taken over the answer on its way to an earlier request', async () => {
+            const { one, two } = await showRacedItemTwice()
+
+            one.ask()
+            two.ask().resolve('new')
+            await flush()
+
+            expect([one.$item(), one.$loading()]).toEqual(['new', true])
+          })
+
+          it('should stay when the other client drops an older one', async () => {
+            const { one, two } = await showRacedItemTwice()
+            const request = one.ask()
+
+            one.$data(ItemKey(1), 'written')
+            await flush()
+            two.ask().resolve('new')
+            await flush()
+            request.resolve('old')
+            await flush()
+
+            expect([one.$item(), two.$item()]).toEqual(['new', 'new'])
+          })
+
+          it('should be replaced by what a mutation in flight has written', async () => {
+            const { channel, one, two } = await showRacedItemTwice()
+
+            void one.save(() => 'written')
+            await flush()
+            two.ask().resolve('old')
+            await flush()
+
+            expect([one.$item(), two.$item()]).toEqual(['written', 'written'])
+            // The write, the answer and the written data once more
+            expect(channel.messages).toHaveLength(3)
+          })
+
+          it('should be replaced when the mutation was over before it came', async () => {
+            const { one, two } = await showRacedItemTwice()
+
+            void one.save(() => 'written')
+            await flush()
+
+            const request = two.ask()
+
+            one.saves[0].resolve('saved')
+            await flush()
+            request.resolve('old')
+            await flush()
+
+            expect([one.$item(), two.$item()]).toEqual(['written', 'written'])
+          })
+
+          it('should be replaced by a newer one', async () => {
+            const { one, two } = await showRacedItemTwice()
+
+            void one.save(() => 'written')
+            await flush()
+
+            const request = two.ask()
+
+            one.saves[0].resolve('saved')
+            await flush()
+            one.ask().resolve('new')
+            await flush()
+            request.resolve('old')
+            await flush()
+
+            expect([one.$item(), two.$item()]).toEqual(['new', 'new'])
+          })
+
+          it('should not go back and forth when both have written before their first ones', async () => {
+            const channel = createChannel(structuredClone, 5)
+            const one = showRacedItem(channel.connect())
+            const two = showRacedItem(channel.connect())
+
+            // There is no item to rename yet
+            one.$data(ItemKey(1), item => item && `${item}, renamed`)
+            two.$data(ItemKey(1), item => item && `${item}, renamed`)
+            one.requests[0].resolve('old')
+            two.requests[0].resolve('old')
+            await vi.advanceTimersByTimeAsync(100)
+
+            // Both answers, and the later of them once more
+            expect(channel.messages.filter(changes => changes.length)).toHaveLength(3)
+          })
+
+          it('should not stay in the storage the clients share', async () => {
+            const channel = createChannel()
+            const storage = {
+              get: vi.fn(() => Promise.resolve(null)),
+              set: vi.fn<Storage['set']>(() => Promise.resolve()),
+              delete: vi.fn(() => Promise.resolve()),
+              clear: vi.fn(() => Promise.resolve())
+            } satisfies Storage
+            const one = showRacedItem(channel.connect(), persistence(storage, 1000))
+            const two = showRacedItem(channel.connect(), persistence(storage, 1000))
+
+            await flush()
+            one.requests[0].resolve('old')
+            two.requests[0].resolve('old')
+            await flush()
+            void one.save(() => 'written')
+            await flush()
+            two.ask().resolve('old')
+            await flush()
+
+            expect(storage.set.mock.lastCall![1][1]).toBe('written')
+          })
+
+          it('should be replaced when the queries alone have the setting', async () => {
+            const channel = createChannel()
+            const showSaved = () => {
+              const { query, mutation, $data } = client(mutations(), synced(channel.connect()))
+              const { requests, fetcher } = manualFetcher()
+              const { requests: saves, fetcher: send } = manualFetcher()
+              const [$item] = query(ItemKey, [1], fetcher, [revalidateOnRace()])
+              const [save] = mutation(() => {
+                $data(ItemKey(1), 'written')
+
+                return send(1)
+              })
+
+              effect(() => {
+                $item()
+              })
+
+              return {
+                $item,
+                requests,
+                saves,
+                save
+              }
+            }
+            const one = showSaved()
+
+            one.requests[0].resolve('old')
+            await flush()
+            void one.save()
+            await flush()
+
+            const two = showSaved()
+
+            two.requests[0].resolve('old')
+            await flush()
+
+            expect([one.$item(), two.$item()]).toEqual(['written', 'written'])
+          })
+
+          it('should be taken as it comes when the setting is off for its query', async () => {
+            const channel = createChannel()
+            const one = showRacedItem(channel.connect())
+            const { query } = client(revalidateOnRace(), synced(channel.connect()))
+            const { requests, fetcher } = manualFetcher()
+            const [$item] = query(ItemKey, [1], fetcher, [revalidateOnRace(false)])
+
+            effect(() => {
+              $item()
+            })
+            one.$data(ItemKey(1), 'written')
+            await flush()
+
+            expect($item()).toBe('written')
+
+            requests[0].resolve('old')
+            await flush()
+
+            expect([one.$item(), $item()]).toEqual(['old', 'old'])
+          })
+        })
+
+        describe('change of a client without the setting', () => {
+          const carryJson = (changes: CacheChange[]) => JSON.parse(JSON.stringify(changes)) as CacheChange[]
+
+          it('should be taken', async () => {
+            const { channel, one } = await showRacedItemTwice(createChannel(carryJson))
+
+            one.$data(ItemKey(1), 'written')
+            await flush()
+            client(synced(channel.connect())).$data(ItemKey(1), 'changed')
+            await flush()
+
+            expect(one.$item()).toBe('changed')
+          })
+
+          it('should not be taken while a request is in flight', async () => {
+            const { channel, one } = await showRacedItemTwice(createChannel(carryJson))
+
+            one.ask()
+            client(synced(channel.connect())).$data(ItemKey(1), 'changed')
+            await flush()
+
+            expect(one.$item()).toBe('old')
+          })
+        })
+
+        describe('revalidation', () => {
+          it('should be sent at once for an older answer of another client', async () => {
+            const { one, two } = await showRacedItemTwice()
+
+            void one.save(() => 'written')
+            await flush()
+
+            const request = two.ask()
+
+            one.saves[0].resolve('saved')
+            await flush()
+            request.resolve('old')
+            await flush()
+
+            expect(one.fetcher).toHaveBeenCalledTimes(1)
+
+            one.requests.at(-1)!.resolve('new')
+            await flush()
+
+            expect([one.$item(), two.$item()]).toEqual(['new', 'new'])
+          })
+
+          it('should be sent at once for an older answer that has crossed with the write on the way', async () => {
+            const { one, two } = await showRacedItemTwice(createChannel(structuredClone, 5))
+            const request = two.ask()
+
+            await vi.advanceTimersByTimeAsync(10)
+            one.$data(ItemKey(1), 'written')
+            request.resolve('old')
+            await vi.advanceTimersByTimeAsync(10)
+
+            expect([one.$item(), two.$item()]).toEqual(['written', 'written'])
+            expect(one.fetcher).toHaveBeenCalledTimes(1)
+          })
+
+          it('should wait for the mutation in flight', async () => {
+            const { one, two } = await showRacedItemTwice()
+
+            void one.save(() => 'written')
+            await flush()
+            two.ask().resolve('old')
+            await flush()
+
+            expect(one.fetcher).not.toHaveBeenCalled()
+
+            one.saves[0].resolve('saved')
+            await flush()
+
+            expect(one.fetcher).toHaveBeenCalledTimes(1)
+          })
+
+          it('should not take the place of a request in flight', async () => {
+            const { one, two } = await showRacedItemTwice()
+
+            void one.save(() => 'written')
+            await flush()
+
+            const request = two.ask()
+
+            one.saves[0].resolve('saved')
+            await flush()
+            one.ask()
+            one.fetcher.mockClear()
+            request.resolve('old')
+            await flush()
+
+            expect(two.$item()).toBe('written')
+            expect(one.fetcher).not.toHaveBeenCalled()
+          })
+        })
+
+        describe('entity', () => {
+          it('should stay when a list that was loading in another client brings an older one', async () => {
+            const channel = createChannel()
+            const showPosts = () => {
+              const { query, $data } = client(revalidateOnRace(), synced(channel.connect()))
+              const { requests, fetcher } = manualFetcher<Post[]>()
+              const [$posts] = query(PostsKey, [], () => fetcher(1), [
+                entities((capture, posts) => posts.map(capture(PostEntity)))
+              ])
+
+              effect(() => {
+                $posts()
+              })
+
+              return {
+                $data,
+                $posts,
+                requests
+              }
+            }
+            const one = showPosts()
+
+            one.requests[0].resolve([post])
+            await flush()
+
+            const two = showPosts()
+
+            one.$data(PostEntity(1), {
+              id: 1,
+              title: 'Updated'
+            })
+            await flush()
+            two.requests[0].resolve([post])
+            await flush()
+
+            expect([one.$posts()![0].title, two.$posts()![0].title]).toEqual(['Updated', 'Updated'])
+          })
+        })
+
+        describe('infinite', () => {
+          /**
+           * Shows a list in one client of a channel. Another one holds the same list and can write it.
+           * @returns The channel, the list and the functions that write the pages by hand and read them in the other client.
+           */
+          async function showPagesToWrite(channel = createChannel()) {
+            const list = showPages(channel.connect(), revalidateOnRace())
+            const { $data } = client(revalidateOnRace(), synced(channel.connect()))
+
+            await flush()
+
+            return {
+              ...list,
+              channel,
+              getWritten: () => $data(PagesKey())?.pages,
+              write(...pages: number[]) {
+                $data(PagesKey(), {
+                  pages,
+                  next: 9,
+                  more: true
+                })
+
+                return flush()
+              }
+            }
+          }
+
+          /**
+           * Loads the next page of the list, which comes when the test says so.
+           * @returns The function that brings the page.
+           */
+          function fetchNextLater({ fetcher, fetchNext }: ReturnType<typeof showPages>) {
+            let resolve: (page: number) => void
+
+            fetcher.mockImplementationOnce(() => new Promise<number>((fn) => {
+              resolve = fn
+            }))
+
+            const loading = fetchNext()
+
+            return async (page: number) => {
+              resolve(page)
+              await loading
+              await flush()
+            }
+          }
+
+          it('should not mix the written pages with the next one it is loading', async () => {
+            const list = await showPagesToWrite()
+            const bring = fetchNextLater(list)
+
+            await list.write(10, 20, 30)
+            await bring(2)
+
+            expect(list.$pages()?.pages).toEqual([10, 20, 30])
+          })
+
+          it('should not overwrite a page that was written while another client was loading it', async () => {
+            const channel = createChannel()
+            const one = showPages(channel.connect(), revalidateOnRace())
+            const two = showPages(channel.connect(), revalidateOnRace())
+
+            await flush()
+
+            const bring = fetchNextLater(two)
+
+            await one.fetchNext()
+            one.fetcher.mockImplementation(() => new Promise(() => {}))
+            one.$data(PagesKey(), pages => mapPages(pages, page => page * 10))
+            await flush()
+            await bring(2)
+
+            expect([one.$pages()?.pages, two.$pages()?.pages]).toEqual([[10, 20], [10, 20]])
+          })
+
+          it('should not ask once more for the pages on their way when a shorter list comes', async () => {
+            const { channel, fetchNext, fetcher, revalidate, $pages } = await showPagesToWrite()
+
+            await fetchNext()
+            fetcher.mockClear()
+            fetcher.mockImplementation(() => new Promise(() => {}))
+            revalidate(PagesKey())
+            channel.connect()([
+              [
+                PagesKey(),
+                {
+                  pages: [1],
+                  next: 2,
+                  more: true
+                },
+                null,
+                0,
+                null,
+                0,
+                [Date.now() + 1]
+              ]
+            ])
+
+            expect($pages()?.pages).toEqual([1, 2])
+            expect(fetcher).toHaveBeenCalledTimes(1)
+          })
+
+          it('should not ask for a longer list over and over while a mutation is in flight', async () => {
+            const channel = createChannel()
+            const { fetchNext, fetcher } = showPages(channel.connect(), revalidateOnRace())
+            const { mutation, $data } = client(mutations(), revalidateOnRace(), synced(channel.connect()))
+            const [save] = mutation(() => {
+              $data(PagesKey(), {
+                pages: [10],
+                next: 2,
+                more: true
+              })
+
+              return new Promise(() => {})
+            })
+
+            await flush()
+            await fetchNext()
+            fetcher.mockClear()
+            fetcher.mockImplementation((cursor = 1) => new Promise(resolve => setTimeout(resolve, 1, cursor)))
+            void save()
+            await vi.advanceTimersByTimeAsync(100)
+
+            expect(fetcher.mock.calls.map(([cursor]) => cursor)).toEqual([undefined, 2])
+          })
+
+          it('should not take a longer list for the written one when it goes back to a third client', async () => {
+            const { channel, fetchNext, fetcher, write, getWritten } = await showPagesToWrite()
+            const askedAt = Date.now() - 1
+
+            await fetchNext()
+            fetcher.mockImplementation(() => new Promise(() => {}))
+            await write(10)
+            channel.connect()([
+              [
+                PagesKey(),
+                {
+                  pages: [1],
+                  next: 2,
+                  more: true
+                },
+                null,
+                0,
+                null,
+                0,
+                [askedAt]
+              ]
+            ])
+            await flush()
+
+            expect(getWritten()).toEqual([10])
+          })
         })
       })
     })

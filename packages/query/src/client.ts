@@ -41,9 +41,9 @@ export function client<S extends ClientExtension<never>[]>(...settings: S) {
     query: query.bind(ctx),
     $data: cacheGetterSetter<unknown>(
       cache,
-      (entry, update) => {
+      (entry, update, key) => {
         if (update) {
-          entry.d(update)
+          entry.d(ctx.y(update, entry, key))
 
           return ctx.h?.(entry)
         }

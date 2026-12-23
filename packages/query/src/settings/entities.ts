@@ -122,10 +122,10 @@ export function entities(
       // Every answer of a mutation, which has no key, tells of a change that was made.
       // The one of a query is dropped along with its entities when the key was asked again or invalidated since
       if (!entry.k || latest && !entry.z) {
-        mapData(getNewData(req, data), (entry, entity) => {
-          entry.d(entity)
-          entry.x = Date.now() + ctx.e!
-          ctx.h?.(entry)
+        mapData(getNewData(req, data), (stored, entity) => {
+          stored.d(ctx.y(entity, stored, req, entry))
+          stored.x = Date.now() + ctx.e!
+          ctx.h?.(stored)
 
           return entity
         })
