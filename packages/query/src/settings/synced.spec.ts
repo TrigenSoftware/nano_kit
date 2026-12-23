@@ -196,6 +196,46 @@ describe('query', () => {
           expect(two.fetcher).not.toHaveBeenCalled()
         })
 
+        it('should not take the data away by an update of a key that has none', async () => {
+          const channel = createChannel()
+          const one = client(synced(channel.connect()))
+          const two = showItem(channel.connect())
+
+          two.requests[0].resolve('item')
+          await flush()
+          one.$data(ItemKey(1), item => item && `${item}, renamed`)
+          await flush()
+
+          expect(two.$item()).toBe('item')
+        })
+
+        it('should take away by hand the data that has come from another client', async () => {
+          const channel = createChannel()
+          const one = client(synced(channel.connect()))
+          const two = client(synced(channel.connect()))
+
+          two.$data(ItemKey(1))
+          one.$data(ItemKey(1), 'written')
+          await flush()
+          two.$data(ItemKey(1), null)
+          await flush()
+
+          expect([one.$data(ItemKey(1)), two.$data(ItemKey(1))]).toEqual([null, null])
+        })
+
+        it('should bring an answer that there is no data', async () => {
+          const channel = createChannel()
+          const one = showItem(channel.connect())
+          const two = showItem(channel.connect())
+
+          two.requests[0].resolve('item')
+          await flush()
+          one.requests[0].resolve(null as never)
+          await flush()
+
+          expect([one.$item(), two.$item()]).toEqual([null, null])
+        })
+
         it('should bring the time the answer is deduped until', async () => {
           const { one, two } = await showItemTwice()
 

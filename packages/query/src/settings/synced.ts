@@ -3,10 +3,7 @@ import {
   type WritableSignal,
   listen
 } from '@nano_kit/store'
-import type {
-  Entry,
-  Shard
-} from '../cache.type.js'
+import type { Shard } from '../cache.type.js'
 import type { QueryClient } from '../client.type.js'
 import type { ClientExtension } from '../context.type.js'
 import type { InfinitePages } from '../queries/infinite.type.js'
@@ -20,7 +17,8 @@ import {
 import { addFn } from '../utils.js'
 import type {
   CacheChange,
-  CacheReset
+  CacheReset,
+  SyncedEntry
 } from './synced.type.js'
 import {
   $packEntry,
@@ -75,10 +73,10 @@ export function synced(
   return (ctx, client) => {
     // The shards to ask for once the client is active
     let waiting: Set<Shard> | undefined
-    let changed: Set<Entry | CacheReset> | undefined
+    let changed: Set<SyncedEntry | CacheReset> | undefined
     let sent: CacheChange[] | undefined
     // An answer writes its entry and the ones of its entities, so the changes of one tick go together
-    const share = (change: Entry | CacheReset) => {
+    const share = (change: SyncedEntry | CacheReset) => {
       if (!changed) {
         changed = new Set()
 
@@ -89,7 +87,12 @@ export function synced(
             if (!('d' in change)) {
               sent.push(change)
             } else if (!change.z) {
-              sent.push([...$packEntry(ctx, change), version])
+              change.j ||= change.d() !== null || +change.t > 0
+
+              // An update of a key with neither data nor an answer leaves it empty, and would only take away what the others have
+              if (change.j) {
+                sent.push([...$packEntry(ctx, change), version])
+              }
             }
           }
 
@@ -142,7 +145,7 @@ export function synced(
           }
 
           const shard = getShard(ctx.c, key.shard)
-          const entry = shard.get(key.key!)
+          const entry: SyncedEntry | undefined = shard.get(key.key!)
 
           if (change.length === 2) {
             const reset = change[1] ? evict : markStale
@@ -160,6 +163,7 @@ export function synced(
             const data = entry.d()
 
             unpackEntry(ctx, entry, change)
+            entry.j = true
 
             // Fewer pages than are loaded here would cut the list on screen: it is asked for again at its length
             if (getPagesCount(data)! > getPagesCount(entry.d())!) {
