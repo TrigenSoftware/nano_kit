@@ -18,6 +18,11 @@ export type EmptyValue = undefined | null | void
 
 export type FalsyValue = EmptyValue | false | '' | 0
 
+/**
+ * What can be written as text: every primitive but a symbol, which throws.
+ */
+export type Primitive = string | number | boolean | bigint | EmptyValue
+
 export type PickNonEmptyValue<T> = T extends EmptyValue ? never : T
 
 export type PickEmptyValue<T> = T extends EmptyValue ? T : never

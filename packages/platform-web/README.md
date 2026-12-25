@@ -23,7 +23,7 @@
 
 Web platform adapters and reactive helpers for [@nano_kit/store](../store).
 
-- **Reactive Web APIs**. Signals for storage, media queries, window properties, permissions, geolocation, app installation, cookies, and cross-tab messages.
+- **Reactive Web APIs**. Signals for storage, media queries, chosen files, window properties, permissions, geolocation, app installation, cookies, and cross-tab messages.
 - **SSR-friendly**. Helpers use fallbacks or lazy browser access where possible.
 - **Type-safe**. Codec-aware storage helpers keep app values typed.
 - **Tree-Shakeable**. Import only the browser primitives you need.

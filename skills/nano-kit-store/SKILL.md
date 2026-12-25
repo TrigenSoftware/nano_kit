@@ -78,6 +78,7 @@ export class Api$ extends Injectable$ {
 - One-off async values: `resolved`. Remote data that needs caching, deduplication and invalidation: `@nano_kit/query` (skill `nano-kit-query`).
 - A keyed collection read one entry at a time (records by id, a list fed by a socket): `SignalsMap`, whose readers wake only for their own entry; `IndexedSignalsMap` when something lists the keys or the first reader should start loading the whole map.
 - A local value that must also follow a read-only source (a search field that starts from the URL): `latest` over both, so typing wins over the URL and navigation wins over typing.
+- A group of checkboxes over one array, or of radios over one value: `toggleOf($source, value)` for each, a boolean signal that the control writes to, instead of a handler that builds the next state.
 - Many consumers asking the same question about one value (which row is selected): `selector` instead of a computed per consumer.
 - Rate limiting: `paced` when the signal itself should be written at a limited rate, `pace` inside a `computed` for a limited read of another signal.
 - What has to happen at once as a signal comes into use or goes out of it, such as a form reset as its view goes: `onStart` and `onStop`. `onMount` delays the unmount, which suits work a quick remount should not restart.

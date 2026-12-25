@@ -605,6 +605,32 @@ const $user = signal(null)
 const $hasUser = boolean($user)
 ```
 
+### `toggleOf`
+
+`toggleOf` method creates a boolean signal that tells whether a value is in an array, or is the one a signal holds, and writes back to that source. With it each checkbox of a group is bound to one array, and each radio to one value.
+
+```ts
+import { signal, toggleOf } from 'kida'
+
+const $toppings = signal(['cheese'])
+const $olives = toggleOf($toppings, 'olives')
+
+console.log($olives()) // false
+
+$olives(true)
+
+console.log($toppings()) // ['cheese', 'olives']
+
+const $size = signal('small')
+const $large = toggleOf($size, 'large')
+
+$large(true)
+
+console.log($size()) // large
+```
+
+Over an array, `true` adds the value to the end, and `false` removes it. Over one value, `true` sets it, and `false` clears it to `undefined`, so the types let `false` in only where the source can be `undefined`.
+
 ### `latest`
 
 `latest` method creates a signal with the value of the source that changed last. For example, a search field paired with a URL parameter: typing wins over the URL, navigation wins over what was typed.

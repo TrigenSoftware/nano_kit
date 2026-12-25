@@ -15,14 +15,14 @@ export default [
     gzip: true,
     path: 'dist/index.production.js',
     import: '*',
-    limit: '7.1 kB',
+    limit: '7.2 kB',
     modifyRolldownConfig
   },
   {
     name: 'All publics (Brotli)',
     path: 'dist/index.production.js',
     import: '*',
-    limit: '6.5 kB',
+    limit: '6.65 kB',
     modifyRolldownConfig
   },
   {

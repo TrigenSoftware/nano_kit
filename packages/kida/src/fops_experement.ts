@@ -7,6 +7,7 @@ import type {
   AnyCollection,
   AnyFn,
   EmptyValue,
+  Primitive,
   Signalish
 } from './types.js'
 import { $get } from './utils.js'
@@ -293,8 +294,6 @@ export function pick(collection: Signalish<AnyCollection>, key: Signalish<Proper
   return isAccessor(collection) || isAccessor(key) ? fn : fn()
 }
 
-type TextValue = string | number | boolean | bigint | EmptyValue
-
 /**
  * Template tag: the text of a template literal. An empty value adds nothing.
  * @param strings - The static parts of the template
@@ -305,7 +304,7 @@ type TextValue = string | number | boolean | bigint | EmptyValue
  * const $href = text`${$spriteUrl}#${name}`
  * ```
  */
-export function text<V extends Signalish<TextValue>[]>(
+export function text<V extends Signalish<Primitive>[]>(
   strings: TemplateStringsArray,
   ...values: V
 ): Fop<V, string>
@@ -313,7 +312,7 @@ export function text<V extends Signalish<TextValue>[]>(
 /* @__NO_SIDE_EFFECTS__ */
 export function text(
   strings: TemplateStringsArray,
-  ...values: Signalish<TextValue>[]
+  ...values: Signalish<Primitive>[]
 ) {
   const fn = () => {
     let result = strings[0]
