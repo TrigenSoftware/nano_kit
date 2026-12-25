@@ -103,6 +103,21 @@ const $reducedMotion = mediaQuery('(prefers-reduced-motion: reduce)', false)
 
 The optional second argument is the fallback value used when `window` is not available.
 
+## Files
+
+`fileUrl` gives the address of a file, such as a photo that a person has just chosen, to show it before it is sent.
+
+```ts
+import { or, signal } from '@nano_kit/store'
+import { fileUrl } from '@nano_kit/platform-web'
+
+const $photo = signal<File | null>(null)
+/* The saved photo until another one is chosen */
+const $photoUrl = or(fileUrl($photo), '/photos/monstera.jpg')
+```
+
+The address is made with `URL.createObjectURL` when the signal gets a subscriber, and revoked when the file changes or the last subscriber leaves, so the browser does not keep the file in memory. Without a file or a subscriber the signal holds `undefined`.
+
 ## Browser Properties
 
 The package exports shared singleton signals for common browser state.

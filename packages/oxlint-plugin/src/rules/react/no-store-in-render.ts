@@ -42,6 +42,7 @@ const CREATES: Record<string, 'state' | 'derived' | 'effect'> = {
   syncedSessionStored: 'state',
   syncedCookieStored: 'state',
   mediaQuery: 'state',
+  fileUrl: 'state',
   broadcasted: 'state',
   permission: 'state',
   field: 'state',

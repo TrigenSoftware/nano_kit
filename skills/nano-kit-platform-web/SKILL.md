@@ -43,6 +43,7 @@ Browser APIs as `@nano_kit/store` signals: storage-backed settings, media querie
 
 - User settings that must survive a reload: `localStored`; per-tab drafts: `sessionStored`. The `synced` variants follow changes made in other documents; use them when two tabs must agree.
 - Responsive and environment decisions: `mediaQuery` and the window and document singletons, derived with `computed`, instead of ad-hoc `window` reads in components.
+- A preview of a chosen file: `fileUrl`, never `URL.createObjectURL` by hand, whose address somebody has to revoke. `or(fileUrl($photo), savedUrl)` shows the saved photo until another one is chosen.
 - Session and preferences shared with the server: `cookieStored` on the `CookieStore$` token, never `document.cookie`.
 - Transient cross-tab events (logout, refresh): `broadcasted`, which carries structured clones, so plain objects need no codec.
 - Offering to install the app: `$installState` and `promptInstall`, called on a press. The signal listens to the browser from its import on, so nothing has to start it. Import one of them in code that loads with the page, not only in the chunk of a lazy page, which misses the offer of the browser. `unsupported` is where to show the steps by hand, `unavailable` is not.

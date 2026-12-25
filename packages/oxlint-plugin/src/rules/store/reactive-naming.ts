@@ -42,6 +42,7 @@ const FACTORIES = new Map<string, string[]>([
   ['syncedSessionStored', PLATFORM],
   ['syncedCookieStored', PLATFORM],
   ['mediaQuery', PLATFORM],
+  ['fileUrl', PLATFORM],
   ['field', FORM],
   ['fieldset', FORM],
   ['values', FORM],

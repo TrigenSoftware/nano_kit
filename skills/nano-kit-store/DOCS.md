@@ -1355,6 +1355,40 @@ $user({ name: 'Dan' })
 console.log($hasUser()) /* true */
 ```
 
+### Toggles
+
+**`toggleOf`** creates a boolean signal that tells whether a value is in an array, or is the one a signal holds, and writes back to that source. With it each checkbox of a group is bound to one array, and each radio to one value.
+
+```ts
+import { signal, toggleOf } from '@nano_kit/store'
+
+/* Checkboxes: an array of the chosen values */
+const $toppings = signal(['cheese'])
+const $cheese = toggleOf($toppings, 'cheese')
+const $olives = toggleOf($toppings, 'olives')
+
+console.log($cheese()) /* true */
+
+$olives(true)
+$cheese(false)
+
+console.log($toppings()) /* ['olives'] */
+
+/* Radios: the one chosen value */
+const $size = signal('small')
+const $large = toggleOf($size, 'large')
+
+console.log($large()) /* false */
+
+$large(true)
+
+console.log($size()) /* large */
+```
+
+Over an array, `true` adds the value to the end, and `false` removes it. Over one value, `true` sets it, and `false` clears it to `undefined`, so the types let `false` in only where the source can be `undefined`, as with `signal<string>()`. A write that changes nothing leaves the source as it is. The value can be static or dynamic.
+
+An array in the source is always the list of the chosen values, and it can hold anything. The one value is a primitive, such as a string or a number: for an object, keep its id in the signal. The types also turn down a list that may be `undefined`: start it with an empty array.
+
 ### Type Checking
 
 **`isFunction`** checks if a value is a function.
