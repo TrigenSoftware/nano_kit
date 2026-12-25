@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.4.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.3.0...v6.4.0) (2026-12-25)
+
+### Features
+
+* **kida,platform-web,oxlint-plugin:** add `toggleOf` to bind checkboxes to an array and radios to a value, and `fileUrl` to show a chosen file before it is sent ([#549](https://github.com/TrigenSoftware/nano_kit/issues/549)) ([c6ffeec](https://github.com/TrigenSoftware/nano_kit/commit/c6ffeec570f0aef98835a8c80141ff2b96e26c3d))
+
 ## [6.3.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.2.3...v6.3.0) (2026-12-23)
 
 ### Features
