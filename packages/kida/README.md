@@ -631,30 +631,6 @@ console.log($size()) // large
 
 Over an array, `true` adds the value to the end, and `false` removes it. Over one value, `true` sets it, and `false` clears it to `undefined`, so the types let `false` in only where the source can be `undefined`.
 
-### `latest`
-
-`latest` method creates a signal with the value of the source that changed last. For example, a search field paired with a URL parameter: typing wins over the URL, navigation wins over what was typed.
-
-```ts
-import { signal, latest } from 'kida'
-
-const $searchQuery = signal('') // search field
-const $searchParam = signal('kida') // URL parameter
-const $search = latest($searchQuery, $searchParam)
-
-console.log($search()) // kida
-
-$searchQuery('agera')
-
-console.log($search()) // agera
-
-$searchParam('nano')
-
-console.log($search()) // nano
-```
-
-On the first read, and when several sources changed since the previous read (e.g. inside a `batch`), the last source in the argument list wins. Writing a value equal to the current one is not a change.
-
 ### `$get`
 
 `$get` method gets the value from the signal or returns the given value.
