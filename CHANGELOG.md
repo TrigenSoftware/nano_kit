@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.4.1](https://github.com/TrigenSoftware/nano_kit/compare/v6.4.0...v6.4.1) (2026-12-26)
+
+### Bug Fixes
+
+* **ssr:** keep `storybook dev` working when the vite plugin is in the config, and render only requests for a page in `vite dev` ([#552](https://github.com/TrigenSoftware/nano_kit/issues/552)) ([666aba5](https://github.com/TrigenSoftware/nano_kit/commit/666aba5aedbc3b7e79c6199821b10742d7da2169)), closes [#551](https://github.com/TrigenSoftware/nano_kit/issues/551)
+
 ## [6.4.0](https://github.com/TrigenSoftware/nano_kit/compare/v6.3.0...v6.4.0) (2026-12-25)
 
 ### Features
