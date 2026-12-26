@@ -1,20 +1,26 @@
 import path from 'node:path'
+import { once } from 'node:events'
 import {
   access,
   rm,
   readFile
 } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import {
   vi,
   describe,
   it,
   expect,
-  afterAll
+  afterAll,
+  onTestFinished
 } from 'vitest'
 import {
+  type AppType,
   type Plugin,
   type UserConfig,
-  build
+  build,
+  createServer
 } from 'vite'
 import SsrPlugin, { type SsrPluginOptions } from './index.js'
 
@@ -413,6 +419,7 @@ describe('ssr', () => {
 
         servePlugin.configureServer(server)()
         await middleware({
+          method: 'GET',
           originalUrl: '/',
           headers: {
             'x-forwarded-for': '203.0.113.7'
@@ -424,6 +431,83 @@ describe('ssr', () => {
 
         return (render.mock.calls[0] as unknown[])[1]
       }
+
+      // Starts a dev server with the plugin, whose renderer has a page for every address
+      async function startServer(appType?: AppType) {
+        const server = await createServer({
+          root: testAppDir,
+          logLevel: 'silent',
+          appType,
+          optimizeDeps: {
+            noDiscovery: true
+          },
+          server: {
+            middlewareMode: true,
+            watch: null,
+            ws: false
+          },
+          plugins: SsrPlugin({
+            index: input
+          }, {
+            ...adapter,
+            // Not the name of a file in the test app: Vite would take the file
+            rendererPath: 'page-renderer.js',
+            loadRenderer: () => Promise.resolve(`export const renderer = {
+              options: {},
+              manifest: {},
+              render: () => ({ html: '<h1>Page</h1>', statusCode: 200 })
+            }`)
+          })
+        })
+        const httpServer = createHttpServer(server.middlewares).listen(0, '127.0.0.1')
+
+        onTestFinished(async () => {
+          httpServer.close()
+          await server.close()
+        })
+        await once(httpServer, 'listening')
+
+        return {
+          config: server.config,
+          url: `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}/`
+        }
+      }
+
+      it('should render a page', async () => {
+        const { url } = await startServer()
+        const response = await fetch(url, {
+          headers: {
+            accept: 'text/html'
+          }
+        })
+
+        expect(response.status).toBe(200)
+        await expect(response.text()).resolves.toContain('<h1>Page</h1>')
+      })
+
+      it('should render nothing for a request that is not for a page', async () => {
+        const { url } = await startServer()
+        const response = await fetch(url, {
+          headers: {
+            accept: 'image/*,*/*;q=0.8'
+          }
+        })
+
+        expect(response.status).toBe(404)
+      })
+
+      it('should leave alone a server whose pages another tool serves', async () => {
+        // As Storybook starts it
+        const { url, config } = await startServer('custom')
+        const response = await fetch(url, {
+          headers: {
+            accept: 'text/html'
+          }
+        })
+
+        expect(response.status).toBe(404)
+        expect(config.optimizeDeps.entries).toBeUndefined()
+      })
 
       it('should pass the headers that the forwarded option makes from the request to the renderer', async () => {
         const headers = await renderInDev({
