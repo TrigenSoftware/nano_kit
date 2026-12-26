@@ -5,6 +5,7 @@ import {
 } from 'node:fs/promises'
 import { build } from 'vite'
 import * as Chunkname from './chunkname.js'
+import { isPageRequest } from './request.js'
 import {
   clientTransformFilter,
   clientTransformFilterFallback,
@@ -156,7 +157,12 @@ export default function SsrPlugin(options, adapter) {
     },
     {
       name: '@nano_kit/ssr/vite-plugin:serve',
-      apply: 'serve',
+
+      apply(config, env) {
+        // Another tool serves the pages, as Storybook does in its dev server: the server
+        // is not the app's, so it is left as it is
+        return env.command === 'serve' && config.appType !== 'custom'
+      },
 
       config(config) {
         // An SSR app has no index.html for Vite to crawl for dependencies, so it would find them
@@ -178,6 +184,10 @@ export default function SsrPlugin(options, adapter) {
 
         return () => {
           server.middlewares.use(async (req, res, next) => {
+            if (!isPageRequest(req)) {
+              return next()
+            }
+
             try {
               const url = req.originalUrl || '/'
 
